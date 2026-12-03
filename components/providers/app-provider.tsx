@@ -38,10 +38,8 @@ import {
   getClientCookie,
   setClientCookie,
 } from '@/lib/cookies';
-import { AVAILABLE_PHONE_CATALOG } from '@/lib/demo-data';
 import { mapFirebaseAuthError } from '@/lib/firestore-errors';
 import {
-  connectPhoneNumberInDb,
   createApiKeyInDb,
   createKnowledgeUrlOrTextInDb,
   createLeadInDb,
@@ -50,7 +48,6 @@ import {
   deleteApiKeyInDb,
   deleteKnowledgeSourceInDb,
   deleteLeadInDb,
-  deletePhoneNumberInDb,
   deleteVoiceAgentInDb,
   ensureUserOnboarding,
   inviteWorkspaceMemberInDb,
@@ -58,20 +55,18 @@ import {
   saveOnboardingInDb,
   selectPlanInDb,
   subscribeUserWorkspaces,
+  subscribePublicWidgetEscalations,
   subscribePublicWidgetLeads,
   subscribePublicWidgetTurns,
   subscribeWorkspaceAgents,
   subscribeWorkspaceApiKeys,
-  subscribeWorkspaceCalls,
   subscribeWorkspaceKnowledge,
   subscribeWorkspaceLeads,
   subscribeWorkspaceMembers,
-  subscribeWorkspacePhoneNumbers,
   syncPublicWidgetDoc,
   syncPublicWidgetKnowledgeBundle,
   updateKnowledgeSourceInDb,
   updateLeadStatusInDb,
-  updatePhoneNumberAgentInDb,
   updateUserProfileInDb,
   updateVoiceAgentInDb,
   updateWorkspaceInDb,
@@ -84,11 +79,11 @@ import {
   ApiKeyItem,
   BillingCycle,
   CallRecord,
+  EscalationSession,
   KnowledgeSource,
   Lead,
   LeadStatus,
   OnboardingData,
-  PhoneNumberItem,
   PlanTier,
   TeamMember,
   UserProfile,
@@ -189,6 +184,10 @@ interface AppContextValue {
   updateKnowledgeSource: (
     sourceId: string,
     updates: {
+      sourceName?: string;
+      sourceUrl?: string;
+      syncFrequency?: string;
+      fileSizeBytes?: number;
       content?: string;
       processingStatus?: 'queued' | 'crawling' | 'processing' | 'ready' | 'failed';
     }
@@ -196,14 +195,6 @@ interface AppContextValue {
   uploadKnowledgeFile: (agentId: string, file: File) => Promise<string | undefined>;
   deleteKnowledgeSource: (source: KnowledgeSource) => Promise<void>;
   syncPublicWidgets: () => Promise<void>;
-  connectedNumbers: PhoneNumberItem[];
-  availableNumbers: PhoneNumberItem[];
-  connectPhoneNumber: (
-    item: PhoneNumberItem,
-    assignedAgentId: string | null
-  ) => Promise<void>;
-  assignAgentToNumber: (numberId: string, agentId: string | null) => Promise<void>;
-  disconnectPhoneNumber: (numberId: string) => Promise<void>;
   calls: CallRecord[];
   leads: Lead[];
   addLead: (input: {
@@ -227,16 +218,11 @@ interface AppContextValue {
   ) => Promise<void>;
   removeTeamMember: (memberId: string) => Promise<void>;
   apiKeys: ApiKeyItem[];
-  createApiKey: (name: string) => Promise<{ rawPreview: string }>;
+  createApiKey: (name: string) => Promise<{ id: string; rawPreview: string }>;
   deleteApiKey: (keyId: string) => Promise<void>;
   toasts: ToastMessage[];
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
-  wizardOpen: boolean;
-  editingAgent: VoiceAgent | null;
-  openCreateWizard: () => void;
-  openEditWizard: (agent: VoiceAgent) => void;
-  closeWizard: () => void;
   cookieConsent: CookieConsentValue | null;
   cookieBannerOpen: boolean;
   openCookieSettings: () => void;
@@ -261,16 +247,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeWorkspaceId, setActiveWorkspaceIdState] = useState<string>('');
   const [rawAgents, setRawAgents] = useState<VoiceAgent[]>([]);
   const [knowledgeSources, setKnowledgeSources] = useState<KnowledgeSource[]>([]);
-  const [connectedNumbers, setConnectedNumbers] = useState<PhoneNumberItem[]>([]);
-  const [workspaceCalls, setWorkspaceCalls] = useState<CallRecord[]>([]);
   const [widgetCalls, setWidgetCalls] = useState<CallRecord[]>([]);
+  const [widgetEscalations, setWidgetEscalations] = useState<EscalationSession[]>([]);
   const [workspaceLeads, setWorkspaceLeads] = useState<Lead[]>([]);
   const [widgetLeads, setWidgetLeads] = useState<Lead[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [wizardOpen, setWizardOpen] = useState(false);
-  const [editingAgent, setEditingAgent] = useState<VoiceAgent | null>(null);
   const [cookieConsent, setCookieConsent] = useState<CookieConsentValue | null>(null);
   const [cookieBannerOpen, setCookieBannerOpen] = useState(false);
 
@@ -365,98 +348,130 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [setTheme]);
 
   useEffect(() => {
-    setPersistence(auth, browserLocalPersistence).catch(() => {
-      // Fallback to default persistence if storage restricted
-    });
-
+    let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
     let unsubWorkspaces: (() => void) | null = null;
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      if (unsubWorkspaces) {
-        unsubWorkspaces();
-        unsubWorkspaces = null;
-      }
 
-      setFirebaseUser(fbUser);
-      if (!fbUser) {
-        deleteClientCookie(SESSION_HINT_COOKIE);
-        fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
-        setIsEmailVerified(false);
-        setUser(null);
-        setWorkspaces([]);
-        setRawAgents([]);
-        setKnowledgeSources([]);
-        setConnectedNumbers([]);
-        setWorkspaceCalls([]);
-        setWidgetCalls([]);
-        setWorkspaceLeads([]);
-        setWidgetLeads([]);
-        setTeamMembers([]);
-        setApiKeys([]);
-        setLoadedAgentsWorkspaceId(null);
-        setIsReady(true);
-        setAuthReady(true);
-        return;
-      }
-
-      setClientCookie(SESSION_HINT_COOKIE, '1', 60 * 60 * 24 * 30);
-      fbUser
-        .getIdToken()
-        .then((token) =>
-          fetch('/api/auth/session', {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}` },
-          })
-        )
-        .catch(() => {});
-
-      setIsEmailVerified(fbUser.emailVerified);
-      setAuthReady(true);
-
-      if (!fbUser.emailVerified) {
-        setIsReady(true);
-        return;
-      }
-
-      setIsReady(false);
-      try {
-        const { profile, defaultWorkspaceId } = await ensureUserOnboarding(
-          fbUser,
-          pendingRegistrationMetaRef.current.fullName,
-          pendingRegistrationMetaRef.current.workspaceName
-        );
-        pendingRegistrationMetaRef.current = {};
-        setUser(profile);
-        setBackendError(null);
-
-        unsubWorkspaces = subscribeUserWorkspaces(fbUser.uid, (list) => {
-          setWorkspaces(list);
-          setActiveWorkspaceIdState((current) => {
-            if (current && list.some((w) => w.id === current)) return current;
-            const nextId = list[0]?.id || defaultWorkspaceId;
-            if (cookieConsentRef.current !== 'declined' && nextId) {
-              try {
-                window.localStorage.setItem(ACTIVE_WS_STORAGE_KEY, nextId);
-                if (cookieConsentRef.current === 'accepted') {
-                  setClientCookie(WORKSPACE_COOKIE_NAME, nextId);
-                }
-              } catch {
-                // Ignore
-              }
-            }
-            return nextId;
-          });
+    if (
+      typeof window !== 'undefined' &&
+      window.location.pathname.startsWith('/embed/widget')
+    ) {
+      queueMicrotask(() => {
+        if (!cancelled) {
+          setAuthReady(true);
           setIsReady(true);
-        });
-      } catch (err) {
-        setBackendError(
-          err instanceof Error ? err.message : 'Failed to load user workspace.'
-        );
-        setIsReady(true);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    (async () => {
+      try {
+        await setPersistence(auth, browserLocalPersistence);
+      } catch {
+        // Fallback to default persistence if storage restricted
       }
-    });
+      try {
+        await auth.authStateReady();
+      } catch {
+        // Ignore readiness errors
+      }
+      if (cancelled) return;
+
+      unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+        if (cancelled) return;
+        if (unsubWorkspaces) {
+          unsubWorkspaces();
+          unsubWorkspaces = null;
+        }
+
+        setFirebaseUser(fbUser);
+        if (!fbUser) {
+          deleteClientCookie(SESSION_HINT_COOKIE);
+          fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
+          setIsEmailVerified(false);
+          setUser(null);
+          setWorkspaces([]);
+          setRawAgents([]);
+          setKnowledgeSources([]);
+          setWidgetCalls([]);
+          setWidgetEscalations([]);
+          setWorkspaceLeads([]);
+          setWidgetLeads([]);
+          setTeamMembers([]);
+          setApiKeys([]);
+          setLoadedAgentsWorkspaceId(null);
+          setIsReady(true);
+          setAuthReady(true);
+          return;
+        }
+
+        setClientCookie(SESSION_HINT_COOKIE, '1', 60 * 60 * 24 * 30);
+        fbUser
+          .getIdToken()
+          .then((token) =>
+            fetch('/api/auth/session', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${token}` },
+            })
+          )
+          .catch(() => {});
+
+        setIsEmailVerified(fbUser.emailVerified);
+        setAuthReady(true);
+
+        if (!fbUser.emailVerified) {
+          setIsReady(true);
+          return;
+        }
+
+        setIsReady(false);
+        try {
+          const { profile, defaultWorkspaceId } = await ensureUserOnboarding(
+            fbUser,
+            pendingRegistrationMetaRef.current.fullName,
+            pendingRegistrationMetaRef.current.workspaceName
+          );
+          if (cancelled) return;
+          pendingRegistrationMetaRef.current = {};
+          setUser(profile);
+          setBackendError(null);
+
+          unsubWorkspaces = subscribeUserWorkspaces(fbUser.uid, (list) => {
+            if (cancelled) return;
+            setWorkspaces(list);
+            setActiveWorkspaceIdState((current) => {
+              if (current && list.some((w) => w.id === current)) return current;
+              const nextId = list[0]?.id || defaultWorkspaceId;
+              if (cookieConsentRef.current !== 'declined' && nextId) {
+                try {
+                  window.localStorage.setItem(ACTIVE_WS_STORAGE_KEY, nextId);
+                  if (cookieConsentRef.current === 'accepted') {
+                    setClientCookie(WORKSPACE_COOKIE_NAME, nextId);
+                  }
+                } catch {
+                  // Ignore
+                }
+              }
+              return nextId;
+            });
+            setIsReady(true);
+          });
+        } catch (err) {
+          if (cancelled) return;
+          setBackendError(
+            err instanceof Error ? err.message : 'Failed to load user workspace.'
+          );
+          setIsReady(true);
+        }
+      });
+    })();
 
     return () => {
-      unsubscribe();
+      cancelled = true;
+      if (unsubscribe) unsubscribe();
       if (unsubWorkspaces) unsubWorkspaces();
     };
   }, []);
@@ -556,9 +571,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLoadedAgentsWorkspaceId(wsId);
       }),
       subscribeWorkspaceKnowledge(wsId, uid, setKnowledgeSources),
-      subscribeWorkspacePhoneNumbers(wsId, uid, setConnectedNumbers),
-      subscribeWorkspaceCalls(wsId, uid, setWorkspaceCalls),
       subscribePublicWidgetTurns(wsId, ownerId, uid, setWidgetCalls),
+      subscribePublicWidgetEscalations(wsId, ownerId, uid, setWidgetEscalations),
       subscribeWorkspaceLeads(wsId, uid, setWorkspaceLeads),
       subscribePublicWidgetLeads(wsId, ownerId, uid, setWidgetLeads),
       subscribeWorkspaceMembers(wsId, uid, setTeamMembers),
@@ -583,8 +597,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [authReady, firebaseUser, isEmailVerified, activeWorkspace, rawAgents, knowledgeSources]);
 
   const calls = useMemo(() => {
-    return [...widgetCalls, ...workspaceCalls];
-  }, [widgetCalls, workspaceCalls]);
+    const bySession = new Map<string, CallRecord>();
+    widgetCalls.forEach((c) => {
+      bySession.set(c.id, c);
+    });
+    widgetEscalations.forEach((esc) => {
+      const existing = bySession.get(esc.sessionId);
+      const formattedLines = esc.messages
+        .map((m) =>
+          m.sender === 'visitor'
+            ? `Visitor: ${m.text}`
+            : m.sender === 'system'
+              ? `[System]: ${m.text}`
+              : `${m.senderName || esc.agentName}: ${m.text}`
+        )
+        .join('\n\n');
+      bySession.set(esc.sessionId, {
+        id: esc.sessionId,
+        workspaceId: esc.workspaceId,
+        agentId: esc.agentId,
+        agentName: existing?.agentName || esc.agentName,
+        sourceDomain: existing?.sourceDomain || esc.hostDomain || 'Website Widget',
+        callerName:
+          existing?.callerName && !existing.callerName.startsWith('Web Visitor')
+            ? existing.callerName
+            : 'Anonymous',
+        durationSeconds: Math.max(
+          existing?.durationSeconds || 20,
+          esc.messages.length * 25
+        ),
+        callStatus: existing?.callStatus || 'completed',
+        timestamp: esc.timestamp || existing?.timestamp || 'Just now',
+        createdAtMs: Math.max(existing?.createdAtMs || 0, esc.updatedAtMs),
+        transcript: formattedLines || existing?.transcript || esc.lastMessage,
+        isEscalated: true,
+        escalationStatus: esc.status,
+        unreadByAgent: esc.unreadByAgent,
+        escalationTrigger: esc.escalationTrigger,
+        humanMessages: esc.messages,
+      });
+    });
+    return Array.from(bySession.values()).sort(
+      (a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)
+    );
+  }, [widgetCalls, widgetEscalations]);
 
   const leads = useMemo(() => {
     return [...widgetLeads, ...workspaceLeads];
@@ -615,11 +671,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const member = teamMembers.find((m) => m.userId === firebaseUser.uid);
     return member?.role || 'member';
   }, [firebaseUser, activeWorkspace, teamMembers]);
-
-  const availableNumbers = useMemo(() => {
-    const connectedSet = new Set(connectedNumbers.map((c) => c.number));
-    return AVAILABLE_PHONE_CATALOG.filter((item) => !connectedSet.has(item.number));
-  }, [connectedNumbers]);
 
   const signInWithGoogle = useCallback(async () => {
     try {
@@ -922,6 +973,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (
       sourceId: string,
       updates: {
+        sourceName?: string;
+        sourceUrl?: string;
+        syncFrequency?: string;
+        fileSizeBytes?: number;
         content?: string;
         processingStatus?: 'queued' | 'crawling' | 'processing' | 'ready' | 'failed';
       }
@@ -958,30 +1013,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       })
     );
   }, [activeWorkspace, rawAgents, knowledgeSources]);
-
-  const connectPhoneNumber = useCallback(
-    async (item: PhoneNumberItem, assignedAgentId: string | null) => {
-      if (!activeWorkspace) throw new Error('Workspace not ready.');
-      await connectPhoneNumberInDb(activeWorkspace, item, assignedAgentId);
-    },
-    [activeWorkspace]
-  );
-
-  const assignAgentToNumber = useCallback(
-    async (numberId: string, agentId: string | null) => {
-      if (!activeWorkspace) throw new Error('Workspace not ready.');
-      await updatePhoneNumberAgentInDb(activeWorkspace.id, numberId, agentId);
-    },
-    [activeWorkspace]
-  );
-
-  const disconnectPhoneNumber = useCallback(
-    async (numberId: string) => {
-      if (!activeWorkspace) throw new Error('Workspace not ready.');
-      await deletePhoneNumberInDb(activeWorkspace.id, numberId);
-    },
-    [activeWorkspace]
-  );
 
   const inviteTeamMember = useCallback(
     async (email: string, role: 'admin' | 'member') => {
@@ -1068,21 +1099,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [activeWorkspace, leads]
   );
 
-  const openCreateWizard = useCallback(() => {
-    setEditingAgent(null);
-    setWizardOpen(true);
-  }, []);
-
-  const openEditWizard = useCallback((agent: VoiceAgent) => {
-    setEditingAgent(agent);
-    setWizardOpen(true);
-  }, []);
-
-  const closeWizard = useCallback(() => {
-    setWizardOpen(false);
-    setEditingAgent(null);
-  }, []);
-
   const agentsReady =
     !firebaseUser ||
     !isEmailVerified ||
@@ -1132,11 +1148,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         uploadKnowledgeFile,
         deleteKnowledgeSource,
         syncPublicWidgets,
-        connectedNumbers,
-        availableNumbers,
-        connectPhoneNumber,
-        assignAgentToNumber,
-        disconnectPhoneNumber,
         calls,
         leads,
         addLead,
@@ -1152,11 +1163,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toasts,
         pushToast,
         dismissToast,
-        wizardOpen,
-        editingAgent,
-        openCreateWizard,
-        openEditWizard,
-        closeWizard,
         cookieConsent,
         cookieBannerOpen,
         openCookieSettings,

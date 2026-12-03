@@ -110,6 +110,11 @@ export default function StandaloneAgentChatPage() {
               websiteUrl: agent.websiteUrl,
             },
             knowledgeItems,
+            workspaceMeta: {
+              workspaceId: agent.workspaceId,
+              workspaceOwnerId: agent.workspaceOwnerId,
+              agentName: agent.name,
+            },
           }}
         />
       </div>

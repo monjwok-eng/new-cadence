@@ -3,14 +3,12 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
+  AlertCircle,
   CheckCircle2,
   Clock,
   Globe,
   MessageSquare,
   Mic,
-  PhoneMissed,
   Search,
   UserPlus,
   X,
@@ -46,7 +44,7 @@ export function CallsView() {
     const matchesQuery =
       !q ||
       call.callerName.toLowerCase().includes(q) ||
-      call.phoneNumber.toLowerCase().includes(q) ||
+      call.sourceDomain.toLowerCase().includes(q) ||
       call.agentName.toLowerCase().includes(q);
     return matchesOutcome && matchesQuery;
   });
@@ -154,17 +152,13 @@ export function CallsView() {
                             {call.callerName}
                           </p>
                           <p className="font-mono text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
-                            {call.phoneNumber || 'Website Widget'}
+                            {call.sourceDomain || 'Website Widget'}
                           </p>
                         </td>
                         <td className="px-4 py-3.5 text-xs text-neutral-600 dark:text-neutral-400">
-                          <span className="inline-flex items-center gap-1 capitalize">
-                            {call.callDirection === 'inbound' ? (
-                              <ArrowDownLeft className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                            ) : (
-                              <ArrowUpRight className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                            )}
-                            {call.callDirection === 'inbound' ? 'Widget' : 'Outbound'}
+                          <span className="inline-flex items-center gap-1.5">
+                            <Globe className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                            Website Widget
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-xs text-neutral-700 dark:text-neutral-300">
@@ -189,7 +183,7 @@ export function CallsView() {
                             ) : call.callStatus === 'voicemail' ? (
                               <Globe className="h-3.5 w-3.5" />
                             ) : (
-                              <PhoneMissed className="h-3.5 w-3.5" />
+                              <AlertCircle className="h-3.5 w-3.5" />
                             )}
                             {outcomeLabel(call.callStatus)}
                           </span>
@@ -221,7 +215,7 @@ export function CallsView() {
                       {selectedCall.callerName}
                     </h2>
                     <p className="text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
-                      {selectedCall.phoneNumber || 'Website Widget'} · {selectedCall.timestamp}
+                      {selectedCall.sourceDomain || 'Website Widget'} · {selectedCall.timestamp}
                     </p>
                   </div>
                   <button

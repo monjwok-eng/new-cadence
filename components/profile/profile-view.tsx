@@ -1,7 +1,27 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import Image from 'next/image';
 import { useApp } from '@/components/providers/app-provider';
+
+const ALLOWED_AVATAR_HOSTS = new Set([
+  'lh3.googleusercontent.com',
+  'firebasestorage.googleapis.com',
+  'picsum.photos',
+  'a.storyblok.com',
+  'b-cdn.sitegpt.ai',
+]);
+
+function canRenderNextImage(src: string): boolean {
+  if (!src) return false;
+  if (src.startsWith('data:image/') || src.startsWith('/')) return true;
+  try {
+    const parsed = new URL(src);
+    return parsed.protocol === 'https:' && ALLOWED_AVATAR_HOSTS.has(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
 
 export function ProfileView() {
   const { user, firebaseUser, updateUser, pushToast } = useApp();
@@ -9,6 +29,7 @@ export function ProfileView() {
   const [draftName, setDraftName] = useState<string | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const currentName =
@@ -20,16 +41,13 @@ export function ProfileView() {
   const currentEmail = user?.email ?? firebaseUser?.email ?? '';
   const persistedAvatar = user?.avatarUrl || firebaseUser?.photoURL || '';
   const displayedAvatar = avatarPreviewUrl || persistedAvatar;
+  const showAvatar = Boolean(
+    displayedAvatar &&
+      displayedAvatar !== failedAvatarUrl &&
+      canRenderNextImage(displayedAvatar)
+  );
   const avatarInitial =
     (currentName.trim()[0] || currentEmail.trim()[0] || 'U').toUpperCase();
-
-  useEffect(() => {
-    return () => {
-      if (avatarPreviewUrl) {
-        URL.revokeObjectURL(avatarPreviewUrl);
-      }
-    };
-  }, [avatarPreviewUrl]);
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -53,11 +71,22 @@ export function ProfileView() {
       return;
     }
 
-    if (avatarPreviewUrl) {
-      URL.revokeObjectURL(avatarPreviewUrl);
-    }
     setAvatarFile(file);
-    setAvatarPreviewUrl(URL.createObjectURL(file));
+    setFailedAvatarUrl(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAvatarPreviewUrl(reader.result);
+      }
+    };
+    reader.onerror = () => {
+      pushToast({
+        title: 'Preview unavailable',
+        description: 'Unable to preview the selected image file.',
+        variant: 'error',
+      });
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -75,10 +104,8 @@ export function ProfileView() {
       });
       setDraftName(null);
       setAvatarFile(null);
-      if (avatarPreviewUrl) {
-        URL.revokeObjectURL(avatarPreviewUrl);
-        setAvatarPreviewUrl(null);
-      }
+      setAvatarPreviewUrl(null);
+      setFailedAvatarUrl(null);
       pushToast({
         title: 'Profile updated',
         description: 'Your account details have been saved.',
@@ -139,15 +166,18 @@ export function ProfileView() {
         <div className="flex items-start gap-5">
           <div className="inline-flex flex-col space-y-2">
             <div className="inline-flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-400">
-              {displayedAvatar ? (
-                <img
+              {showAvatar ? (
+                <Image
                   src={displayedAvatar}
                   alt={currentName || 'Profile avatar'}
+                  width={80}
+                  height={80}
                   referrerPolicy="no-referrer"
+                  onError={() => setFailedAvatarUrl(displayedAvatar)}
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <p className="text-4xl font-medium text-white">{avatarInitial}</p>
+                <span className="text-4xl font-medium text-white">{avatarInitial}</span>
               )}
             </div>
           </div>

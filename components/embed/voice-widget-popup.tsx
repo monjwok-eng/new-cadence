@@ -776,12 +776,12 @@ export function VoiceWidgetPopup({
                 <span>
                   You acknowledge our Privacy Policy, available at{' '}
                   <a
-                    href="/privacy-policy"
+                    href="/docs/legal/privacy"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="underline cursor-pointer font-medium text-neutral-900"
                   >
-                    cadence.ai/privacy-policy
+                    cadence.ai/docs/legal/privacy
                   </a>
                 </span>
               </li>

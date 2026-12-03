@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
-import { CadenceBotFaceIcon } from '@/components/embed/cadence-bot-icon';
+import { BrandMark } from '@/components/ui/brand-loader';
 import { FloatingChatbotLauncher } from '@/components/embed/floating-chatbot-launcher';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -66,7 +66,8 @@ export function OverviewView() {
   };
 
   return (
-    <div className="space-y-8 pb-16">
+    <>
+      <div className="space-y-8 pb-16">
       {/* Header Row — Exact layout, font sizes, and colors from reference */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-3">
@@ -125,10 +126,7 @@ export function OverviewView() {
               >
                 <div className="flex min-w-0 items-center gap-4">
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
-                    <CadenceBotFaceIcon
-                      className="h-7 w-7 text-white"
-                      eyeStroke="#2563eb"
-                    />
+                    <BrandMark className="h-6 w-7 text-white" />
                   </span>
                   <h2 className="truncate font-display text-base font-bold text-gray-900 transition-colors group-hover:text-blue-600">
                     {agent.name}
@@ -170,6 +168,7 @@ export function OverviewView() {
           })}
         </div>
       )}
+      </div>
 
       {/* Floating Bottom-Right Chatbot Launcher */}
       {!isLoading && featuredAgent && (
@@ -277,6 +276,6 @@ export function OverviewView() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

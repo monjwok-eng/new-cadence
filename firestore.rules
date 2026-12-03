@@ -195,7 +195,7 @@ service cloud.firestore {
 
     function isValidKnowledgeSource(data, workspaceId, sourceId) {
       return data.keys().hasAll(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'createdBy', 'agentId', 'sourceType', 'sourceName', 'processingStatus', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'createdBy', 'agentId', 'sourceType', 'sourceName', 'sourceUrl', 'filePath', 'fileSizeBytes', 'content', 'processingStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'createdBy', 'agentId', 'sourceType', 'sourceName', 'sourceUrl', 'filePath', 'fileSizeBytes', 'content', 'syncFrequency', 'processingStatus', 'createdAt', 'updatedAt'])
         && data.id == sourceId
         && data.workspaceId == workspaceId
         && isValidId(data.workspaceOwnerId)
@@ -208,6 +208,7 @@ service cloud.firestore {
         && (!('filePath' in data) || (data.filePath is string && data.filePath.size() <= 500))
         && (!('fileSizeBytes' in data) || (data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 10485760))
         && (!('content' in data) || (data.content is string && data.content.size() <= 20000))
+        && (!('syncFrequency' in data) || data.syncFrequency in ['NEVER', 'DAILY', 'WEEKLY', 'MONTHLY'])
         && data.processingStatus in ['queued', 'crawling', 'processing', 'ready', 'failed', 'pending_milestone_3']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -263,23 +264,6 @@ service cloud.firestore {
         && data.content is string && data.content.size() >= 1 && data.content.size() <= 10000
         && (!('timestamp' in data) || (data.timestamp is string && data.timestamp.size() <= 60))
         && data.createdAt is timestamp;
-    }
-
-    function isValidPhoneNumber(data, workspaceId, phoneId) {
-      return data.keys().hasAll(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'phoneNumber', 'country', 'provider', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'agentId', 'phoneNumber', 'country', 'locality', 'provider', 'status', 'createdAt', 'updatedAt'])
-        && data.id == phoneId
-        && data.workspaceId == workspaceId
-        && isValidId(data.workspaceOwnerId)
-        && isValidMemberList(data.memberUids)
-        && (!('agentId' in data) || (data.agentId is string && data.agentId.size() <= 128))
-        && data.phoneNumber is string && data.phoneNumber.size() >= 4 && data.phoneNumber.size() <= 40
-        && data.country is string && data.country.size() >= 1 && data.country.size() <= 60
-        && (!('locality' in data) || (data.locality is string && data.locality.size() <= 120))
-        && data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 60
-        && data.status in ['connected_demo', 'unassigned']
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
     }
 
     function isValidSubscription(data, workspaceId, subId) {
@@ -379,6 +363,26 @@ service cloud.firestore {
         && data.userMessage is string && data.userMessage.size() >= 1 && data.userMessage.size() <= 2000
         && data.assistantReply is string && data.assistantReply.size() >= 1 && data.assistantReply.size() <= 4000
         && data.createdAt is timestamp;
+    }
+
+    function isValidPublicWidgetEscalation(data, sessionId) {
+      return data.keys().hasAll(['id', 'sessionId', 'workspaceId', 'workspaceOwnerId', 'agentId', 'agentName', 'status', 'escalationTrigger', 'lastMessage', 'unreadByAgent', 'messagesJson', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'sessionId', 'workspaceId', 'workspaceOwnerId', 'agentId', 'agentName', 'hostDomain', 'status', 'escalationTrigger', 'lastMessage', 'unreadByAgent', 'messagesJson', 'createdAt', 'updatedAt'])
+        && data.id == sessionId
+        && data.sessionId == sessionId
+        && data.sessionId is string && data.sessionId.size() >= 16 && data.sessionId.size() <= 128
+        && isValidId(data.workspaceId)
+        && isValidId(data.workspaceOwnerId)
+        && isValidId(data.agentId)
+        && data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 120
+        && (!('hostDomain' in data) || (data.hostDomain is string && data.hostDomain.size() <= 253))
+        && data.status in ['open', 'closed', 'ai_resumed']
+        && data.escalationTrigger is string && data.escalationTrigger.size() >= 1 && data.escalationTrigger.size() <= 120
+        && data.lastMessage is string && data.lastMessage.size() >= 1 && data.lastMessage.size() <= 2000
+        && data.unreadByAgent is bool
+        && data.messagesJson is string && data.messagesJson.size() >= 2 && data.messagesJson.size() <= 50000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     // --- Collection Rules ---
@@ -539,7 +543,7 @@ service cloud.firestore {
         allow update: if isVerified() && isValidId(workspaceId) && isValidId(sourceId)
           && isValidKnowledgeSource(incoming(), workspaceId, sourceId)
           && isWorkspaceMember(workspaceId)
-          && incoming().diff(existing()).affectedKeys().hasOnly(['sourceName', 'agentId', 'content', 'processingStatus', 'updatedAt'])
+          && incoming().diff(existing()).affectedKeys().hasOnly(['sourceName', 'sourceUrl', 'agentId', 'fileSizeBytes', 'content', 'syncFrequency', 'processingStatus', 'updatedAt'])
           && incoming().id == existing().id
           && incoming().workspaceId == existing().workspaceId
           && incoming().workspaceOwnerId == existing().workspaceOwnerId
@@ -608,39 +612,6 @@ service cloud.firestore {
           && incoming().workspaceOwnerId == getWorkspace(workspaceId).ownerId
           && incoming().createdAt == request.time;
         allow update, delete: if false;
-      }
-
-      match /phone_numbers/{phoneId} {
-        allow list: if isVerified() && (
-          existing().workspaceOwnerId == request.auth.uid ||
-          request.auth.uid in existing().memberUids
-        );
-        allow get: if isVerified() && isValidId(workspaceId) && isValidId(phoneId) && isWorkspaceMember(workspaceId);
-        allow create: if isVerified() && isValidId(workspaceId) && isValidId(phoneId)
-          && isValidPhoneNumber(incoming(), workspaceId, phoneId)
-          && isWorkspaceAdminOrOwner(workspaceId)
-          && incoming().workspaceOwnerId == getWorkspace(workspaceId).ownerId
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
-        allow update: if isVerified() && isValidId(workspaceId) && isValidId(phoneId)
-          && isValidPhoneNumber(incoming(), workspaceId, phoneId)
-          && isWorkspaceAdminOrOwner(workspaceId)
-          && incoming().diff(existing()).affectedKeys().hasOnly(['agentId', 'status', 'updatedAt'])
-          && incoming().id == existing().id
-          && incoming().workspaceId == existing().workspaceId
-          && incoming().workspaceOwnerId == existing().workspaceOwnerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time;
-        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(phoneId) && isWorkspaceAdminOrOwner(workspaceId);
-      }
-
-      match /call_logs/{callId} {
-        allow list: if isVerified() && (
-          existing().workspaceOwnerId == request.auth.uid ||
-          request.auth.uid in existing().memberUids
-        );
-        allow get: if isVerified() && isValidId(workspaceId) && isValidId(callId) && isWorkspaceMember(workspaceId);
-        allow create, update, delete: if false;
       }
 
       match /subscriptions/{subId} {
@@ -772,6 +743,41 @@ service cloud.firestore {
         && getPublicWidget(incoming().agentId).workspaceOwnerId == incoming().workspaceOwnerId
         && incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    // --- Public Widget Human Support Escalations (Capability-Token Session + Owner Inbox) ---
+    match /public_widget_escalations/{sessionId} {
+      allow list: if isVerified() && existing().workspaceOwnerId == request.auth.uid;
+      allow get: if isValidId(sessionId) && (
+        (isVerified() && isWorkspaceMember(existing().workspaceId)) ||
+        sessionId.size() >= 16
+      );
+      allow create: if isValidId(sessionId)
+        && sessionId.size() >= 16
+        && isValidPublicWidgetEscalation(incoming(), sessionId)
+        && publicWidgetExists(incoming().agentId)
+        && getPublicWidget(incoming().agentId).workspaceId == incoming().workspaceId
+        && getPublicWidget(incoming().agentId).workspaceOwnerId == incoming().workspaceOwnerId
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId)
+        && isValidPublicWidgetEscalation(incoming(), sessionId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastMessage', 'unreadByAgent', 'messagesJson', 'updatedAt'])
+        && incoming().id == existing().id
+        && incoming().sessionId == existing().sessionId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().workspaceOwnerId == existing().workspaceOwnerId
+        && incoming().agentId == existing().agentId
+        && incoming().agentName == existing().agentName
+        && incoming().escalationTrigger == existing().escalationTrigger
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isVerified() && isWorkspaceMember(existing().workspaceId)) ||
+          (sessionId.size() >= 16 && publicWidgetExists(existing().agentId))
+        );
+      allow delete: if isVerified() && isWorkspaceMember(existing().workspaceId);
     }
   }
 }

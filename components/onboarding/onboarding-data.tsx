@@ -31,8 +31,6 @@ import {
   MessageCircle,
   MessageSquare,
   MoreHorizontal,
-  Phone,
-  PhoneCall,
   Store,
   Sun,
   Users,
@@ -178,11 +176,6 @@ export const ACTION_STACK_OPTIONS: ChipOption[] = [
     label: 'Slack',
     renderIcon: () => <FaSlack className="h-4 w-4 text-[#4A154B]" />,
   },
-  {
-    id: 'twilio',
-    label: 'Twilio',
-    renderIcon: () => <PhoneCall className="h-4 w-4 text-[#F22F46]" />,
-  },
 ];
 
 export const HELPDESK_STACK_OPTIONS: ChipOption[] = [
@@ -303,10 +296,5 @@ export const DEPLOY_CHANNEL_OPTIONS: ChipOption[] = [
     id: 'salesforce',
     label: 'Salesforce',
     renderIcon: () => <FaSalesforce className="h-4 w-4 text-[#00A1E0]" />,
-  },
-  {
-    id: 'phone',
-    label: 'Phone',
-    renderIcon: () => <Phone className="h-4 w-4 text-emerald-600" />,
   },
 ];

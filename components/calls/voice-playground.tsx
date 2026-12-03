@@ -49,20 +49,42 @@ export function VoicePlayground({
   const recognitionRef = useRef<any>(null);
   const isSpeakingRef = useRef<boolean>(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const sessionStateRef = useRef<SessionState>('Idle');
+  const isMutedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    sessionStateRef.current = sessionState;
+  }, [sessionState]);
+
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
 
   const activeAgentId = scopedAgentId || selectedAgentId || agents[0]?.id || '';
   const selectedAgent = agents.find((a) => a.id === activeAgentId) || agents[0];
 
-  // Preload voices
+  // Preload voices and clean up speech APIs on unmount
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleVoicesChanged = () => {
+      window.speechSynthesis.getVoices();
+    };
     if ('speechSynthesis' in window) {
       window.speechSynthesis.getVoices();
-      if (window.speechSynthesis.onvoiceschanged !== undefined) {
-        window.speechSynthesis.onvoiceschanged = () => {
-          window.speechSynthesis.getVoices();
-        };
-      }
+      window.speechSynthesis.addEventListener?.('voiceschanged', handleVoicesChanged);
     }
+    return () => {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.removeEventListener?.('voiceschanged', handleVoicesChanged);
+        window.speechSynthesis.cancel();
+      }
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {}
+        recognitionRef.current = null;
+      }
+    };
   }, []);
 
   // Session timer
@@ -283,7 +305,7 @@ export function VoicePlayground({
         recognition.lang = selectedAgent.language || 'en-US';
 
         recognition.onresult = (event: any) => {
-          if (isMuted || isSpeakingRef.current) return;
+          if (isMutedRef.current || isSpeakingRef.current) return;
           const transcript = event.results[event.results.length - 1][0].transcript;
           if (transcript.trim()) {
             handleSendMessage(transcript.trim());
@@ -295,10 +317,10 @@ export function VoicePlayground({
         };
 
         recognition.onend = () => {
-          if (sessionState === 'Listening' && !isMuted) {
+          if (sessionStateRef.current === 'Listening' && !isMutedRef.current) {
             try {
               recognition.start();
-            } catch (err) {}
+            } catch {}
           }
         };
 

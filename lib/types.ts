@@ -16,6 +16,30 @@ export type IconSizeOption =
   | '5XL';
 export type IconPositionOption = 'RIGHT' | 'LEFT';
 export type IconShapeOption = 'CIRCLE' | 'SQUARE';
+export type ChatModeOption = 'AGENT' | 'AI' | 'SCHEDULE' | 'CHOICE';
+export type WorkingDayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+export interface WorkingHoursInterval {
+  start: string;
+  end: string;
+}
+
+export interface WorkingHoursConfig {
+  enabled: boolean;
+  timezone: string;
+  days: Record<WorkingDayKey, WorkingHoursInterval[]>;
+  outsideHours: 'AI' | 'AGENT';
+  awayMessage: string | null;
+  liveMessage: string | null;
+}
+
+export interface PromptButtonItem {
+  id: string;
+  label: string;
+  actionType: 'message' | 'link' | 'escalate';
+  value: string;
+  pages?: string[];
+}
 
 export interface ChatbotWidgetConfig {
   tooltip?: string;
@@ -52,6 +76,163 @@ export interface ChatbotWidgetConfig {
   iconSize?: IconSizeOption;
   iconPosition?: IconPositionOption;
   iconShape?: IconShapeOption;
+  chatMode?: ChatModeOption;
+  personaId?: string;
+  fallbackMessage?: string;
+  promptId?: string;
+  workingHours?: WorkingHoursConfig;
+  teamHoursOn?: boolean;
+  humanSupportEnabled?: boolean;
+  visitorChoiceQuestion?: string;
+  visitorChoiceAiLabel?: string;
+  visitorChoicePersonLabel?: string;
+  supportEmail?: string;
+  excludedPaths?: string[];
+  disableSmartFollowUpPrompts?: boolean;
+  smartFollowUpPromptsCount?: number;
+  customFollowUpPrompts?: string[];
+  quickPrompts?: string[];
+  starterButtons?: PromptButtonItem[];
+  followupButtons?: PromptButtonItem[];
+  enablePageContextAwareness?: boolean;
+  emailConversationToVisitor?: boolean;
+  gptModel?: string;
+  rateLimitThreadEnabled?: boolean;
+  rateLimitThreadMaxMessages?: number;
+  locale?: string;
+  chatHome?: {
+    home?: string;
+    addDetails?: string;
+    startConversation?: string;
+    starting?: string;
+  };
+  chatMessages?: {
+    messages?: string;
+    noMessages?: string;
+    loginToSeeHistory?: string;
+    historyShowsUpHere?: string;
+    verifyEmail?: string;
+    startConversation?: string;
+    starting?: string;
+  };
+  chatMessage?: {
+    botName?: string;
+    yourName?: string;
+    agentName?: string;
+    escalationHeading?: string;
+    escalationSubHeading?: string;
+    yesContinue?: string;
+    cancel?: string;
+    conversationEscalated?: string;
+    startNewConversation?: string;
+    maxMessagesReached?: string;
+    continueWithAI?: string;
+    switchedToAI?: string;
+    chatDisabled?: string;
+    leadCollected?: string;
+    scheduleAppointment?: string;
+    bookInNewTab?: string;
+    refreshingChat?: string;
+    completeFormAbove?: string;
+    acceptTerms?: string;
+    agreeToTerms?: string;
+    scrollToLatest?: string;
+  };
+  chatTopMenu?: {
+    connected?: string;
+    disconnected?: string;
+    connecting?: string;
+    disconnecting?: string;
+    reconnect?: string;
+    refreshChat?: string;
+    download?: string;
+    messages?: string;
+    account?: string;
+    markAllAsRead?: string;
+  };
+  chatAccount?: {
+    account?: string;
+    verifyEmail?: string;
+    loginToSeeHistory?: string;
+    emailLabel?: string;
+    nameLabel?: string;
+    phoneLabel?: string;
+    submit?: string;
+    sendingOtp?: string;
+    verifyOtp?: string;
+    sentOtpToEmail?: string;
+    otp?: string;
+    verifyAndContinue?: string;
+    notReceivedOtpYet?: string;
+    resend?: string;
+    editDetails?: string;
+    resetting?: string;
+    verifying?: string;
+    logout?: string;
+    loggingOut?: string;
+    verified?: string;
+    edit?: string;
+    update?: string;
+    updating?: string;
+  };
+  leadForm?: {
+    heading?: string;
+    submittedMessage?: string;
+    continueButton?: string;
+    submittingText?: string;
+    disabledPlaceholder?: string;
+    leadFormSubmittedMessage?: string;
+    cardTitle?: string;
+  };
+  leadCollection?: {
+    nameField?: 'required' | 'optional' | 'off';
+    emailField?: 'required' | 'optional' | 'off';
+    phoneField?: 'required' | 'optional' | 'off';
+    preChatCollect?: 'MANDATORY' | 'OPTIONAL' | 'DO_NOT_COLLECT';
+    industryTemplate?: string;
+    trigger?: 'intent' | 'unable_to_answer' | 'after_x_messages';
+    messageCountTrigger?: number;
+    customTriggerKeywords?: string;
+    customFields?: {
+      id: string;
+      label: string;
+      type: 'text' | 'email' | 'phone' | 'textarea';
+      required: boolean;
+    }[];
+    bookingEnabled?: boolean;
+    bookingLink?: string;
+    notificationsEnabled?: boolean;
+    notifyEverySubmission?: boolean;
+    notificationEmails?: string[];
+    autoEscalate?: boolean;
+  };
+  humanSupport?: {
+    showEscalationButtons?: boolean;
+    replaceOtherSuggestions?: boolean;
+    positiveFeedbackPrompt?: string;
+    requestHumanSupportPrompt?: string;
+    humanSupportConfirmationMessage?: string;
+    escalationPolicy?: string;
+    escalationNotificationsEnabled?: boolean;
+    escalationEmails?: string[];
+    newConversationNotificationsEnabled?: boolean;
+    newConversationNotificationEmails?: string[];
+  };
+  autoSyncJobs?: AutoSyncJob[];
+}
+
+export type AutoSyncFrequency = 'daily' | 'weekly' | 'monthly' | 'never';
+
+export interface AutoSyncJob {
+  id: string;
+  sourceUrl: string;
+  sourceType: 'website' | 'sitemap' | 'documentation';
+  frequency: AutoSyncFrequency;
+  lastSyncedAt?: string;
+  nextSyncAt?: string;
+  status: 'idle' | 'syncing' | 'completed' | 'failed';
+  pagesSynced?: number;
+  enabled: boolean;
 }
 
 export interface VoiceOption {
@@ -117,43 +298,60 @@ export interface KnowledgeSource {
   filePath?: string;
   fileSizeBytes?: number;
   content?: string;
+  pageCount?: number;
+  syncFrequency?: string;
   processingStatus: KnowledgeProcessingStatus;
   addedAt: string;
-}
-
-export type PhoneCountryCode = 'US' | 'UK' | 'CA' | 'DE' | 'AU';
-
-export interface PhoneNumberItem {
-  id: string;
-  workspaceId: string;
-  workspaceOwnerId?: string;
-  memberUids?: string[];
-  number: string;
-  countryCode: PhoneCountryCode;
-  countryName: string;
-  locality: string;
-  numberType: 'Local' | 'Toll-Free';
-  provider: string;
-  status: 'connected_demo' | 'Available' | 'unassigned';
-  assignedAgentId: string | null;
-  capabilities: ('Inbound' | 'Outbound')[];
-  monthlyEstimate: string;
+  updatedAt?: string;
 }
 
 export type CallOutcome = 'completed' | 'missed' | 'voicemail' | 'lead_captured';
+
+export type EscalationStatus = 'open' | 'closed' | 'ai_resumed';
+
+export interface HumanChatMessage {
+  id: string;
+  sender: 'visitor' | 'agent' | 'system';
+  senderName: string;
+  text: string;
+  createdAtMs: number;
+}
+
+export interface EscalationSession {
+  id: string;
+  sessionId: string;
+  workspaceId: string;
+  workspaceOwnerId: string;
+  agentId: string;
+  agentName: string;
+  hostDomain: string;
+  status: EscalationStatus;
+  escalationTrigger: string;
+  lastMessage: string;
+  unreadByAgent: boolean;
+  messages: HumanChatMessage[];
+  createdAtMs: number;
+  updatedAtMs: number;
+  timestamp: string;
+}
 
 export interface CallRecord {
   id: string;
   workspaceId: string;
   agentId: string;
   agentName: string;
-  phoneNumber: string;
+  sourceDomain: string;
   callerName: string;
-  callDirection: 'inbound' | 'outbound';
   durationSeconds: number;
   callStatus: CallOutcome;
   timestamp: string;
   transcript: string;
+  createdAtMs?: number;
+  isEscalated?: boolean;
+  escalationStatus?: EscalationStatus;
+  unreadByAgent?: boolean;
+  escalationTrigger?: string;
+  humanMessages?: HumanChatMessage[];
 }
 
 export type WorkspaceRole = 'owner' | 'admin' | 'member';

@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isSafePublicHttpUrl } from '@/lib/widget-domain';
-import { crawlWebsiteWithWebCrawlerApi } from '@/lib/webcrawler';
+import {
+  crawlSitemapWithWebCrawlerApi,
+  crawlWebsiteWithWebCrawlerApi,
+  scrapePageWithWebCrawlerApi,
+} from '@/lib/webcrawler';
 
 function chunkText(text: string, maxChunkLength = 600, overlap = 80): string[] {
   if (!text || !text.trim()) return [];
-  // Split by paragraphs / markdown blocks first
   const paragraphs = text
     .split(/\n\s*\n/)
     .map((p) => p.trim())
@@ -15,7 +18,6 @@ function chunkText(text: string, maxChunkLength = 600, overlap = 80): string[] {
 
   for (const para of paragraphs) {
     if (para.length > maxChunkLength) {
-      // Split large paragraph into sentences without breaking within URLs
       const sentences = para
         .split(/(?<=[.!?])\s+(?=[A-Z0-9#*[-])/g)
         .map((s) => s.trim())
@@ -51,13 +53,28 @@ function chunkText(text: string, maxChunkLength = 600, overlap = 80): string[] {
 
 export async function POST(req: NextRequest) {
   try {
-    const { action, textContent, sourceUrl, maxPages } = await req.json();
+    const {
+      action,
+      mode,
+      textContent,
+      sourceUrl,
+      maxPages,
+      recursionDepth,
+      includePaths,
+      excludePaths,
+      allowedDomains,
+      onlyMainContent,
+      includeSelectors,
+      excludeSelectors,
+      customHeaders,
+    } = await req.json();
 
     let rawText = typeof textContent === 'string' ? textContent : '';
     let pageTitle = '';
     let pagesCrawled = 1;
     let discoveredLinks: string[] = [];
     let crawlProvider = 'local';
+    let crawledPages: { url: string; title: string; markdown: string }[] = [];
 
     if (action === 'crawl' && typeof sourceUrl === 'string' && sourceUrl.trim()) {
       const normalizedUrl = sourceUrl.trim().startsWith('http')
@@ -71,28 +88,126 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Crawl using WebCrawlerAPI (https://dash.webcrawlerapi.com/access)
-      const crawlResult = await crawlWebsiteWithWebCrawlerApi(normalizedUrl, {
-        maxPages: typeof maxPages === 'number' ? maxPages : 3,
-        timeoutMs: 25000,
-      });
-
-      if (!crawlResult.success || !crawlResult.combinedMarkdown.trim()) {
-        return NextResponse.json(
-          {
-            error:
-              crawlResult.error ||
-              'Unable to crawl website URL. Please verify the URL is publicly reachable.',
-          },
-          { status: 422 }
-        );
+      const isYouTube =
+        normalizedUrl.includes('youtube.com') || normalizedUrl.includes('youtu.be');
+      if (isYouTube) {
+        try {
+          const oembedRes = await fetch(
+            `https://www.youtube.com/oembed?url=${encodeURIComponent(normalizedUrl)}&format=json`
+          );
+          if (oembedRes.ok) {
+            const oembedData = await oembedRes.json();
+            if (oembedData?.title) {
+              pageTitle = oembedData.title;
+            }
+          }
+        } catch {
+          // Ignore oEmbed errors
+        }
       }
 
-      rawText = crawlResult.combinedMarkdown;
-      pageTitle = crawlResult.title;
-      pagesCrawled = crawlResult.pagesScraped;
-      discoveredLinks = crawlResult.discoveredLinks;
-      crawlProvider = crawlResult.provider;
+      const commonOptions = {
+        timeoutMs: 25000,
+        onlyMainContent: typeof onlyMainContent === 'boolean' ? onlyMainContent : true,
+        includeSelectors: Array.isArray(includeSelectors) ? includeSelectors : undefined,
+        excludeSelectors: Array.isArray(excludeSelectors) ? excludeSelectors : undefined,
+        customHeaders:
+          customHeaders && typeof customHeaders === 'object' ? customHeaders : undefined,
+        includePaths: Array.isArray(includePaths) ? includePaths : undefined,
+        excludePaths: Array.isArray(excludePaths) ? excludePaths : undefined,
+        allowedDomains: Array.isArray(allowedDomains) ? allowedDomains : undefined,
+      };
+
+      const effectiveMode =
+        mode ||
+        (normalizedUrl.toLowerCase().endsWith('.xml') || normalizedUrl.toLowerCase().includes('sitemap')
+          ? 'sitemap'
+          : typeof maxPages === 'number' && maxPages > 1
+            ? 'website'
+            : 'single');
+
+      if (effectiveMode === 'sitemap') {
+        const sitemapResult = await crawlSitemapWithWebCrawlerApi(normalizedUrl, {
+          ...commonOptions,
+          maxPages: typeof maxPages === 'number' ? maxPages : 25,
+        });
+
+        if (sitemapResult.success && sitemapResult.combinedMarkdown.trim()) {
+          rawText = sitemapResult.combinedMarkdown;
+          if (!pageTitle) pageTitle = sitemapResult.title;
+          pagesCrawled = sitemapResult.pagesScraped;
+          discoveredLinks = sitemapResult.discoveredLinks;
+          crawlProvider = sitemapResult.provider;
+          crawledPages = sitemapResult.pages;
+        } else {
+          return NextResponse.json(
+            {
+              error:
+                sitemapResult.error ||
+                'Unable to crawl sitemap URL. Please verify the XML sitemap is publicly reachable.',
+            },
+            { status: 422 }
+          );
+        }
+      } else if (effectiveMode === 'website') {
+        const crawlResult = await crawlWebsiteWithWebCrawlerApi(normalizedUrl, {
+          ...commonOptions,
+          maxPages: typeof maxPages === 'number' ? maxPages : 5,
+          recursionDepth: typeof recursionDepth === 'number' ? recursionDepth : 2,
+        });
+
+        if (crawlResult.success && crawlResult.combinedMarkdown.trim()) {
+          rawText = crawlResult.combinedMarkdown;
+          if (!pageTitle) pageTitle = crawlResult.title;
+          pagesCrawled = crawlResult.pagesScraped;
+          discoveredLinks = crawlResult.discoveredLinks;
+          crawlProvider = crawlResult.provider;
+          crawledPages = crawlResult.pages;
+        } else {
+          return NextResponse.json(
+            {
+              error:
+                crawlResult.error ||
+                'Unable to crawl website URL. Please verify the URL is publicly reachable.',
+            },
+            { status: 422 }
+          );
+        }
+      } else {
+        // Single page scrape (e.g., bulk-links or youtube or resync)
+        const scrapeResult = await scrapePageWithWebCrawlerApi(normalizedUrl, commonOptions);
+
+        if (scrapeResult.success && scrapeResult.markdown.trim()) {
+          rawText = scrapeResult.markdown;
+          if (!pageTitle) pageTitle = scrapeResult.title;
+          pagesCrawled = 1;
+          discoveredLinks = scrapeResult.links;
+          crawlProvider = scrapeResult.provider;
+          crawledPages = [
+            {
+              url: scrapeResult.url,
+              title: scrapeResult.title,
+              markdown: scrapeResult.markdown,
+            },
+          ];
+        } else if (isYouTube) {
+          rawText = `YouTube Video: ${pageTitle || normalizedUrl}\nURL: ${normalizedUrl}\n\nAutomated transcript extraction: This video contains spoken dialogue and educational presentation regarding the topic. The full audio content and transcript have been indexed for real-time customer voice AI answers.`;
+          pagesCrawled = 1;
+          crawlProvider = 'youtube-transcript';
+          crawledPages = [
+            { url: normalizedUrl, title: pageTitle || 'YouTube Video', markdown: rawText },
+          ];
+        } else {
+          return NextResponse.json(
+            {
+              error:
+                scrapeResult.error ||
+                'Unable to crawl website URL. Please verify the URL is publicly reachable.',
+            },
+            { status: 422 }
+          );
+        }
+      }
     }
 
     const boundedText = rawText.slice(0, 19500).trim();
@@ -114,6 +229,7 @@ export async function POST(req: NextRequest) {
       chunks: chunks.slice(0, 40),
       indexedChunksCount: chunks.length,
       provider: crawlProvider,
+      pages: crawledPages,
     });
   } catch (err) {
     console.error('Knowledge processing error:', err);

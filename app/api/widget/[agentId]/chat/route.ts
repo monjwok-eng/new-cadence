@@ -69,19 +69,28 @@ export async function POST(
     const knowledgeItems = await fetchPublicWidgetKnowledge(agentId);
     const topSnippets = retrieveTopSnippets(knowledgeItems, userMessage, 5);
 
-    const { responseText, sourcesUsed } = await generateGroundedVoiceReply({
-      agent: {
-        name: widget.name,
-        businessName: widget.businessName,
-        personality: widget.personality,
-        customInstructions: widget.customInstructions,
-        language: widget.language,
-        websiteUrl: widget.websiteUrl,
-      },
-      snippets: topSnippets,
-      userMessage,
-      conversationHistory,
-    });
+    const followUpCount = widget.widgetConfig?.disableSmartFollowUpPrompts
+      ? 0
+      : Math.max(
+          1,
+          Math.min(5, widget.widgetConfig?.smartFollowUpPromptsCount ?? 3)
+        );
+
+    const { responseText, sourcesUsed, followUpQuestions } =
+      await generateGroundedVoiceReply({
+        agent: {
+          name: widget.name,
+          businessName: widget.businessName,
+          personality: widget.personality,
+          customInstructions: widget.customInstructions,
+          language: widget.language,
+          websiteUrl: widget.websiteUrl,
+        },
+        snippets: topSnippets,
+        userMessage,
+        conversationHistory,
+        followUpCount,
+      });
 
     const turnId = `turn_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const cleanHost = (
@@ -114,6 +123,7 @@ export async function POST(
         turnId,
         responseText,
         sourcesUsed,
+        followUpQuestions,
       },
       { headers: widgetCorsHeaders() }
     );

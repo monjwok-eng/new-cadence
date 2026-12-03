@@ -24,13 +24,15 @@ import {
   BillingCycle,
   CallRecord,
   ChatbotWidgetConfig,
+  EscalationSession,
+  EscalationStatus,
+  HumanChatMessage,
   KnowledgeSource,
   Lead,
   LeadStatus,
   OnboardingData,
-  PhoneCountryCode,
-  PhoneNumberItem,
   PlanTier,
+  PromptButtonItem,
   TeamMember,
   UserProfile,
   VoiceAgent,
@@ -123,8 +125,216 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
     iconSize: config.iconSize || 'SMALL',
     iconPosition: config.iconPosition === 'LEFT' ? 'LEFT' : 'RIGHT',
     iconShape: config.iconShape === 'SQUARE' ? 'SQUARE' : 'CIRCLE',
+    chatMode:
+      config.chatMode && ['AGENT', 'AI', 'SCHEDULE', 'CHOICE'].includes(config.chatMode)
+        ? config.chatMode
+        : 'AI',
+    workingHours: config.workingHours
+      ? {
+          enabled: Boolean(config.workingHours.enabled),
+          timezone: sanitizeText(
+            config.workingHours.timezone || 'America/Los_Angeles',
+            80
+          ),
+          days: {
+            mon: Array.isArray(config.workingHours.days?.mon)
+              ? config.workingHours.days.mon.slice(0, 4).map((s) => ({
+                  start: sanitizeText(s.start, 5),
+                  end: sanitizeText(s.end, 5),
+                }))
+              : [],
+            tue: Array.isArray(config.workingHours.days?.tue)
+              ? config.workingHours.days.tue.slice(0, 4).map((s) => ({
+                  start: sanitizeText(s.start, 5),
+                  end: sanitizeText(s.end, 5),
+                }))
+              : [],
+            wed: Array.isArray(config.workingHours.days?.wed)
+              ? config.workingHours.days.wed.slice(0, 4).map((s) => ({
+                  start: sanitizeText(s.start, 5),
+                  end: sanitizeText(s.end, 5),
+                }))
+              : [],
+            thu: Array.isArray(config.workingHours.days?.thu)
+              ? config.workingHours.days.thu.slice(0, 4).map((s) => ({
+                  start: sanitizeText(s.start, 5),
+                  end: sanitizeText(s.end, 5),
+                }))
+              : [],
+            fri: Array.isArray(config.workingHours.days?.fri)
+              ? config.workingHours.days.fri.slice(0, 4).map((s) => ({
+                  start: sanitizeText(s.start, 5),
+                  end: sanitizeText(s.end, 5),
+                }))
+              : [],
+            sat: Array.isArray(config.workingHours.days?.sat)
+              ? config.workingHours.days.sat.slice(0, 4).map((s) => ({
+                  start: sanitizeText(s.start, 5),
+                  end: sanitizeText(s.end, 5),
+                }))
+              : [],
+            sun: Array.isArray(config.workingHours.days?.sun)
+              ? config.workingHours.days.sun.slice(0, 4).map((s) => ({
+                  start: sanitizeText(s.start, 5),
+                  end: sanitizeText(s.end, 5),
+                }))
+              : [],
+          },
+          outsideHours: config.workingHours.outsideHours === 'AGENT' ? 'AGENT' : 'AI',
+          awayMessage: config.workingHours.awayMessage
+            ? sanitizeText(config.workingHours.awayMessage, 800)
+            : null,
+          liveMessage: config.workingHours.liveMessage
+            ? sanitizeText(config.workingHours.liveMessage, 800)
+            : null,
+        }
+      : undefined,
+    teamHoursOn: Boolean(config.teamHoursOn),
+    humanSupportEnabled: Boolean(config.humanSupportEnabled),
+    visitorChoiceQuestion: config.visitorChoiceQuestion
+      ? sanitizeText(config.visitorChoiceQuestion, 600)
+      : undefined,
+    visitorChoiceAiLabel: config.visitorChoiceAiLabel
+      ? sanitizeText(config.visitorChoiceAiLabel, 20)
+      : undefined,
+    visitorChoicePersonLabel: config.visitorChoicePersonLabel
+      ? sanitizeText(config.visitorChoicePersonLabel, 20)
+      : undefined,
+    supportEmail: config.supportEmail
+      ? sanitizeText(config.supportEmail, 160)
+      : undefined,
+    excludedPaths: Array.isArray(config.excludedPaths)
+      ? config.excludedPaths
+          .map((p) => sanitizeText(String(p), 160))
+          .filter(Boolean)
+          .slice(0, 20)
+      : undefined,
+    disableSmartFollowUpPrompts: Boolean(config.disableSmartFollowUpPrompts),
+    smartFollowUpPromptsCount:
+      typeof config.smartFollowUpPromptsCount === 'number' &&
+      Number.isFinite(config.smartFollowUpPromptsCount)
+        ? Math.max(1, Math.min(5, Math.round(config.smartFollowUpPromptsCount)))
+        : 3,
+    quickPrompts: Array.isArray(config.quickPrompts)
+      ? config.quickPrompts
+          .map((p) => sanitizeText(String(p), 120))
+          .filter(Boolean)
+          .slice(0, 12)
+      : undefined,
+    customFollowUpPrompts: Array.isArray(config.customFollowUpPrompts)
+      ? config.customFollowUpPrompts
+          .map((p) => sanitizeText(String(p), 120))
+          .filter(Boolean)
+          .slice(0, 12)
+      : undefined,
+    starterButtons: Array.isArray(config.starterButtons)
+      ? config.starterButtons
+          .map((btn, idx): PromptButtonItem | null => {
+            const label = sanitizeText(String(btn?.label || ''), 80);
+            if (!label) return null;
+            const actionType =
+              btn?.actionType === 'link' || btn?.actionType === 'escalate'
+                ? btn.actionType
+                : 'message';
+            const value = sanitizeText(String(btn?.value || label), 300) || label;
+            const pages = Array.isArray(btn?.pages)
+              ? btn.pages
+                  .map((p) => sanitizeText(String(p), 80))
+                  .filter(Boolean)
+                  .slice(0, 8)
+              : undefined;
+            return {
+              id: sanitizeText(String(btn?.id || `st_${idx}`), 40) || `st_${idx}`,
+              label,
+              actionType,
+              value,
+              ...(pages && pages.length > 0 ? { pages } : {}),
+            };
+          })
+          .filter((b): b is PromptButtonItem => b !== null)
+          .slice(0, 12)
+      : undefined,
+    followupButtons: Array.isArray(config.followupButtons)
+      ? config.followupButtons
+          .map((btn, idx): PromptButtonItem | null => {
+            const label = sanitizeText(String(btn?.label || ''), 80);
+            if (!label) return null;
+            const actionType =
+              btn?.actionType === 'link' || btn?.actionType === 'escalate'
+                ? btn.actionType
+                : 'message';
+            const value = sanitizeText(String(btn?.value || label), 300) || label;
+            return {
+              id: sanitizeText(String(btn?.id || `fu_${idx}`), 40) || `fu_${idx}`,
+              label,
+              actionType,
+              value,
+            };
+          })
+          .filter((b): b is PromptButtonItem => b !== null)
+          .slice(0, 12)
+      : undefined,
+    humanSupport: config.humanSupport
+      ? {
+          showEscalationButtons: Boolean(config.humanSupport.showEscalationButtons),
+          replaceOtherSuggestions: Boolean(config.humanSupport.replaceOtherSuggestions),
+          positiveFeedbackPrompt: config.humanSupport.positiveFeedbackPrompt
+            ? sanitizeText(config.humanSupport.positiveFeedbackPrompt, 80)
+            : undefined,
+          requestHumanSupportPrompt: config.humanSupport.requestHumanSupportPrompt
+            ? sanitizeText(config.humanSupport.requestHumanSupportPrompt, 80)
+            : undefined,
+          humanSupportConfirmationMessage: config.humanSupport.humanSupportConfirmationMessage
+            ? sanitizeText(config.humanSupport.humanSupportConfirmationMessage, 280)
+            : undefined,
+          escalationPolicy: config.humanSupport.escalationPolicy
+            ? sanitizeText(config.humanSupport.escalationPolicy, 400)
+            : undefined,
+          escalationNotificationsEnabled: Boolean(
+            config.humanSupport.escalationNotificationsEnabled
+          ),
+          escalationEmails: Array.isArray(config.humanSupport.escalationEmails)
+            ? config.humanSupport.escalationEmails
+                .map((e) => sanitizeText(String(e), 120))
+                .filter(Boolean)
+                .slice(0, 5)
+            : undefined,
+          newConversationNotificationsEnabled: Boolean(
+            config.humanSupport.newConversationNotificationsEnabled
+          ),
+          newConversationNotificationEmails: Array.isArray(
+            config.humanSupport.newConversationNotificationEmails
+          )
+            ? config.humanSupport.newConversationNotificationEmails
+                .map((e) => sanitizeText(String(e), 120))
+                .filter(Boolean)
+                .slice(0, 5)
+            : undefined,
+        }
+      : undefined,
+    enablePageContextAwareness: Boolean(config.enablePageContextAwareness),
+    emailConversationToVisitor: Boolean(config.emailConversationToVisitor),
+    gptModel: config.gptModel ? sanitizeText(config.gptModel, 60) : 'gpt-3.5-turbo',
+    rateLimitThreadEnabled: Boolean(config.rateLimitThreadEnabled),
+    rateLimitThreadMaxMessages:
+      typeof config.rateLimitThreadMaxMessages === 'number' &&
+      Number.isFinite(config.rateLimitThreadMaxMessages)
+        ? Math.max(1, Math.min(1000, Math.round(config.rateLimitThreadMaxMessages)))
+        : 20,
   };
-  const json = JSON.stringify(clean);
+  let json = JSON.stringify(clean);
+  if (json.length > 4000 && clean.workingHours) {
+    clean.workingHours.awayMessage = clean.workingHours.awayMessage
+      ? clean.workingHours.awayMessage.slice(0, 300)
+      : null;
+    clean.workingHours.liveMessage = clean.workingHours.liveMessage
+      ? clean.workingHours.liveMessage.slice(0, 300)
+      : null;
+    if (clean.visitorChoiceQuestion) {
+      clean.visitorChoiceQuestion = clean.visitorChoiceQuestion.slice(0, 300);
+    }
+    json = JSON.stringify(clean);
+  }
   return json.length <= 4000 ? json : '';
 }
 
@@ -454,88 +664,7 @@ export function subscribeWorkspaceKnowledge(
           content: data.content,
           processingStatus: data.processingStatus,
           addedAt: formatTimestamp(data.createdAt),
-        };
-      });
-      onData(items);
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
-    }
-  );
-}
-
-export function subscribeWorkspacePhoneNumbers(
-  workspaceId: string,
-  uid: string,
-  onData: (items: PhoneNumberItem[]) => void
-) {
-  const path = `workspaces/${workspaceId}/phone_numbers`;
-  const q = query(
-    collection(db, path),
-    where('workspaceId', '==', workspaceId),
-    where('memberUids', 'array-contains', uid)
-  );
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const items: PhoneNumberItem[] = snapshot.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: data.id || d.id,
-          workspaceId: data.workspaceId,
-          workspaceOwnerId: data.workspaceOwnerId,
-          memberUids: data.memberUids || [uid],
-          number: data.phoneNumber,
-          countryCode: (data.country as PhoneCountryCode) || 'US',
-          countryName: data.country || 'United States',
-          locality: data.locality || 'Local',
-          numberType:
-            data.phoneNumber?.includes('800') || data.phoneNumber?.includes('888')
-              ? 'Toll-Free'
-              : 'Local',
-          provider: data.provider || 'demo_inventory',
-          status: data.status || 'connected_demo',
-          assignedAgentId: data.agentId || null,
-          capabilities: ['Inbound', 'Outbound'],
-          monthlyEstimate: '$2.00/mo (Demo)',
-        };
-      });
-      onData(items);
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
-    }
-  );
-}
-
-export function subscribeWorkspaceCalls(
-  workspaceId: string,
-  uid: string,
-  onData: (items: CallRecord[]) => void
-) {
-  const path = `workspaces/${workspaceId}/call_logs`;
-  const q = query(
-    collection(db, path),
-    where('workspaceId', '==', workspaceId),
-    where('memberUids', 'array-contains', uid)
-  );
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const items: CallRecord[] = snapshot.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: data.id || d.id,
-          workspaceId: data.workspaceId,
-          agentId: data.agentId,
-          agentName: data.agentName,
-          phoneNumber: data.phoneNumber,
-          callerName: data.callerName || data.phoneNumber,
-          callDirection: data.callDirection || 'inbound',
-          durationSeconds: Number(data.durationSeconds || 0),
-          callStatus: data.callStatus || 'completed',
-          timestamp: formatTimestamp(data.startedAt || data.createdAt),
-          transcript: data.transcript || '',
+          updatedAt: formatTimestamp(data.updatedAt),
         };
       });
       onData(items);
@@ -781,12 +910,12 @@ export function subscribePublicWidgetTurns(
           workspaceId,
           agentId: grp.agentId,
           agentName: grp.agentName,
-          phoneNumber: grp.hostDomain || 'Website Widget',
-          callerName: `Web Visitor (${grp.hostDomain || 'Widget'})`,
-          callDirection: 'inbound',
+          sourceDomain: grp.hostDomain || 'Website Widget',
+          callerName: 'Anonymous',
           durationSeconds: Math.max(15, grp.turns.length * 28),
           callStatus: 'completed',
           timestamp: lastTurn?.label || 'Just now',
+          createdAtMs: lastTurn?.ms || Date.now(),
           transcript,
         };
       });
@@ -795,6 +924,108 @@ export function subscribePublicWidgetTurns(
     },
     (error) => {
       console.warn('Public widget turns listener notice:', error);
+    }
+  );
+}
+
+function parseEscalationMessagesJson(raw: unknown): HumanChatMessage[] {
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (m): m is HumanChatMessage =>
+          Boolean(m) &&
+          typeof m === 'object' &&
+          typeof m.id === 'string' &&
+          typeof m.text === 'string' &&
+          (m.sender === 'visitor' || m.sender === 'agent' || m.sender === 'system')
+      )
+      .map((m) => ({
+        id: m.id.slice(0, 80),
+        sender: m.sender,
+        senderName: sanitizeText(m.senderName || '', 80) || 'Support',
+        text: m.text.slice(0, 4000),
+        createdAtMs:
+          typeof m.createdAtMs === 'number' && Number.isFinite(m.createdAtMs)
+            ? m.createdAtMs
+            : Date.now(),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function serializeEscalationMessages(messages: HumanChatMessage[]): string {
+  const list = [...messages];
+  while (list.length > 1 && JSON.stringify(list).length > 48000) {
+    list.shift();
+  }
+  const serialized = JSON.stringify(list);
+  if (serialized.length <= 48000) return serialized;
+  const last = list[list.length - 1];
+  return JSON.stringify(last ? [{ ...last, text: last.text.slice(0, 1800) }] : []);
+}
+
+export function subscribePublicWidgetEscalations(
+  workspaceId: string,
+  ownerId: string,
+  currentUid: string,
+  onData: (items: EscalationSession[]) => void
+) {
+  if (!workspaceId || !ownerId || ownerId !== currentUid) {
+    onData([]);
+    return () => {};
+  }
+  const q = query(
+    collection(db, 'public_widget_escalations'),
+    where('workspaceId', '==', workspaceId),
+    where('workspaceOwnerId', '==', ownerId)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: EscalationSession[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        const createdAtMs =
+          data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : Date.now();
+        const updatedAtMs =
+          data.updatedAt instanceof Timestamp ? data.updatedAt.toMillis() : createdAtMs;
+        const timeStr =
+          data.updatedAt instanceof Timestamp
+            ? data.updatedAt.toDate().toLocaleString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : 'Just now';
+        const statusRaw = String(data.status || 'open');
+        const status: EscalationStatus =
+          statusRaw === 'closed' || statusRaw === 'ai_resumed' ? statusRaw : 'open';
+        return {
+          id: String(data.id || d.id),
+          sessionId: String(data.sessionId || d.id),
+          workspaceId: String(data.workspaceId || workspaceId),
+          workspaceOwnerId: String(data.workspaceOwnerId || ownerId),
+          agentId: String(data.agentId || ''),
+          agentName: String(data.agentName || 'Voice Chatbot'),
+          hostDomain: String(data.hostDomain || 'Website Widget'),
+          status,
+          escalationTrigger: String(data.escalationTrigger || 'Connect to an agent'),
+          lastMessage: String(data.lastMessage || ''),
+          unreadByAgent: Boolean(data.unreadByAgent),
+          messages: parseEscalationMessagesJson(data.messagesJson),
+          createdAtMs,
+          updatedAtMs,
+          timestamp: timeStr,
+        };
+      });
+      onData(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, 'public_widget_escalations');
     }
   );
 }
@@ -1480,12 +1711,28 @@ export async function updateKnowledgeSourceInDb(
   workspaceId: string,
   sourceId: string,
   updates: {
+    sourceName?: string;
+    sourceUrl?: string;
+    syncFrequency?: string;
     content?: string;
+    fileSizeBytes?: number;
     processingStatus?: 'queued' | 'crawling' | 'processing' | 'ready' | 'failed';
   }
 ) {
   const path = `workspaces/${workspaceId}/knowledge_sources/${sourceId}`;
   const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  if (updates.sourceName !== undefined) {
+    payload.sourceName = sanitizeText(updates.sourceName, 200);
+  }
+  if (updates.sourceUrl !== undefined) {
+    payload.sourceUrl = sanitizeText(updates.sourceUrl, 1000);
+  }
+  if (updates.syncFrequency !== undefined) {
+    payload.syncFrequency = updates.syncFrequency;
+  }
+  if (updates.fileSizeBytes !== undefined) {
+    payload.fileSizeBytes = updates.fileSizeBytes;
+  }
   if (updates.content !== undefined) {
     payload.content = sanitizeText(updates.content, 20000);
   }
@@ -1511,66 +1758,6 @@ export async function deleteKnowledgeSourceInDb(
     }
   }
   const path = `workspaces/${workspaceId}/knowledge_sources/${source.id}`;
-  try {
-    await deleteDoc(doc(db, path));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
-}
-
-export async function connectPhoneNumberInDb(
-  workspace: Workspace,
-  item: PhoneNumberItem,
-  assignedAgentId: string | null
-) {
-  const phoneId = generateId('num');
-  const path = `workspaces/${workspace.id}/phone_numbers/${phoneId}`;
-  const now = serverTimestamp();
-
-  const payload: Record<string, unknown> = {
-    id: phoneId,
-    workspaceId: workspace.id,
-    workspaceOwnerId: workspace.ownerId,
-    memberUids: workspace.memberUids,
-    phoneNumber: sanitizeText(item.number, 40),
-    country: sanitizeText(item.countryCode, 60),
-    locality: sanitizeText(item.locality, 120),
-    provider: 'demo_inventory',
-    status: 'connected_demo',
-    createdAt: now,
-    updatedAt: now,
-  };
-  if (assignedAgentId) {
-    payload.agentId = assignedAgentId;
-  }
-
-  try {
-    await setDoc(doc(db, path), payload);
-    return phoneId;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
-}
-
-export async function updatePhoneNumberAgentInDb(
-  workspaceId: string,
-  phoneId: string,
-  agentId: string | null
-) {
-  const path = `workspaces/${workspaceId}/phone_numbers/${phoneId}`;
-  try {
-    await updateDoc(doc(db, path), {
-      agentId: agentId || '',
-      status: agentId ? 'connected_demo' : 'unassigned',
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
-}
-
-export async function deletePhoneNumberInDb(workspaceId: string, phoneId: string) {
-  const path = `workspaces/${workspaceId}/phone_numbers/${phoneId}`;
   try {
     await deleteDoc(doc(db, path));
   } catch (error) {
@@ -1646,7 +1833,7 @@ export async function createApiKeyInDb(
   workspace: Workspace,
   uid: string,
   name: string
-): Promise<{ rawPreview: string }> {
+): Promise<{ id: string; rawPreview: string }> {
   const keyId = generateId('key');
   const suffix = Math.random().toString(36).slice(2, 6);
   const rawPreview = `cdnc_live_${Math.random().toString(36).slice(2, 18)}${suffix}`;
@@ -1664,7 +1851,7 @@ export async function createApiKeyInDb(
       maskedKey,
       createdAt: serverTimestamp(),
     });
-    return { rawPreview };
+    return { id: keyId, rawPreview };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -1766,3 +1953,394 @@ export async function deleteLeadInDb(
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+export async function sendHumanAgentReply(
+  sessionId: string,
+  agentDisplayName: string,
+  text: string,
+  fallbackMeta?: {
+    workspaceId: string;
+    workspaceOwnerId: string;
+    agentId: string;
+    agentName: string;
+    hostDomain?: string;
+    initialMessages?: HumanChatMessage[];
+  }
+) {
+  const cleanText = sanitizeText(text, 2000);
+  if (!cleanText) throw new Error('Reply message cannot be empty.');
+  const path = `public_widget_escalations/${sessionId}`;
+  try {
+    const docRef = doc(db, 'public_widget_escalations', sessionId);
+    const snap = await getDoc(docRef);
+    const nowMs = Date.now();
+    const replyMsg: HumanChatMessage = {
+      id: `agent_${nowMs}_${Math.random().toString(36).slice(2, 6)}`,
+      sender: 'agent',
+      senderName: sanitizeText(agentDisplayName, 80) || 'Human Support',
+      text: cleanText,
+      createdAtMs: nowMs,
+    };
+    if (!snap.exists()) {
+      if (!fallbackMeta || sessionId.length < 16) {
+        throw new Error('Escalated conversation thread not found.');
+      }
+      const seeded = Array.isArray(fallbackMeta.initialMessages)
+        ? fallbackMeta.initialMessages
+        : [];
+      const nextMessages: HumanChatMessage[] = [
+        ...seeded,
+        {
+          id: `sys_${nowMs}_${Math.random().toString(36).slice(2, 6)}`,
+          sender: 'system',
+          senderName: 'System',
+          text: 'Conversation taken over by human support',
+          createdAtMs: nowMs,
+        },
+        replyMsg,
+      ];
+      await setDoc(docRef, {
+        id: sessionId,
+        sessionId,
+        workspaceId: sanitizeText(fallbackMeta.workspaceId, 128),
+        workspaceOwnerId: sanitizeText(fallbackMeta.workspaceOwnerId, 128),
+        agentId: sanitizeText(fallbackMeta.agentId, 128),
+        agentName: sanitizeText(fallbackMeta.agentName, 120) || 'Voice Chatbot',
+        hostDomain: sanitizeText(fallbackMeta.hostDomain || 'Website', 253),
+        status: 'open',
+        escalationTrigger: 'Agent reply',
+        lastMessage: cleanText,
+        unreadByAgent: false,
+        messagesJson: serializeEscalationMessages(nextMessages),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+    const existing = snap.data();
+    const currentMessages = parseEscalationMessagesJson(existing.messagesJson);
+    const nextMessages: HumanChatMessage[] = [...currentMessages, replyMsg];
+    await updateDoc(docRef, {
+      status: 'open',
+      lastMessage: cleanText,
+      unreadByAgent: false,
+      messagesJson: serializeEscalationMessages(nextMessages),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateEscalationStatus(
+  sessionId: string,
+  status: EscalationStatus,
+  systemText?: string,
+  fallbackMeta?: {
+    workspaceId: string;
+    workspaceOwnerId: string;
+    agentId: string;
+    agentName: string;
+    hostDomain?: string;
+    initialMessages?: HumanChatMessage[];
+  }
+) {
+  const path = `public_widget_escalations/${sessionId}`;
+  try {
+    const docRef = doc(db, 'public_widget_escalations', sessionId);
+    const snap = await getDoc(docRef);
+    const cleanSystemText = systemText ? sanitizeText(systemText, 240) : '';
+    const nowMs = Date.now();
+    if (!snap.exists()) {
+      if (!fallbackMeta) {
+        throw new Error('Escalated conversation thread not found.');
+      }
+      const seeded = Array.isArray(fallbackMeta.initialMessages)
+        ? fallbackMeta.initialMessages
+        : [];
+      const nextMessages: HumanChatMessage[] = cleanSystemText
+        ? [
+            ...seeded,
+            {
+              id: `sys_${nowMs}_${Math.random().toString(36).slice(2, 6)}`,
+              sender: 'system' as const,
+              senderName: 'System',
+              text: cleanSystemText,
+              createdAtMs: nowMs,
+            },
+          ]
+        : seeded;
+
+      await setDoc(docRef, {
+        id: sessionId,
+        sessionId,
+        workspaceId: sanitizeText(fallbackMeta.workspaceId, 128),
+        workspaceOwnerId: sanitizeText(fallbackMeta.workspaceOwnerId, 128),
+        agentId: sanitizeText(fallbackMeta.agentId, 128),
+        agentName: sanitizeText(fallbackMeta.agentName, 120) || 'Voice Chatbot',
+        hostDomain: sanitizeText(fallbackMeta.hostDomain || 'Website', 253),
+        status,
+        escalationTrigger: 'Agent takeover',
+        lastMessage:
+          cleanSystemText ||
+          seeded[seeded.length - 1]?.text?.slice(0, 2000) ||
+          'Conversation taken over by human support',
+        unreadByAgent: false,
+        messagesJson: serializeEscalationMessages(nextMessages),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+    const existing = snap.data();
+    const currentMessages = parseEscalationMessagesJson(existing.messagesJson);
+    const nextMessages = cleanSystemText
+      ? [
+          ...currentMessages,
+          {
+            id: `sys_${nowMs}_${Math.random().toString(36).slice(2, 6)}`,
+            sender: 'system' as const,
+            senderName: 'System',
+            text: cleanSystemText,
+            createdAtMs: nowMs,
+          },
+        ]
+      : currentMessages;
+
+    await updateDoc(docRef, {
+      status,
+      unreadByAgent: false,
+      lastMessage:
+        cleanSystemText ||
+        String(existing.lastMessage || 'Updated conversation status').slice(0, 2000),
+      messagesJson: serializeEscalationMessages(nextMessages),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function markEscalationRead(sessionId: string) {
+  const path = `public_widget_escalations/${sessionId}`;
+  try {
+    await updateDoc(doc(db, 'public_widget_escalations', sessionId), {
+      unreadByAgent: false,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function markEscalationUnread(sessionId: string) {
+  const path = `public_widget_escalations/${sessionId}`;
+  try {
+    await updateDoc(doc(db, 'public_widget_escalations', sessionId), {
+      unreadByAgent: true,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function editEscalationMessage(
+  sessionId: string,
+  messageId: string,
+  newText: string
+) {
+  const cleanText = sanitizeText(newText, 2000);
+  if (!cleanText) throw new Error('Message cannot be empty.');
+  const path = `public_widget_escalations/${sessionId}`;
+  try {
+    const docRef = doc(db, 'public_widget_escalations', sessionId);
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) {
+      throw new Error('Escalated conversation thread not found.');
+    }
+    const existing = snap.data();
+    const currentMessages = parseEscalationMessagesJson(existing.messagesJson);
+    const updatedMessages = currentMessages.map((m) =>
+      m.id === messageId ? { ...m, text: cleanText } : m
+    );
+    const lastMsg = updatedMessages[updatedMessages.length - 1];
+    await updateDoc(docRef, {
+      lastMessage: lastMsg ? lastMsg.text.slice(0, 2000) : String(existing.lastMessage || ''),
+      messagesJson: serializeEscalationMessages(updatedMessages),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteEscalationSession(sessionId: string) {
+  const path = `public_widget_escalations/${sessionId}`;
+  try {
+    await deleteDoc(doc(db, 'public_widget_escalations', sessionId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function getAgentCalls(agentId: string): Promise<CallRecord[]> {
+  try {
+    const q = query(collection(db, 'public_widget_turns'), where('agentId', '==', agentId));
+    const snap = await getDocs(q);
+    const grouped = new Map<string, { sessionId: string; agentId: string; agentName: string; hostDomain: string; turns: { ms: number; label: string; user: string; reply: string }[] }>();
+    snap.docs.forEach((d) => {
+      const data = d.data();
+      const sessionId = String(data.sessionId || d.id);
+      const createdAt = data.createdAt;
+      const ms = createdAt instanceof Timestamp ? createdAt.toMillis() : Date.now();
+      const timeStr = createdAt instanceof Timestamp ? createdAt.toDate().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Just now';
+      const existing = grouped.get(sessionId) || { sessionId, agentId, agentName: String(data.agentName || 'Voice Chatbot'), hostDomain: String(data.hostDomain || 'Website Widget'), turns: [] };
+      existing.turns.push({ ms, label: timeStr, user: String(data.userMessage || ''), reply: String(data.assistantReply || '') });
+      grouped.set(sessionId, existing);
+    });
+    return Array.from(grouped.values()).map((grp) => {
+      grp.turns.sort((a, b) => a.ms - b.ms);
+      const last = grp.turns[grp.turns.length - 1];
+      const transcript = grp.turns.map((t) => `Visitor: ${t.user}\n${grp.agentName}: ${t.reply}`).join('\n\n');
+      return {
+        id: grp.sessionId,
+        workspaceId: '',
+        agentId: grp.agentId,
+        agentName: grp.agentName,
+        sourceDomain: grp.hostDomain || 'Website Widget',
+        callerName: 'Anonymous',
+        durationSeconds: Math.max(15, grp.turns.length * 28),
+        callStatus: 'completed',
+        timestamp: last?.label || 'Just now',
+        createdAtMs: last?.ms || Date.now(),
+        transcript,
+      };
+    });
+  } catch (error) {
+    console.warn('getAgentCalls error:', error);
+    return [];
+  }
+}
+
+export async function getAgentLeads(agentId: string): Promise<Lead[]> {
+  try {
+    const q = query(collection(db, 'public_widget_leads'), where('agentId', '==', agentId));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: data.id || d.id,
+        workspaceId: data.workspaceId || '',
+        workspaceOwnerId: data.workspaceOwnerId || '',
+        memberUids: [],
+        agentId,
+        agentName: data.agentName || 'Voice Chatbot',
+        visitorName: data.visitorName || 'Website Visitor',
+        visitorEmail: data.visitorEmail || '',
+        visitorPhone: data.visitorPhone || '',
+        company: data.company || '',
+        inquirySummary: data.inquirySummary || '',
+        sourcePageUrl: data.sourcePageUrl || '',
+        status: (data.status as LeadStatus) || 'New',
+        storageCollection: 'public_widget',
+        createdAt: formatTimestamp(data.createdAt),
+        updatedAt: formatTimestamp(data.updatedAt),
+      };
+    });
+  } catch (error) {
+    console.warn('getAgentLeads error:', error);
+    return [];
+  }
+}
+
+export async function getAgentKnowledgeSources(agentId: string): Promise<KnowledgeSource[]> {
+  try {
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+export async function updateAgentCallEscalationStatus(
+  workspaceId: string,
+  sessionId: string,
+  status: 'open' | 'closed' | 'ai_resumed',
+  systemMessage?: string
+) {
+  const path = `public_widget_escalations/${sessionId}`;
+  try {
+    const docRef = doc(db, 'public_widget_escalations', sessionId);
+    const snap = await getDoc(docRef);
+    const updates: Record<string, unknown> = {
+      status,
+      updatedAt: serverTimestamp(),
+    };
+    if (snap.exists() && systemMessage) {
+      const existing = snap.data();
+      const currentMessages = parseEscalationMessagesJson(existing.messagesJson);
+      const nowMs = Date.now();
+      const nextMessages = [
+        ...currentMessages,
+        {
+          id: `sys_${nowMs}_${Math.random().toString(36).slice(2, 6)}`,
+          sender: 'system' as const,
+          senderName: 'System',
+          text: sanitizeText(systemMessage, 2000),
+          createdAtMs: nowMs,
+        },
+      ];
+      updates.messagesJson = serializeEscalationMessages(nextMessages);
+      updates.lastMessage = sanitizeText(systemMessage, 2000);
+    }
+    if (snap.exists()) {
+      await updateDoc(docRef, updates);
+    } else {
+      await setDoc(docRef, {
+        id: sessionId,
+        sessionId,
+        workspaceId,
+        status,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function saveAgentLeadTags(agentId: string, leadId: string, tags: string[]) {
+  try {
+    await updateDoc(doc(db, 'public_widget_escalations', leadId), {
+      tags: tags.map(t => sanitizeText(t, 40)).filter(Boolean),
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    try {
+      await updateDoc(doc(db, 'public_widget_leads', leadId), {
+        tags: tags.map(t => sanitizeText(t, 40)).filter(Boolean),
+        updatedAt: serverTimestamp(),
+      });
+    } catch {}
+  }
+}
+
+export async function saveAgentLeadNotes(leadId: string, notes: string) {
+  try {
+    await updateDoc(doc(db, 'public_widget_leads', leadId), {
+      notes: sanitizeText(notes, 1000),
+      updatedAt: serverTimestamp(),
+    });
+  } catch {}
+}
+
+export async function updateAgentCallTitle(sessionId: string, title: string) {
+  try {
+    await updateDoc(doc(db, 'public_widget_escalations', sessionId), {
+      title: sanitizeText(title, 120),
+      updatedAt: serverTimestamp(),
+    });
+  } catch {}
+}
+

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import { BrandMark } from '@/components/ui/brand-loader';
 import { ChatbotPanel } from '@/components/embed/chatbot-panel';
@@ -145,19 +145,28 @@ export function FloatingChatbotLauncher({
         aria-hidden={!open}
         dir={rtl ? 'rtl' : 'ltr'}
         style={{
-          bottom: `${windowBottomOffset}px`,
-          [isLeft ? 'left' : 'right']: `${horizontalOffset}px`,
-          height: expanded
-            ? `calc(100vh - ${windowBottomOffset + 24}px)`
-            : `${heightPercent}vh`,
-          maxHeight: `calc(100vh - ${windowBottomOffset + 20}px)`,
+          bottom: isMobileViewport ? 0 : `${windowBottomOffset}px`,
+          top: isMobileViewport ? 0 : undefined,
+          [isLeft ? 'left' : 'right']: isMobileViewport ? 0 : `${horizontalOffset}px`,
+          [isLeft ? 'right' : 'left']: isMobileViewport ? 0 : undefined,
+          width: isMobileViewport
+            ? '100%'
+            : `min(${expanded ? 520 : 395}px, calc(100vw - ${horizontalOffset * 2}px))`,
+          height: isMobileViewport
+            ? '100dvh'
+            : expanded
+              ? `calc(100dvh - ${windowBottomOffset + 24}px)`
+              : `${heightPercent}dvh`,
+          maxHeight: isMobileViewport
+            ? '100dvh'
+            : `calc(100dvh - ${windowBottomOffset + 20}px)`,
         }}
-        className={`fixed z-[60] flex flex-col overflow-hidden rounded-2xl border shadow-[0_24px_56px_-12px_rgba(15,23,42,0.24)] transition-[width,height] duration-200 ${
-          open ? 'pointer-events-auto' : 'pointer-events-none'
+        className={`!m-0 fixed z-[100] flex flex-col overflow-hidden transition-[width,height] duration-200 max-sm:!inset-0 max-sm:!w-full max-sm:!h-dvh max-sm:!max-h-dvh max-sm:!rounded-none max-sm:!border-0 ${
+          isMobileViewport
+            ? 'rounded-none border-0'
+            : 'rounded-2xl border shadow-[0_24px_56px_-12px_rgba(15,23,42,0.24)]'
         } ${
-          expanded
-            ? 'w-[calc(100vw-2rem)] sm:w-[520px]'
-            : 'w-[calc(100vw-2rem)] sm:w-[395px]'
+          open ? 'pointer-events-auto' : 'pointer-events-none'
         } ${
           isDark
             ? 'border-gray-800 bg-gray-900'
@@ -179,6 +188,11 @@ export function FloatingChatbotLauncher({
               websiteUrl: agent.websiteUrl,
             },
             knowledgeItems: relevantKnowledgeItems,
+            workspaceMeta: {
+              workspaceId: agent.workspaceId,
+              workspaceOwnerId: agent.workspaceOwnerId,
+              agentName: agent.name,
+            },
           }}
         />
       </motion.div>
@@ -187,68 +201,85 @@ export function FloatingChatbotLauncher({
       {!open && !hideTooltip && !tooltipDismissed && (
         <div
           style={{
-            bottom: `${bottomOffset + renderedIconPx + 10}px`,
+            bottom: `${bottomOffset + renderedIconPx + 6}px`,
             [isLeft ? 'left' : 'right']: `${horizontalOffset}px`,
+            maxWidth: `min(384px, calc(100vw - ${horizontalOffset * 2}px))`,
           }}
-          className={`fixed z-[60] flex max-w-[260px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium shadow-lg ${
-            isDark
-              ? 'border-gray-700 bg-gray-800 text-gray-100'
-              : 'border-gray-200 bg-white text-gray-800'
-          }`}
+          className="sitegpt-tooltip tooltip-wrapper !m-0 fixed z-[90] block cursor-pointer"
         >
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="min-w-0 truncate text-left hover:opacity-80"
-          >
-            {tooltipText}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTooltipDismissed(true)}
-            aria-label="Dismiss tooltip"
-            className={`shrink-0 rounded p-0.5 ${
-              isDark
-                ? 'text-gray-400 hover:bg-gray-700 hover:text-gray-200'
-                : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700'
-            }`}
-          >
-            <X className="h-3 w-3" />
-          </button>
+          <div className="group relative">
+            <span
+              role="button"
+              tabIndex={0}
+              onClick={() => setOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setOpen(true);
+                }
+              }}
+              style={{
+                backgroundColor: primaryColor,
+                color: textColor,
+              }}
+              className={`tooltip-text block cursor-pointer select-none whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-sm font-medium leading-5 transition-opacity hover:opacity-95 ${
+                isDark
+                  ? 'ring-1 ring-white/10 shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_10px_15px_-3px_rgba(0,0,0,0.3),0_4px_6px_-4px_rgba(0,0,0,0.3)]'
+                  : 'ring-1 ring-zinc-200 shadow-[0_10px_15px_-3px_rgba(0,0,0,0.1),0_4px_6px_-2px_rgba(0,0,0,0.05)]'
+              }`}
+            >
+              {tooltipText}
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setTooltipDismissed(true);
+              }}
+              aria-label="Close tooltip"
+              className="tooltip-close-btn pointer-events-none absolute -right-[6px] -top-[6px] inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-red-500 text-white opacity-0 transition-all duration-100 hover:bg-red-600 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+            >
+              <X className="close-icon h-3 w-3" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
 
       {/* Custom Configured Floating Launcher Button */}
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-        aria-label={open ? `Close ${agent.name}` : `Open ${agent.name}`}
-        title={open ? `Close ${agent.name}` : `Chat with ${agent.name}`}
-        style={{
-          bottom: `${bottomOffset}px`,
-          [isLeft ? 'left' : 'right']: `${horizontalOffset}px`,
-          width: `${renderedIconPx}px`,
-          height: `${renderedIconPx}px`,
-        }}
-        className={`group fixed z-[60] flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${
-          iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
-        }`}
-      >
-        <span className="relative flex h-full w-full items-center justify-center">
-          <div
-            style={{
-              backgroundColor:
-                iconBgTransparent && !open ? 'transparent' : iconBgColor,
-              color: textColor,
-            }}
-            className={`flex h-full w-full items-center justify-center transition-colors ${
-              iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
-            } ${iconBgTransparent && !open ? '' : 'shadow-lg'}`}
-          >
-            <div className="flex items-center justify-center">
+      {!(open && isMobileViewport) && (
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          aria-expanded={open}
+          aria-label={open ? `Close ${agent.name}` : `Open ${agent.name}`}
+          title={open ? `Close ${agent.name}` : `Chat with ${agent.name}`}
+          style={{
+            bottom: `${bottomOffset}px`,
+            [isLeft ? 'left' : 'right']: `${horizontalOffset}px`,
+            width: `${renderedIconPx}px`,
+            height: `${renderedIconPx}px`,
+            backgroundColor:
+              iconBgTransparent && !open ? 'transparent' : iconBgColor,
+            color: textColor,
+          }}
+          className={`group !m-0 fixed z-[60] flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${
+            iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
+          } ${iconBgTransparent && !open ? '' : 'shadow-lg'}`}
+        >
+          <span className="relative flex h-full w-full items-center justify-center">
+            <div
+              className={`m-0 flex h-full w-full items-center justify-center bg-transparent z-[2147483646] ${
+                iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
+              }`}
+            >
               {open ? (
-                <X className="h-5 w-5" strokeWidth={2.2} />
+                <ChevronDown
+                  id="closeIcon"
+                  className="h-6 w-6"
+                  style={{ color: textColor }}
+                  strokeWidth={2.3}
+                  aria-hidden="true"
+                />
               ) : (
                 <BrandMark
                   className={
@@ -261,9 +292,9 @@ export function FloatingChatbotLauncher({
                 />
               )}
             </div>
-          </div>
-        </span>
-      </button>
+          </span>
+        </button>
+      )}
     </>
   );
 }

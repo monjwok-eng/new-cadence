@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "name": "Cadence",
+  "description": "Manage Cadence chatbots, knowledge sources, auto-sync jobs, conversations, and workspace settings.",
+  "cli": {
+    "package": "@cadence-ai/cli",
+    "skill_url": "/cadence-cli-skill.md",
+    "guide_url": "/docs/cli/use-with-ai-agents"
+  },
+  "mcp": {
+    "package": "@cadence-ai/mcp-server",
+    "docs_url": "/docs/cli/mcp-server",
+    "transport": ["stdio", "streamable-http"],
+    "endpoint": "https://api.cadence.ai/mcp"
+  },
+  "api": {
+    "openapi_url": "/api/v2/openapi.json",
+    "auth": "bearer"
+  },
+  "scopes": [
+    "chatbots:read",
+    "chatbots:write",
+    "knowledge:read",
+    "knowledge:write",
+    "conversations:read",
+    "leads:read",
+    "leads:write",
+    "settings:read",
+    "settings:write"
+  ]
+}

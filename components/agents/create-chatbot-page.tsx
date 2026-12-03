@@ -97,8 +97,8 @@ function SettingToggle({
         htmlFor={id}
         className={`min-w-0 flex-1 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
       >
-        <p className="text-base font-medium text-gray-900">{title}</p>
-        <p className="mt-1 text-sm font-normal text-gray-600">{description}</p>
+        <span className="block text-base font-medium text-gray-900">{title}</span>
+        <span className="mt-1 block text-sm font-normal text-gray-600">{description}</span>
       </label>
       <div className="relative shrink-0">
         <input

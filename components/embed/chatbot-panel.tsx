@@ -2,35 +2,171 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ChevronLeft,
+  ArrowUp,
+  AudioLines,
   ExternalLink,
   Home,
+  LifeBuoy,
   Maximize2,
   MessageSquare,
+  Mic,
+  MicOff,
   Minimize2,
+  MoreHorizontal,
+  Paperclip,
   RotateCw,
-  Send,
-  SquarePen,
   ThumbsDown,
   ThumbsUp,
   User,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { BrandMark } from '@/components/ui/brand-loader';
+import { pickBrowserVoice } from '@/lib/voice-speech';
 import {
   AgentPersonality,
   AgentStatus,
   ChatbotWidgetConfig,
+  PromptButtonItem,
   WidgetTheme,
 } from '@/lib/types';
 
 type ChatTab = 'home' | 'chat' | 'account';
+type VoicePhase = 'connecting' | 'listening' | 'thinking' | 'speaking';
+
+interface SpeechRecLike {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult:
+    | ((ev: {
+        results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
+      }) => void)
+    | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return [r, g, b];
+  }
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return [r, g, b];
+  }
+  return [24, 24, 27];
+}
+
+function normalizeExternalUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '#';
+  if (/^(https?:\/\/|mailto:|tel:|\/)/i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+function extractPathname(urlOrPath?: string): string {
+  if (!urlOrPath) return '/';
+  const trimmed = urlOrPath.trim();
+  if (!trimmed) return '/';
+  let path = trimmed;
+  try {
+    path = new URL(trimmed, 'https://placeholder.local').pathname;
+  } catch {
+    path = trimmed.split('?')[0].split('#')[0];
+  }
+  const withLeading = path.startsWith('/') ? path : `/${path}`;
+  return withLeading.length > 1 && withLeading.endsWith('/')
+    ? withLeading.slice(0, -1)
+    : withLeading;
+}
+
+function matchesPagePath(pages: string[] | undefined, sourcePageUrl?: string): boolean {
+  if (!pages || pages.length === 0) return true;
+  if (
+    !sourcePageUrl &&
+    typeof window !== 'undefined' &&
+    window.location.pathname.startsWith('/dashboard')
+  ) {
+    return true;
+  }
+  const currentPath = extractPathname(
+    sourcePageUrl || (typeof window !== 'undefined' ? window.location.pathname : '/')
+  );
+  return pages.some((pattern) => {
+    const clean = pattern.trim();
+    if (!clean) return false;
+    if (clean === '*') return true;
+    const normalizedPattern = clean.startsWith('/') ? clean : `/${clean}`;
+    if (normalizedPattern.endsWith('/*')) {
+      const prefix = normalizedPattern.slice(0, -2) || '/';
+      return currentPath === prefix || currentPath.startsWith(`${prefix}/`);
+    }
+    if (normalizedPattern.endsWith('*')) {
+      const prefix = normalizedPattern.slice(0, -1);
+      return currentPath.startsWith(prefix);
+    }
+    const exactTarget =
+      normalizedPattern.length > 1 && normalizedPattern.endsWith('/')
+        ? normalizedPattern.slice(0, -1)
+        : normalizedPattern;
+    return currentPath === exactTarget;
+  });
+}
+
+function normalizePromptButtons(
+  structured: PromptButtonItem[] | undefined,
+  legacyStrings: string[] | undefined,
+  prefix: string
+): PromptButtonItem[] {
+  if (Array.isArray(structured) && structured.length > 0) {
+    return structured
+      .filter((item) => item && typeof item.label === 'string' && item.label.trim().length > 0)
+      .map((item, idx) => ({
+        id: item.id || `${prefix}_${idx}`,
+        label: item.label.trim(),
+        actionType:
+          item.actionType === 'link' || item.actionType === 'escalate'
+            ? item.actionType
+            : 'message',
+        value:
+          typeof item.value === 'string' && item.value.trim().length > 0
+            ? item.value.trim()
+            : item.label.trim(),
+        pages: Array.isArray(item.pages)
+          ? item.pages.filter((p) => typeof p === 'string' && p.trim().length > 0)
+          : undefined,
+      }));
+  }
+  if (Array.isArray(legacyStrings) && legacyStrings.length > 0) {
+    return legacyStrings
+      .filter((p) => typeof p === 'string' && p.trim().length > 0)
+      .map((p, idx) => ({
+        id: `${prefix}_${idx}`,
+        label: p.trim(),
+        actionType: 'message' as const,
+        value: p.trim(),
+      }));
+  }
+  return [];
+}
 
 interface ChatTurn {
   id: string;
-  speaker: 'user' | 'agent';
+  speaker: 'user' | 'agent' | 'system';
+  senderName?: string;
   content: string;
   sources?: string[];
+  followUps?: string[];
   feedback?: 'up' | 'down' | null;
 }
 
@@ -42,6 +178,8 @@ export interface ChatbotPanelAgent {
   accentColor?: string;
   widgetTheme?: WidgetTheme;
   status?: AgentStatus;
+  voiceId?: string;
+  language?: string;
   widgetConfig?: ChatbotWidgetConfig;
 }
 
@@ -55,6 +193,15 @@ export interface ChatbotFallbackContext {
     websiteUrl?: string;
   };
   knowledgeItems: { sourceName: string; sourceType: string; content: string }[];
+  workspaceMeta?: {
+    workspaceId: string;
+    workspaceOwnerId: string;
+    agentName: string;
+  };
+}
+
+function createWidgetSessionId(): string {
+  return `wsess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function ChatbotPanel({
@@ -88,14 +235,13 @@ export function ChatbotPanel({
       : 14;
 
   const welcomeMessage =
-    agent.welcomeMessage?.trim() || 'Hello! How can I assist you today?';
+    agent.welcomeMessage?.trim() || 'Hey! 👋 Ask me anything.';
   const placeholderText = cfg?.placeholderText?.trim() || 'Ask me anything...';
   const externalLinkUrl = cfg?.externalLinkUrl?.trim() || '';
   const disclaimerText = cfg?.disclaimerText?.trim() || '';
 
   const hideSources = Boolean(cfg?.hideSources);
   const hideFeedbackButtons = Boolean(cfg?.hideFeedbackButtons);
-  const hideBottomNavigation = Boolean(cfg?.hideBottomNavigation);
   const showMessagesTabForAnonymous = Boolean(cfg?.showMessagesTabForAnonymous);
   const hideRefreshButton = Boolean(cfg?.hideRefreshButton);
   const hideExpandButton = Boolean(cfg?.hideExpandButton);
@@ -104,16 +250,38 @@ export function ChatbotPanel({
   const stayOnHomeIfNoThread = Boolean(cfg?.stayOnHomeIfNoThread);
   const requireTermsAcceptance = Boolean(cfg?.requireTermsAcceptance);
 
+  const starterItems = normalizePromptButtons(
+    cfg?.starterButtons,
+    cfg?.quickPrompts,
+    'starter'
+  ).filter((item) => matchesPagePath(item.pages, sourcePageUrl));
+
+  const customFollowupItems = normalizePromptButtons(
+    cfg?.followupButtons,
+    cfg?.customFollowUpPrompts,
+    'followup'
+  ).filter((item) => matchesPagePath(item.pages, sourcePageUrl));
+
+  const smartFollowUpLimit = Math.max(
+    1,
+    Math.min(5, cfg?.smartFollowUpPromptsCount ?? 3)
+  );
+  const requestFollowUpCount = cfg?.disableSmartFollowUpPrompts
+    ? 0
+    : smartFollowUpLimit;
+
   const [activeTab, setActiveTab] = useState<ChatTab>(() =>
     !hideHomePage && stayOnHomeIfNoThread ? 'home' : 'chat'
   );
+  const [menuOpen, setMenuOpen] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [disclaimerDismissed, setDisclaimerDismissed] = useState(false);
   const [inputValue, setInputValue] = useState('');
+  const [attachedFiles, setAttachedFiles] = useState<string[]>([]);
+  const [dictating, setDictating] = useState(false);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [sessionId, setSessionId] = useState(
-    () => `wsess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-  );
+  const [sessionId, setSessionId] = useState(() => createWidgetSessionId());
   const [messages, setMessages] = useState<ChatTurn[]>(() => [
     {
       id: 'welcome',
@@ -122,10 +290,48 @@ export function ChatbotPanel({
     },
   ]);
 
+  const [voiceModeActive, setVoiceModeActive] = useState(false);
+  const [voicePhase, setVoicePhase] = useState<VoicePhase>('connecting');
+  const [micMuted, setMicMuted] = useState(false);
+  const [speakerMuted, setSpeakerMuted] = useState(false);
+  const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const [orbScale, setOrbScale] = useState(1);
+  const [pendingEscalateChip, setPendingEscalateChip] = useState<PromptButtonItem | null>(null);
+  const [escalating, setEscalating] = useState(false);
+  const [isEscalated, setIsEscalated] = useState(false);
+
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const voiceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const turnCounterRef = useRef(0);
+  const knownServerMsgIdsRef = useRef<Set<string>>(new Set());
+
+  const voiceActiveRef = useRef(false);
+  const voicePhaseRef = useRef<VoicePhase>('connecting');
+  const micMutedRef = useRef(false);
+  const speakerMutedRef = useRef(false);
+  const recognitionRef = useRef<SpeechRecLike | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const messagesRef = useRef<ChatTurn[]>(messages);
+  const isEscalatedRef = useRef(isEscalated);
 
   const resolvedTab: ChatTab = hideHomePage && activeTab === 'home' ? 'chat' : activeTab;
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    isEscalatedRef.current = isEscalated;
+  }, [isEscalated]);
+
+  useEffect(() => {
+    voicePhaseRef.current = voicePhase;
+  }, [voicePhase]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -133,12 +339,239 @@ export function ChatbotPanel({
     }
   }, [messages, sending, resolvedTab]);
 
+  useEffect(() => {
+    if (!isEscalated) return;
+    let active = true;
+
+    const pollEscalation = async () => {
+      try {
+        const res = await fetch(
+          `/api/widget/${encodeURIComponent(agent.id)}/escalate?sessionId=${encodeURIComponent(sessionId)}`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as {
+          found?: boolean;
+          status?: string;
+          messages?: Array<{
+            id: string;
+            sender: 'visitor' | 'agent' | 'system';
+            senderName?: string;
+            text: string;
+          }>;
+        };
+        if (!active || !data.found) return;
+
+        const serverMessages = Array.isArray(data.messages) ? data.messages : [];
+        const newIncoming: ChatTurn[] = [];
+        for (const msg of serverMessages) {
+          if (!msg?.id || knownServerMsgIdsRef.current.has(msg.id)) continue;
+          knownServerMsgIdsRef.current.add(msg.id);
+          if (msg.sender === 'agent' || msg.sender === 'system') {
+            newIncoming.push({
+              id: `srv_${msg.id}`,
+              speaker: msg.sender === 'system' ? 'system' : 'agent',
+              senderName: msg.sender === 'agent' ? msg.senderName || 'Support' : undefined,
+              content: msg.text,
+              feedback: null,
+            });
+          }
+        }
+        if (newIncoming.length > 0) {
+          setMessages((prev) => [...prev, ...newIncoming]);
+        }
+        if (data.status === 'ai_resumed' || data.status === 'closed') {
+          setIsEscalated(false);
+        }
+      } catch {
+        // Ignore transient polling failures
+      }
+    };
+
+    const timer = window.setInterval(pollEscalation, 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [isEscalated, agent.id, sessionId]);
+
+  const stopVoiceResources = () => {
+    voiceActiveRef.current = false;
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+      } catch {}
+      recognitionRef.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((t) => t.stop());
+      micStreamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    analyserRef.current = null;
+  };
+
+  useEffect(() => {
+    return () => {
+      stopVoiceResources();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!voiceModeActive) return;
+    let rafId = 0;
+    const freqBuffer = new Uint8Array(64);
+    const [baseR, baseG, baseB] = parseHexRgb(primaryColor);
+    const isNearBlack = baseR + baseG + baseB < 90;
+
+    const renderFrame = (ts: number) => {
+      const canvas = voiceCanvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const w = canvas.width;
+          const h = canvas.height;
+          const cx = w / 2;
+          const cy = h / 2;
+          const t = ts * 0.001;
+          const phase = voicePhaseRef.current;
+
+          let energy = 0;
+          if (analyserRef.current && phase === 'listening' && !micMutedRef.current) {
+            analyserRef.current.getByteFrequencyData(freqBuffer);
+            let sum = 0;
+            for (let i = 0; i < 24; i += 1) sum += freqBuffer[i];
+            energy = Math.min(1, sum / (24 * 140));
+          } else if (phase === 'speaking') {
+            energy = 0.35 + 0.25 * Math.sin(t * 7.2) * Math.cos(t * 4.1);
+          } else if (phase === 'thinking') {
+            energy = 0.22 + 0.1 * Math.sin(t * 5.0);
+          } else {
+            energy = 0.1 + 0.06 * Math.sin(t * 2.4);
+          }
+
+          ctx.clearRect(0, 0, w, h);
+
+          // Ambient soft halo
+          const haloRadius = 92 + energy * 24;
+          const haloGrad = ctx.createRadialGradient(cx, cy, 30, cx, cy, haloRadius);
+          if (isNearBlack) {
+            haloGrad.addColorStop(0, 'rgba(59, 130, 246, 0.28)');
+            haloGrad.addColorStop(0.55, 'rgba(99, 102, 241, 0.12)');
+            haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          } else {
+            haloGrad.addColorStop(0, `rgba(${baseR}, ${baseG}, ${baseB}, 0.35)`);
+            haloGrad.addColorStop(0.6, `rgba(${baseR}, ${baseG}, ${baseB}, 0.12)`);
+            haloGrad.addColorStop(1, `rgba(${baseR}, ${baseG}, ${baseB}, 0)`);
+          }
+          ctx.fillStyle = haloGrad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, haloRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Organic morphing main orb
+          const baseRadius = 68 + energy * 10;
+          const steps = 72;
+          ctx.beginPath();
+          for (let i = 0; i <= steps; i += 1) {
+            const angle = (i / steps) * Math.PI * 2;
+            const wave1 = Math.sin(angle * 3 + t * (phase === 'speaking' ? 5.2 : 2.2)) * (2.5 + energy * 6.5);
+            const wave2 = Math.cos(angle * 5 - t * 3.1) * (1.5 + energy * 4);
+            const r = baseRadius + wave1 + wave2;
+            const x = cx + Math.cos(angle) * r;
+            const y = cy + Math.sin(angle) * r;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+
+          const orbGrad = ctx.createRadialGradient(
+            cx - 22 + Math.sin(t * 1.3) * 8,
+            cy - 24 + Math.cos(t * 1.1) * 8,
+            10,
+            cx,
+            cy,
+            baseRadius + 16
+          );
+          if (isNearBlack) {
+            orbGrad.addColorStop(0, '#60a5fa');
+            orbGrad.addColorStop(0.35, '#27272a');
+            orbGrad.addColorStop(0.75, '#09090b');
+            orbGrad.addColorStop(1, '#000000');
+          } else {
+            orbGrad.addColorStop(
+              0,
+              `rgb(${Math.min(255, baseR + 110)}, ${Math.min(255, baseG + 110)}, ${Math.min(255, baseB + 110)})`
+            );
+            orbGrad.addColorStop(0.55, primaryColor);
+            orbGrad.addColorStop(
+              1,
+              `rgb(${Math.max(0, baseR - 45)}, ${Math.max(0, baseG - 45)}, ${Math.max(0, baseB - 45)})`
+            );
+          }
+          ctx.fillStyle = orbGrad;
+          ctx.fill();
+
+          // Subtle inner wave ring
+          ctx.strokeStyle = isNearBlack
+            ? 'rgba(147, 197, 253, 0.35)'
+            : 'rgba(255, 255, 255, 0.32)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let i = 0; i <= steps; i += 1) {
+            const angle = (i / steps) * Math.PI * 2;
+            const wave = Math.sin(angle * 4 - t * 3.8) * (2 + energy * 4.5);
+            const r = baseRadius * 0.66 + wave;
+            const x = cx + Math.cos(angle) * r;
+            const y = cy + Math.sin(angle) * r;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+      }
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+
+    rafId = window.requestAnimationFrame(renderFrame);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [voiceModeActive, primaryColor]);
+
+  const endVoiceMode = () => {
+    stopVoiceResources();
+    setVoiceModeActive(false);
+    setVoicePhase('connecting');
+    setVoiceTranscript('');
+    setVoiceNotice(null);
+    setOrbScale(1);
+  };
+
   const handleResetChat = () => {
+    endVoiceMode();
     setMessages([{ id: 'welcome', speaker: 'agent', content: welcomeMessage }]);
     setInputValue('');
+    setAttachedFiles([]);
     setNotice(null);
     setTermsAccepted(false);
-    setSessionId(`wsess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+    setDisclaimerDismissed(false);
+    setMenuOpen(false);
+    setPendingEscalateChip(null);
+    setEscalating(false);
+    setIsEscalated(false);
+    knownServerMsgIdsRef.current = new Set();
+    setSessionId(createWidgetSessionId());
     setActiveTab(!hideHomePage && stayOnHomeIfNoThread ? 'home' : 'chat');
   };
 
@@ -150,9 +583,10 @@ export function ChatbotPanel({
     );
   };
 
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanText = inputValue.trim();
+  const submitMessageText = async (rawText: string) => {
+    const attachmentSuffix =
+      attachedFiles.length > 0 ? `\n[Attachments: ${attachedFiles.join(', ')}]` : '';
+    const cleanText = `${rawText.trim()}${attachmentSuffix}`.trim();
     if (!cleanText || sending) return;
     if (requireTermsAcceptance && !termsAccepted) return;
 
@@ -167,31 +601,18 @@ export function ChatbotPanel({
     const nextHistory = [...messages, userTurn];
     setMessages(nextHistory);
     setInputValue('');
+    setAttachedFiles([]);
     setSending(true);
 
     try {
-      const useFallbackEndpoint =
-        Boolean(fallbackInteractContext) && agent.status !== 'Active';
-
-      const res = useFallbackEndpoint && fallbackInteractContext
-        ? await fetch('/api/voice/interact', {
+      if (isEscalated) {
+        const escRes = await fetch(
+          `/api/widget/${encodeURIComponent(agent.id)}/escalate`,
+          {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              agentId: agent.id,
-              userMessage: cleanText,
-              conversationHistory: nextHistory.map((m) => ({
-                speaker: m.speaker,
-                content: m.content,
-              })),
-              agentConfig: fallbackInteractContext.agentConfig,
-              knowledgeItems: fallbackInteractContext.knowledgeItems,
-            }),
-          })
-        : await fetch(`/api/widget/${encodeURIComponent(agent.id)}/chat`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+              action: 'visitor_message',
               sessionId,
               host:
                 hostDomain ||
@@ -199,18 +620,71 @@ export function ChatbotPanel({
               pageUrl:
                 sourcePageUrl ||
                 (typeof window !== 'undefined' ? window.location.href : ''),
-              userMessage: cleanText,
-              conversationHistory: nextHistory.map((m) => ({
-                speaker: m.speaker,
-                content: m.content,
-              })),
+              message: cleanText,
             }),
+          }
+        );
+        const escData = await escRes.json();
+        if (!escRes.ok) {
+          throw new Error(escData.error || 'Unable to send message to human support.');
+        }
+        if (Array.isArray(escData.messages)) {
+          escData.messages.forEach((m: { id?: string }) => {
+            if (m?.id) knownServerMsgIdsRef.current.add(m.id);
           });
+        }
+        return;
+      }
+
+      const useFallbackEndpoint =
+        Boolean(fallbackInteractContext) && agent.status !== 'Active';
+
+      const res =
+        useFallbackEndpoint && fallbackInteractContext
+          ? await fetch('/api/voice/interact', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                agentId: agent.id,
+                userMessage: cleanText,
+                conversationHistory: nextHistory.map((m) => ({
+                  speaker: m.speaker,
+                  content: m.content,
+                })),
+                agentConfig: fallbackInteractContext.agentConfig,
+                knowledgeItems: fallbackInteractContext.knowledgeItems,
+                followUpCount: requestFollowUpCount,
+              }),
+            })
+          : await fetch(`/api/widget/${encodeURIComponent(agent.id)}/chat`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                sessionId,
+                host:
+                  hostDomain ||
+                  (typeof window !== 'undefined' ? window.location.hostname : ''),
+                pageUrl:
+                  sourcePageUrl ||
+                  (typeof window !== 'undefined' ? window.location.href : ''),
+                userMessage: cleanText,
+                conversationHistory: nextHistory.map((m) => ({
+                  speaker: m.speaker,
+                  content: m.content,
+                })),
+              }),
+            });
 
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'Unable to get a response right now.');
       }
+
+      const nextFollowUps = Array.isArray(data.followUpQuestions)
+        ? data.followUpQuestions.filter(
+            (q: unknown): q is string => typeof q === 'string' && q.trim().length > 0
+          )
+        : undefined;
 
       turnCounterRef.current += 1;
       setMessages((prev) => [
@@ -222,6 +696,7 @@ export function ChatbotPanel({
             data.responseText ||
             `Thanks for reaching out to ${agent.businessName}. How can I help further?`,
           sources: Array.isArray(data.sourcesUsed) ? data.sourcesUsed : undefined,
+          followUps: nextFollowUps,
           feedback: null,
         },
       ]);
@@ -232,437 +707,1663 @@ export function ChatbotPanel({
     }
   };
 
+  const handleEscalateAction = (chip: PromptButtonItem) => {
+    if (sending || escalating) return;
+    if (requireTermsAcceptance && !termsAccepted) {
+      setNotice('Please accept the terms and conditions before continuing.');
+      return;
+    }
+    setNotice(null);
+    setPendingEscalateChip(chip);
+  };
+
+  const confirmEscalateAction = async () => {
+    if (!pendingEscalateChip || escalating) return;
+    const chip = pendingEscalateChip;
+    const escalatedBannerText =
+      cfg?.chatMessage?.conversationEscalated?.trim() ||
+      '👨‍💼 Conversation changed to human mode';
+    const confirmationText =
+      chip.value?.trim() ||
+      cfg?.humanSupport?.humanSupportConfirmationMessage?.trim() ||
+      'We have escalated the conversation to human support. Please share any additional details you want to include in the support request.';
+
+    setEscalating(true);
+    setNotice(null);
+
+    try {
+      const res = await fetch(
+        `/api/widget/${encodeURIComponent(agent.id)}/escalate`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'escalate',
+            sessionId,
+            host:
+              hostDomain ||
+              (typeof window !== 'undefined' ? window.location.hostname : ''),
+            pageUrl:
+              sourcePageUrl ||
+              (typeof window !== 'undefined' ? window.location.href : ''),
+            triggerLabel: chip.label,
+            escalatedBannerText,
+            confirmationMessage: confirmationText,
+            conversationHistory: messagesRef.current.map((m) => ({
+              speaker: m.speaker,
+              content: m.content,
+            })),
+            workspaceMeta: fallbackInteractContext?.workspaceMeta,
+          }),
+        }
+      );
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Unable to connect to human support right now.');
+      }
+
+      if (Array.isArray(data.messages)) {
+        data.messages.forEach((m: { id?: string }) => {
+          if (m?.id) knownServerMsgIdsRef.current.add(m.id);
+        });
+      }
+
+      setPendingEscalateChip(null);
+      setIsEscalated(true);
+      turnCounterRef.current += 1;
+      const userTurnId = `u_${turnCounterRef.current}`;
+      turnCounterRef.current += 1;
+      const systemTurnId = `s_${turnCounterRef.current}`;
+      turnCounterRef.current += 1;
+      const agentTurnId = `a_${turnCounterRef.current}`;
+
+      setMessages((prev) => [
+        ...prev,
+        { id: userTurnId, speaker: 'user', content: chip.label },
+        { id: systemTurnId, speaker: 'system', content: escalatedBannerText },
+        {
+          id: agentTurnId,
+          speaker: 'agent',
+          content: confirmationText,
+          feedback: null,
+        },
+      ]);
+    } catch (err) {
+      setPendingEscalateChip(null);
+      setNotice(
+        err instanceof Error
+          ? err.message
+          : 'Unable to escalate conversation to human support.'
+      );
+    } finally {
+      setEscalating(false);
+    }
+  };
+
+  const handleResumeAi = async () => {
+    if (sending || !isEscalated) return;
+    const switchedBanner =
+      cfg?.chatMessage?.switchedToAI?.trim() ||
+      '🤖 Conversation switched back to AI mode';
+    setIsEscalated(false);
+    turnCounterRef.current += 1;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `s_${turnCounterRef.current}`,
+        speaker: 'system',
+        content: switchedBanner,
+      },
+    ]);
+    try {
+      const res = await fetch(
+        `/api/widget/${encodeURIComponent(agent.id)}/escalate`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'resume_ai',
+            sessionId,
+            systemBanner: switchedBanner,
+          }),
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.messages)) {
+          data.messages.forEach((m: { id?: string }) => {
+            if (m?.id) knownServerMsgIdsRef.current.add(m.id);
+          });
+        }
+      }
+    } catch {
+      // Non-blocking cleanup
+    }
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitMessageText(inputValue);
+  };
+
+  const handleDictation = () => {
+    if (typeof window === 'undefined') return;
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      textareaRef.current?.focus();
+      return;
+    }
+    try {
+      const recognition = new SpeechRec();
+      recognition.lang = 'en-US';
+      recognition.interimResults = false;
+      setDictating(true);
+      recognition.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || '';
+        if (transcript) {
+          setInputValue((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        }
+      };
+      recognition.onerror = () => setDictating(false);
+      recognition.onend = () => setDictating(false);
+      recognition.start();
+    } catch {
+      setDictating(false);
+      textareaRef.current?.focus();
+    }
+  };
+
+  const beginVoiceListening = () => {
+    if (!voiceActiveRef.current || micMutedRef.current || typeof window === 'undefined') {
+      return;
+    }
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecLike;
+      webkitSpeechRecognition?: new () => SpeechRecLike;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoicePhase('listening');
+      setVoiceNotice('Voice recognition is unavailable in this browser. Close voice mode to type.');
+      return;
+    }
+
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+      } catch {}
+    }
+
+    try {
+      const recognition = new SpeechRec();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      const lang = (
+        agent.language ||
+        fallbackInteractContext?.agentConfig.language ||
+        cfg?.locale ||
+        'en-US'
+      ).toLowerCase();
+      recognition.lang = lang.includes('es')
+        ? 'es-ES'
+        : lang.includes('fr')
+          ? 'fr-FR'
+          : lang.includes('de')
+            ? 'de-DE'
+            : lang.includes('uk') || lang.includes('gb')
+              ? 'en-GB'
+              : 'en-US';
+
+      let latestFinal = '';
+      recognition.onresult = (event) => {
+        let interim = '';
+        for (let i = 0; i < event.results.length; i += 1) {
+          const item = event.results[i];
+          const text = item?.[0]?.transcript || '';
+          if (item.isFinal) {
+            latestFinal += ` ${text}`;
+          } else {
+            interim += text;
+          }
+        }
+        const combined = `${latestFinal} ${interim}`.trim();
+        setVoiceTranscript(combined);
+      };
+
+      recognition.onerror = () => {
+        if (voiceActiveRef.current && voicePhaseRef.current === 'listening') {
+          setOrbScale(1);
+        }
+      };
+
+      recognition.onend = () => {
+        if (!voiceActiveRef.current) return;
+        const spoken = latestFinal.trim();
+        if (spoken) {
+          setVoiceTranscript('');
+          void handleVoiceTurn(spoken);
+        } else if (voicePhaseRef.current === 'listening' && !micMutedRef.current) {
+          setTimeout(() => {
+            if (voiceActiveRef.current && voicePhaseRef.current === 'listening' && !micMutedRef.current) {
+              beginVoiceListening();
+            }
+          }, 220);
+        }
+      };
+
+      recognitionRef.current = recognition;
+      setVoicePhase('listening');
+      setOrbScale(1.02);
+      recognition.start();
+    } catch {
+      setVoicePhase('listening');
+    }
+  };
+
+  const speakVoiceReply = (replyText: string) => {
+    if (!voiceActiveRef.current) return;
+    if (
+      speakerMutedRef.current ||
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window)
+    ) {
+      beginVoiceListening();
+      return;
+    }
+
+    try {
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.resume();
+      const utterance = new SpeechSynthesisUtterance(replyText);
+      const voices = window.speechSynthesis.getVoices();
+      const match = pickBrowserVoice(
+        voices,
+        agent.voiceId,
+        agent.language || fallbackInteractContext?.agentConfig.language
+      );
+      if (match.voice) utterance.voice = match.voice;
+      utterance.lang = match.lang;
+      utterance.pitch = match.pitch;
+      utterance.rate = match.rate;
+      utterance.onstart = () => {
+        if (!voiceActiveRef.current) return;
+        setVoicePhase('speaking');
+        setOrbScale(1.06);
+      };
+      utterance.onend = () => {
+        if (!voiceActiveRef.current) return;
+        setOrbScale(1);
+        beginVoiceListening();
+      };
+      utterance.onerror = () => {
+        if (!voiceActiveRef.current) return;
+        setOrbScale(1);
+        beginVoiceListening();
+      };
+      setVoicePhase('speaking');
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      beginVoiceListening();
+    }
+  };
+
+  const handleVoiceTurn = async (spokenText: string) => {
+    if (!voiceActiveRef.current || !spokenText.trim()) return;
+    setVoicePhase('thinking');
+    setOrbScale(0.96);
+    setVoiceNotice(null);
+
+    turnCounterRef.current += 1;
+    const userTurn: ChatTurn = {
+      id: `u_${turnCounterRef.current}`,
+      speaker: 'user',
+      content: spokenText.trim(),
+    };
+    const nextHistory = [...messagesRef.current, userTurn];
+    setMessages(nextHistory);
+
+    try {
+      if (isEscalatedRef.current) {
+        const escRes = await fetch(
+          `/api/widget/${encodeURIComponent(agent.id)}/escalate`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'visitor_message',
+              sessionId,
+              host:
+                hostDomain ||
+                (typeof window !== 'undefined' ? window.location.hostname : ''),
+              pageUrl:
+                sourcePageUrl ||
+                (typeof window !== 'undefined' ? window.location.href : ''),
+              message: spokenText.trim(),
+            }),
+          }
+        );
+        const escData = await escRes.json();
+        if (!escRes.ok) {
+          throw new Error(escData.error || 'Unable to forward message to human support.');
+        }
+        if (Array.isArray(escData.messages)) {
+          escData.messages.forEach((m: { id?: string }) => {
+            if (m?.id) knownServerMsgIdsRef.current.add(m.id);
+          });
+        }
+        if (voiceActiveRef.current) {
+          speakVoiceReply('Your message has been sent to human support.');
+        }
+        return;
+      }
+
+      const useFallbackEndpoint =
+        Boolean(fallbackInteractContext) && agent.status !== 'Active';
+
+      const res =
+        useFallbackEndpoint && fallbackInteractContext
+          ? await fetch('/api/voice/interact', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                agentId: agent.id,
+                userMessage: spokenText.trim(),
+                conversationHistory: nextHistory.map((m) => ({
+                  speaker: m.speaker,
+                  content: m.content,
+                })),
+                agentConfig: fallbackInteractContext.agentConfig,
+                knowledgeItems: fallbackInteractContext.knowledgeItems,
+                followUpCount: requestFollowUpCount,
+              }),
+            })
+          : await fetch(`/api/widget/${encodeURIComponent(agent.id)}/chat`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                sessionId,
+                host:
+                  hostDomain ||
+                  (typeof window !== 'undefined' ? window.location.hostname : ''),
+                pageUrl:
+                  sourcePageUrl ||
+                  (typeof window !== 'undefined' ? window.location.href : ''),
+                userMessage: spokenText.trim(),
+                conversationHistory: nextHistory.map((m) => ({
+                  speaker: m.speaker,
+                  content: m.content,
+                })),
+              }),
+            });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Unable to get a voice response right now.');
+      }
+
+      const replyText =
+        data.responseText ||
+        `Thanks for reaching out to ${agent.businessName}. How can I help further?`;
+
+      const nextFollowUps = Array.isArray(data.followUpQuestions)
+        ? data.followUpQuestions.filter(
+            (q: unknown): q is string => typeof q === 'string' && q.trim().length > 0
+          )
+        : undefined;
+
+      turnCounterRef.current += 1;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a_${turnCounterRef.current}`,
+          speaker: 'agent',
+          content: replyText,
+          sources: Array.isArray(data.sourcesUsed) ? data.sourcesUsed : undefined,
+          followUps: nextFollowUps,
+          feedback: null,
+        },
+      ]);
+
+      if (voiceActiveRef.current) {
+        speakVoiceReply(replyText);
+      }
+    } catch (err) {
+      setVoiceNotice(
+        err instanceof Error ? err.message : 'Unable to reach assistant.'
+      );
+      if (voiceActiveRef.current) {
+        beginVoiceListening();
+      }
+    }
+  };
+
+  const startVoiceMode = async () => {
+    if (requireTermsAcceptance && !termsAccepted) {
+      setNotice('Please accept the terms and conditions before starting voice mode.');
+      return;
+    }
+
+    setNotice(null);
+    setVoiceNotice(null);
+    setVoiceTranscript('');
+    setMicMuted(false);
+    setSpeakerMuted(false);
+    micMutedRef.current = false;
+    speakerMutedRef.current = false;
+    voiceActiveRef.current = true;
+    setVoiceModeActive(true);
+    setVoicePhase('connecting');
+    setOrbScale(1);
+
+    try {
+      if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (!voiceActiveRef.current) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        micStreamRef.current = stream;
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+        if (AudioCtx) {
+          const audioCtx = new AudioCtx();
+          const source = audioCtx.createMediaStreamSource(stream);
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 128;
+          source.connect(analyser);
+          audioCtxRef.current = audioCtx;
+          analyserRef.current = analyser;
+        }
+      }
+    } catch {
+      setVoiceNotice('Microphone access denied. Check browser permissions to speak.');
+    }
+
+    setTimeout(() => {
+      if (!voiceActiveRef.current) return;
+      speakVoiceReply(welcomeMessage);
+    }, 500);
+  };
+
+  const toggleVoiceMic = () => {
+    const nextMuted = !micMuted;
+    setMicMuted(nextMuted);
+    micMutedRef.current = nextMuted;
+    if (nextMuted) {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {}
+      }
+    } else if (voiceActiveRef.current && voicePhaseRef.current === 'listening') {
+      beginVoiceListening();
+    }
+  };
+
+  const toggleVoiceSpeaker = () => {
+    const nextMuted = !speakerMuted;
+    setSpeakerMuted(nextMuted);
+    speakerMutedRef.current = nextMuted;
+    if (nextMuted && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      if (voiceActiveRef.current && voicePhaseRef.current === 'speaking') {
+        beginVoiceListening();
+      }
+    }
+  };
+
+  const voiceStatusLabel =
+    voicePhase === 'connecting'
+      ? 'Connecting'
+      : voicePhase === 'thinking'
+        ? 'Thinking...'
+        : voicePhase === 'speaking'
+          ? 'Speaking...'
+          : micMuted
+            ? 'Microphone muted'
+            : 'Listening...';
+
+  const hasUserMessages = messages.some((m) => m.speaker === 'user');
+  const lastTurn = messages[messages.length - 1];
+  const smartFollowUpItems: PromptButtonItem[] =
+    !cfg?.disableSmartFollowUpPrompts &&
+    lastTurn?.speaker === 'agent' &&
+    Array.isArray(lastTurn.followUps)
+      ? lastTurn.followUps
+          .slice(0, smartFollowUpLimit)
+          .map((q, idx) => ({
+            id: `smart_${lastTurn.id}_${idx}`,
+            label: q.trim(),
+            actionType: 'message' as const,
+            value: q.trim(),
+          }))
+      : [];
+
+  const combinedFollowUpItems = (() => {
+    const raw: PromptButtonItem[] = cfg?.humanSupport?.replaceOtherSuggestions
+      ? []
+      : [...customFollowupItems, ...smartFollowUpItems];
+    const escalationLabel =
+      cfg?.humanSupport?.requestHumanSupportPrompt?.trim() ||
+      (cfg?.humanSupportEnabled ? 'Connect to an agent 👤' : '');
+    const showAutoEscalation =
+      !isEscalated &&
+      cfg?.humanSupportEnabled !== false &&
+      Boolean(cfg?.humanSupport?.showEscalationButtons) &&
+      Boolean(escalationLabel);
+    if (showAutoEscalation) {
+      raw.push({
+        id: 'human_support_escalate',
+        label: escalationLabel,
+        actionType: 'escalate',
+        value:
+          cfg?.humanSupport?.humanSupportConfirmationMessage?.trim() ||
+          'We have escalated the conversation to human support. Please share any additional details you want to include in the support request.',
+      });
+    }
+    const seen = new Set<string>();
+    return raw.filter((item) => {
+      const key = item.label.trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  })();
+
+  const activeChips: PromptButtonItem[] = isEscalated
+    ? []
+    : !hasUserMessages
+      ? starterItems
+      : !sending
+        ? combinedFollowUpItems
+        : [];
+
+  const showBanner = !disclaimerDismissed;
+
+  const canSend =
+    !sending &&
+    (inputValue.trim().length > 0 || attachedFiles.length > 0) &&
+    (!requireTermsAcceptance || termsAccepted);
+
   return (
-    <div
+    <main
+      role="dialog"
+      aria-modal="true"
+      aria-label={agent.name}
+      data-theme={isDark ? 'dark' : 'light'}
       dir={rtl ? 'rtl' : 'ltr'}
-      style={{ fontSize: `${fontSizePx}px` }}
-      className={`flex h-full w-full flex-col overflow-hidden ${
-        isDark ? 'bg-gray-900 text-gray-100' : 'bg-white text-gray-900'
+      style={{
+        fontSize: `${fontSizePx}px`,
+        ['--cb-content-fs' as string]: `${fontSizePx}px`,
+        ['--cb-radius' as string]: '20px',
+        ['--cb-radius-bubble' as string]: '20px',
+        ['--cb-radius-input' as string]: '24px',
+        ['--cb-radius-chip' as string]: '30px',
+        ['--cb-radius-control' as string]: '9999px',
+        ['--chat-color' as string]: primaryColor,
+        ['--chat-text-color' as string]: textColor,
+        ['--chat-accent-color' as string]: primaryColor,
+      }}
+      className={`group relative flex h-full min-h-0 w-full flex-col overflow-hidden ${
+        isDark ? 'bg-zinc-950 text-zinc-100' : 'bg-white text-zinc-900'
       } ${className}`}
     >
       {/* Header */}
-      <div
-        className="flex shrink-0 items-center justify-between gap-2 px-4 py-3"
-        style={{
-          backgroundColor: primaryColor,
-          color: textColor,
-        }}
-      >
-        <div className="flex min-w-0 items-center gap-2.5">
-          {!hideHomePage ? (
-            <button
-              type="button"
-              onClick={() =>
-                setActiveTab((prev) => (prev === 'home' ? 'chat' : 'home'))
-              }
-              title={resolvedTab === 'home' ? 'Go to chat' : 'Back to home'}
-              className="rounded-lg p-1 opacity-85 transition-opacity hover:bg-white/15 hover:opacity-100"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleResetChat}
-              title="Start new conversation"
-              className="rounded-lg p-1 opacity-85 transition-opacity hover:bg-white/15 hover:opacity-100"
-            >
-              <SquarePen className="h-4 w-4" />
-            </button>
-          )}
-
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15 p-1">
-            <BrandMark className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold leading-tight">
-              {agent.name}
-            </p>
-            <p className="text-[11px] opacity-80">Online</p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          {externalLinkUrl && (
-            <a
-              href={
-                externalLinkUrl.startsWith('http')
-                  ? externalLinkUrl
-                  : `https://${externalLinkUrl}`
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Open external link"
-              className="rounded-lg p-1.5 opacity-85 transition-opacity hover:bg-white/15 hover:opacity-100"
-            >
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          )}
-          {!hideRefreshButton && (
-            <button
-              type="button"
-              onClick={handleResetChat}
-              title="Refresh chat"
-              className="rounded-lg p-1.5 opacity-85 transition-opacity hover:bg-white/15 hover:opacity-100"
-            >
-              <RotateCw className="h-4 w-4" />
-            </button>
-          )}
-          {!hideExpandButton && onToggleExpand && (
-            <button
-              type="button"
-              onClick={onToggleExpand}
-              title={expanded ? 'Collapse' : 'Expand'}
-              className="hidden rounded-lg p-1.5 opacity-85 transition-opacity hover:bg-white/15 hover:opacity-100 sm:inline-flex"
-            >
-              {expanded ? (
-                <Minimize2 className="h-4 w-4" />
-              ) : (
-                <Maximize2 className="h-4 w-4" />
-              )}
-            </button>
-          )}
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close chatbot"
-              className="rounded-lg p-1.5 opacity-85 transition-opacity hover:bg-white/15 hover:opacity-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Body */}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto p-4">
-        {resolvedTab === 'home' && !hideHomePage && (
-          <div className="space-y-4">
-            <div
-              className={`rounded-2xl border p-4 ${
-                isDark
-                  ? 'border-gray-800 bg-gray-800/70'
-                  : 'border-gray-200 bg-gray-50'
-              }`}
-            >
-              <p className="text-base font-semibold">Welcome to {agent.name}</p>
-              <p
-                className={`mt-1.5 text-sm leading-relaxed ${
-                  isDark ? 'text-gray-300' : 'text-gray-600'
-                }`}
+      <div className="w-full shrink-0">
+        <header
+          className="relative flex h-16 w-full shrink-0 items-center px-4 sm:px-[20px]"
+          style={{
+            background: `linear-gradient(0deg, rgba(255, 255, 255, 0) 29.14%, rgba(255, 255, 255, 0.16) 100%), ${primaryColor}`,
+            color: textColor,
+          }}
+        >
+          <div className="flex w-full items-center justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--cb-radius-control,9999px)] bg-white/15 p-1.5">
+                <BrandMark className="h-full w-full" />
+              </span>
+              <h1
+                dir="auto"
+                tabIndex={-1}
+                className="truncate text-sm font-semibold tracking-tight"
               >
-                {welcomeMessage}
-              </p>
+                {agent.name}
+              </h1>
+            </div>
+
+            <div className="relative flex shrink-0 items-center">
               <button
                 type="button"
-                onClick={() => setActiveTab('chat')}
-                style={{
-                  backgroundColor: primaryColor,
-                  color: textColor,
-                }}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-xs transition-opacity hover:opacity-90"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                aria-label="Open menu"
+                className="flex h-9 w-9 items-center justify-center rounded-md p-1 opacity-70 transition duration-200 hover:opacity-100"
               >
-                <Send className="h-4 w-4" />
-                Send us a message
+                <MoreHorizontal className="size-5" strokeWidth={2.5} />
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className={`absolute right-0 top-10 z-50 w-48 rounded-xl border p-1.5 shadow-lg ${
+                    isDark
+                      ? 'border-zinc-800 bg-zinc-900 text-zinc-100'
+                      : 'border-zinc-200 bg-white text-zinc-800'
+                  }`}
+                >
+                  {voiceModeActive && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        toggleVoiceSpeaker();
+                        setMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+                        isDark ? 'hover:bg-zinc-800' : 'hover:bg-zinc-100'
+                      }`}
+                    >
+                      {speakerMuted ? (
+                        <VolumeX className="size-3.5" />
+                      ) : (
+                        <Volume2 className="size-3.5" />
+                      )}
+                      <span>{speakerMuted ? 'Unmute speaker' : 'Mute speaker'}</span>
+                    </button>
+                  )}
+                  {!hideRefreshButton && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleResetChat}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+                        isDark ? 'hover:bg-zinc-800' : 'hover:bg-zinc-100'
+                      }`}
+                    >
+                      <RotateCw className="size-3.5" />
+                      <span>Start new chat</span>
+                    </button>
+                  )}
+                  {!hideHomePage && resolvedTab !== 'home' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setActiveTab('home');
+                        setMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+                        isDark ? 'hover:bg-zinc-800' : 'hover:bg-zinc-100'
+                      }`}
+                    >
+                      <Home className="size-3.5" />
+                      <span>Home</span>
+                    </button>
+                  )}
+                  {resolvedTab !== 'chat' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setActiveTab('chat');
+                        setMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+                        isDark ? 'hover:bg-zinc-800' : 'hover:bg-zinc-100'
+                      }`}
+                    >
+                      <MessageSquare className="size-3.5" />
+                      <span>Messages</span>
+                    </button>
+                  )}
+                  {resolvedTab !== 'account' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setActiveTab('account');
+                        setMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+                        isDark ? 'hover:bg-zinc-800' : 'hover:bg-zinc-100'
+                      }`}
+                    >
+                      <User className="size-3.5" />
+                      <span>Visitor details</span>
+                    </button>
+                  )}
+                  {!hideExpandButton && onToggleExpand && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onToggleExpand();
+                        setMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+                        isDark ? 'hover:bg-zinc-800' : 'hover:bg-zinc-100'
+                      }`}
+                    >
+                      {expanded ? (
+                        <Minimize2 className="size-3.5" />
+                      ) : (
+                        <Maximize2 className="size-3.5" />
+                      )}
+                      <span>{expanded ? 'Collapse' : 'Expand'}</span>
+                    </button>
+                  )}
+                  {externalLinkUrl && (
+                    <a
+                      href={
+                        externalLinkUrl.startsWith('http')
+                          ? externalLinkUrl
+                          : `https://${externalLinkUrl}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+                        isDark ? 'hover:bg-zinc-800' : 'hover:bg-zinc-100'
+                      }`}
+                    >
+                      <ExternalLink className="size-3.5" />
+                      <span>Open link</span>
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    endVoiceMode();
+                    onClose();
+                  }}
+                  title="Close chat"
+                  aria-label="Close chat"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md p-1.5 opacity-70 transition duration-200 hover:opacity-100"
+                >
+                  <X className="size-5" strokeWidth={1.75} />
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+      </div>
+
+      {/* Voice Mode View or Messages Body */}
+      {resolvedTab === 'chat' && voiceModeActive ? (
+        <>
+          <div className="flex min-h-0 flex-1 flex-col items-center gap-4 px-5">
+            <div style={{ flexGrow: 1, height: '0px' }} />
+            <div className="flex shrink-0 flex-col items-center">
+              <div
+                className="relative flex shrink-0 items-center justify-center"
+                style={{ width: '200px', height: '200px' }}
+              >
+                <div
+                  className="shrink-0 transition-transform duration-200"
+                  style={{
+                    width: '200px',
+                    height: '200px',
+                    transform: `scale(${orbScale})`,
+                  }}
+                >
+                  <div aria-hidden="true" className="relative aspect-square size-full">
+                    <canvas
+                      ref={voiceCanvasRef}
+                      className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
+                      width={270}
+                      height={270}
+                      style={{ width: '135%', height: '135%' }}
+                    />
+                  </div>
+                </div>
+              </div>
+              <p
+                className={`mt-3 text-sm font-medium ${
+                  isDark ? 'text-zinc-300' : 'text-zinc-600'
+                }`}
+              >
+                {voiceStatusLabel}
+              </p>
+              {voiceTranscript && (
+                <p
+                  className={`mt-1 max-w-[260px] text-center text-xs ${
+                    isDark ? 'text-zinc-400' : 'text-zinc-500'
+                  }`}
+                >
+                  &ldquo;{voiceTranscript}&rdquo;
+                </p>
+              )}
+              {voiceNotice && (
+                <p className="mt-1.5 max-w-[260px] text-center text-xs text-rose-500">
+                  {voiceNotice}
+                </p>
+              )}
+            </div>
+            <div style={{ flexGrow: 1 }} />
+          </div>
+          <output className="sr-only">{voiceStatusLabel}</output>
+
+          <div className="relative z-50 flex shrink-0 flex-col justify-end">
+            <div className="relative flex shrink-0 items-end gap-2 px-4 pb-4">
+              <div className="flex min-w-0 flex-1 [&>:first-child]:m-0 [&>:first-child]:w-full [&_[data-testid=chat-send]]:hidden">
+                <div className="mx-4 mb-4 flex flex-col gap-3 [@media(max-height:400px)]:mb-2">
+                  <div
+                    className={`flex flex-col gap-2 overflow-clip rounded-[var(--cb-radius-input,24px)] border-[1.5px] p-2 shadow-sm transition-colors ${
+                      isDark
+                        ? 'border-zinc-700 bg-zinc-900'
+                        : 'border-zinc-200 bg-white'
+                    }`}
+                  >
+                    <div className="flex flex-row items-center">
+                      <div className="flex flex-row gap-1 self-end" />
+                      <div className="relative min-w-0 flex-1">
+                        <textarea
+                          id="message"
+                          name="message"
+                          data-testid="chat-input"
+                          dir="auto"
+                          aria-label={placeholderText}
+                          maxLength={8000}
+                          rows={1}
+                          tabIndex={0}
+                          placeholder={placeholderText}
+                          disabled
+                          style={{ height: '40px' }}
+                          className={`flex max-h-40 min-h-0 w-full resize-none overflow-y-auto rounded-none border-0 bg-transparent px-2 py-2 text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+                            isDark
+                              ? 'text-zinc-100 placeholder:text-zinc-500'
+                              : 'text-zinc-900 placeholder:text-zinc-400'
+                          }`}
+                        />
+                      </div>
+                      <div className="flex flex-row gap-1 self-end">
+                        <button
+                          type="button"
+                          disabled
+                          aria-label="Send"
+                          data-testid="chat-send"
+                          style={{
+                            backgroundColor: primaryColor,
+                            color: textColor,
+                          }}
+                          className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5"
+                        >
+                          <ArrowUp className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={endVoiceMode}
+                          aria-label="End voice session"
+                          className={`flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--cb-radius-chip,9999px)] px-3 text-sm font-medium transition-opacity hover:opacity-90 ${
+                            isDark
+                              ? 'bg-white text-zinc-950'
+                              : 'bg-zinc-950 text-white'
+                          }`}
+                        >
+                          <div className="h-6 w-6">
+                            <div className="flex h-6 w-full flex-1 items-center justify-center gap-[2px]">
+                              {[6, 12, 16, 10, 14, 8].map((barHeight, idx) => {
+                                const isActiveBar =
+                                  voicePhase !== 'connecting' && !micMuted;
+                                return (
+                                  <div
+                                    key={idx}
+                                    className={`w-[2px] rounded-full bg-current transition-all duration-200 ${
+                                      isActiveBar ? 'animate-pulse' : ''
+                                    }`}
+                                    style={{
+                                      height: isActiveBar
+                                        ? `${barHeight}px`
+                                        : '2px',
+                                      animationDelay: `${idx * 110}ms`,
+                                    }}
+                                  />
+                                );
+                              })}
+                            </div>
+                          </div>
+                          <span className="text-sm font-medium">End</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleVoiceMic}
+                aria-label={micMuted ? 'Unmute' : 'Mute'}
+                data-voice-primary-action="true"
+                className={`flex h-11 w-11 sm:h-13 sm:w-13 shrink-0 items-center justify-center rounded-[var(--cb-radius-control,9999px)] border-2 p-1.5 transition-colors ${
+                  micMuted
+                    ? isDark
+                      ? 'border-rose-800 bg-rose-950/60 text-rose-400'
+                      : 'border-rose-300 bg-rose-50 text-rose-600'
+                    : isDark
+                      ? 'border-zinc-700 bg-transparent text-zinc-300 hover:bg-zinc-900'
+                      : 'border-zinc-200 bg-transparent text-zinc-500 hover:bg-zinc-50'
+                }`}
+              >
+                {micMuted ? (
+                  <MicOff className="h-5 w-5" />
+                ) : (
+                  <Mic className="h-5 w-5" />
+                )}
               </button>
             </div>
 
-            {externalLinkUrl && (
-              <a
-                href={
-                  externalLinkUrl.startsWith('http')
-                    ? externalLinkUrl
-                    : `https://${externalLinkUrl}`
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`block rounded-xl border px-3.5 py-2.5 text-xs ${
-                  isDark
-                    ? 'border-gray-800 bg-gray-800/40 text-gray-300'
-                    : 'border-gray-200 bg-white text-gray-600'
-                }`}
-              >
-                Helpful link:{' '}
-                <span
-                  style={{ color: resolvedLinkColor }}
-                  className="font-medium underline"
-                >
-                  {externalLinkUrl}
-                </span>
-              </a>
-            )}
-          </div>
-        )}
-
-        {resolvedTab === 'account' && (
-          <div className="space-y-3">
             <div
-              className={`rounded-2xl border p-4 ${
-                isDark
-                  ? 'border-gray-800 bg-gray-800/70'
-                  : 'border-gray-200 bg-gray-50'
+              className={`pb-3 flex items-center justify-center gap-1.5 text-xs ${
+                isDark ? 'text-zinc-400' : 'text-zinc-600'
               }`}
             >
-              <p className="text-sm font-semibold">Visitor Details</p>
-              <p
-                className={`mt-1 text-xs ${
-                  isDark ? 'text-gray-400' : 'text-gray-500'
-                }`}
-              >
-                {showMessagesTabForAnonymous
-                  ? 'Anonymous visitors can view their conversation history in the Messages tab.'
-                  : 'Visitors can share their email during chat to persist conversation history.'}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {resolvedTab === 'chat' && (
-          <div className="space-y-3.5">
-            {messages.map((msg) => {
-              const isUser = msg.speaker === 'user';
-              return (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-                >
-                  <div
-                    style={
-                      isUser
-                        ? {
-                            backgroundColor: primaryColor,
-                            color: textColor,
-                            fontSize: `${fontSizePx}px`,
-                          }
-                        : {
-                            fontSize: `${fontSizePx}px`,
-                          }
-                    }
-                    className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed whitespace-pre-wrap ${
-                      isUser
-                        ? 'rounded-br-sm'
-                        : isDark
-                          ? 'rounded-bl-sm bg-gray-800 text-gray-100'
-                          : 'rounded-bl-sm bg-gray-100 text-gray-900'
-                    }`}
-                  >
-                    {msg.content}
-                  </div>
-
-                  {!isUser && !hideSources && msg.sources && msg.sources.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      {msg.sources.map((src) => (
-                        <span
-                          key={src}
-                          style={{ color: resolvedLinkColor }}
-                          className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                            isDark
-                              ? 'border-gray-700 bg-gray-800'
-                              : 'border-gray-200 bg-white'
-                          }`}
-                        >
-                          Source: {src}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {!isUser && !hideFeedbackButtons && (
-                    <div className="mt-1.5 flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => handleFeedback(msg.id, 'up')}
-                        aria-label="Helpful"
-                        className={`rounded p-1 transition-colors ${
-                          msg.feedback === 'up'
-                            ? 'text-green-600'
-                            : isDark
-                              ? 'text-gray-500 hover:text-gray-300'
-                              : 'text-gray-400 hover:text-gray-700'
-                        }`}
-                      >
-                        <ThumbsUp className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleFeedback(msg.id, 'down')}
-                        aria-label="Not helpful"
-                        className={`rounded p-1 transition-colors ${
-                          msg.feedback === 'down'
-                            ? 'text-red-500'
-                            : isDark
-                              ? 'text-gray-500 hover:text-gray-300'
-                              : 'text-gray-400 hover:text-gray-700'
-                        }`}
-                      >
-                        <ThumbsDown className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-
-            {sending && (
-              <div className="flex items-start">
-                <div
-                  className={`rounded-2xl rounded-bl-sm px-3.5 py-2 text-xs animate-pulse ${
-                    isDark ? 'bg-gray-800 text-gray-300' : 'bg-gray-100 text-gray-500'
+              <BrandMark className="h-4 w-4" />
+              <span>
+                Powered by{' '}
+                <span
+                  className={`font-semibold ${
+                    isDark ? 'text-zinc-200' : 'text-zinc-900'
                   }`}
                 >
-                  Thinking...
-                </div>
-              </div>
-            )}
-
-            {notice && (
-              <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">
-                {notice}
-              </div>
-            )}
+                  Cadence
+                </span>
+              </span>
+            </div>
           </div>
-        )}
+        </>
+      ) : (
+      <>
+      {/* Messages Body */}
+      <div
+        id="chatbase-chat-container"
+        className="relative flex min-h-0 flex-1 basis-full flex-col overflow-y-hidden scroll-smooth text-[length:var(--cb-content-fs)] shadow-inner"
+      >
+        <div
+          ref={scrollRef}
+          id="chatbase-messages-container"
+          className="flex w-full flex-1 flex-col space-y-3 overflow-y-auto overscroll-y-contain px-4 sm:px-5 pt-4 sm:pt-5 pb-2"
+        >
+          {resolvedTab === 'home' && !hideHomePage && (
+            <div className="space-y-4">
+              <div
+                className={`rounded-[var(--cb-radius-bubble,20px)] p-4 ${
+                  isDark ? 'bg-zinc-900' : 'bg-zinc-100'
+                }`}
+              >
+                <p className="text-base font-semibold">Welcome to {agent.name}</p>
+                <p
+                  className={`mt-1.5 text-sm leading-relaxed ${
+                    isDark ? 'text-zinc-300' : 'text-zinc-600'
+                  }`}
+                >
+                  {welcomeMessage}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('chat')}
+                  style={{
+                    backgroundColor: primaryColor,
+                    color: textColor,
+                  }}
+                  className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-[var(--cb-radius-chip,30px)] px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90"
+                >
+                  <span>Send us a message</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {resolvedTab === 'account' && (
+            <div className="space-y-3">
+              <div
+                className={`rounded-[var(--cb-radius-bubble,20px)] p-4 ${
+                  isDark ? 'bg-zinc-900' : 'bg-zinc-100'
+                }`}
+              >
+                <p className="text-sm font-semibold">Visitor Details</p>
+                <p
+                  className={`mt-1 text-xs leading-relaxed ${
+                    isDark ? 'text-zinc-400' : 'text-zinc-600'
+                  }`}
+                >
+                  {showMessagesTabForAnonymous
+                    ? 'Anonymous visitors can view their conversation history in the Messages tab.'
+                    : 'Visitors can share their email during chat to persist conversation history.'}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {resolvedTab === 'chat' && (
+            <section
+              className="flex flex-1 flex-col gap-5"
+              data-messages-container="true"
+              aria-label="Conversation"
+            >
+              <output aria-live="polite" className="sr-only" />
+
+              <div className="relative flex w-full max-w-full flex-1 flex-col items-baseline gap-3">
+                {messages.map((msg) => {
+                  if (msg.speaker === 'system') {
+                    return (
+                      <div
+                        key={msg.id}
+                        className="flex w-full justify-center py-1"
+                      >
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-medium ${
+                            isDark
+                              ? 'bg-zinc-900 text-zinc-400'
+                              : 'bg-zinc-100 text-zinc-600'
+                          }`}
+                        >
+                          {msg.content}
+                        </span>
+                      </div>
+                    );
+                  }
+                  const isUser = msg.speaker === 'user';
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`group/message relative flex w-full flex-col ${
+                        isUser ? 'items-end' : 'items-start'
+                      }`}
+                    >
+                      {!isUser && msg.senderName && (
+                        <span
+                          className={`mb-1 px-1 text-[11px] font-semibold ${
+                            isDark ? 'text-zinc-400' : 'text-zinc-500'
+                          }`}
+                        >
+                          {msg.senderName}
+                        </span>
+                      )}
+                      <div
+                        dir="auto"
+                        data-slot={isUser ? 'user-message' : 'assistant-message'}
+                        style={
+                          isUser
+                            ? {
+                                backgroundColor: primaryColor,
+                                color: textColor,
+                                fontSize: `${fontSizePx}px`,
+                              }
+                            : {
+                                fontSize: `${fontSizePx}px`,
+                              }
+                        }
+                        className={`relative flex w-fit max-w-[min(88%,65ch)] flex-col items-start gap-2 whitespace-pre-wrap break-words rounded-[var(--cb-radius-bubble,20px)] px-4 py-3 text-left leading-normal tracking-tight antialiased ${
+                          isUser
+                            ? ''
+                            : isDark
+                              ? 'bg-zinc-800 text-zinc-100'
+                              : 'bg-zinc-100 text-zinc-900'
+                        }`}
+                      >
+                        {msg.content}
+                      </div>
+
+                      {!isUser &&
+                        !hideSources &&
+                        msg.sources &&
+                        msg.sources.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            {msg.sources.map((src) => (
+                              <span
+                                key={src}
+                                style={{ color: resolvedLinkColor }}
+                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                                  isDark
+                                    ? 'border-zinc-700 bg-zinc-900'
+                                    : 'border-zinc-200 bg-white'
+                                }`}
+                              >
+                                Source: {src}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                      {!isUser && !hideFeedbackButtons && msg.id !== 'welcome' && (
+                        <div className="mt-1 flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleFeedback(msg.id, 'up')}
+                            aria-label="Helpful"
+                            className={`rounded p-1 transition-colors ${
+                              msg.feedback === 'up'
+                                ? 'text-green-600'
+                                : isDark
+                                  ? 'text-zinc-500 hover:text-zinc-300'
+                                  : 'text-zinc-400 hover:text-zinc-700'
+                            }`}
+                          >
+                            <ThumbsUp className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleFeedback(msg.id, 'down')}
+                            aria-label="Not helpful"
+                            className={`rounded p-1 transition-colors ${
+                              msg.feedback === 'down'
+                                ? 'text-red-500'
+                                : isDark
+                                  ? 'text-zinc-500 hover:text-zinc-300'
+                                  : 'text-zinc-400 hover:text-zinc-700'
+                            }`}
+                          >
+                            <ThumbsDown className="size-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {sending && (
+                  <div className="flex w-full items-start">
+                    <div
+                      className={`rounded-[var(--cb-radius-bubble,20px)] px-4 py-2.5 text-xs animate-pulse ${
+                        isDark
+                          ? 'bg-zinc-800 text-zinc-300'
+                          : 'bg-zinc-100 text-zinc-500'
+                      }`}
+                    >
+                      Thinking...
+                    </div>
+                  </div>
+                )}
+
+                {notice && (
+                  <div className="w-full rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600">
+                    {notice}
+                  </div>
+                )}
+
+                {(activeChips.length > 0 || isEscalated) && (
+                  <div className="relative bottom-0 mt-auto w-full py-2">
+                    <div className="no-scrollbar pointer-events-none relative z-30 flex w-full flex-col items-start pt-4">
+                      <div className="pointer-events-auto flex w-full flex-wrap gap-2">
+                        <div className="flex w-full flex-col">
+                          <div className="relative ml-auto flex max-h-48 w-full flex-wrap justify-end gap-2 overflow-y-auto">
+                            {isEscalated && (
+                              <div className="overflow-hidden">
+                                <button
+                                  type="button"
+                                  data-suggested-message="true"
+                                  onClick={() => void handleResumeAi()}
+                                  style={{
+                                    ['--button-hover-bg' as string]: primaryColor,
+                                    ['--button-hover-textColor' as string]: textColor,
+                                    ['--button-hover-border' as string]: primaryColor,
+                                  }}
+                                  className={`z-30 flex h-auto min-h-10 max-w-[40ch] items-center justify-center gap-1.5 rounded-[var(--cb-radius-chip,30px)] border px-4 py-2 text-left text-sm font-medium shadow-none transition-colors whitespace-normal break-words hover:border-[var(--button-hover-border)] hover:bg-[var(--button-hover-bg)] hover:text-[var(--button-hover-textColor)] ${
+                                    isDark
+                                      ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
+                                      : 'border-zinc-200 bg-white text-zinc-900'
+                                  }`}
+                                >
+                                  <span>
+                                    {cfg?.chatMessage?.continueWithAI?.trim() ||
+                                      '🤖 Continue with AI'}
+                                  </span>
+                                </button>
+                              </div>
+                            )}
+                            {activeChips.map((chip) => {
+                              const chipClassName = `z-30 flex h-auto min-h-10 max-w-[40ch] items-center justify-center gap-1.5 rounded-[var(--cb-radius-chip,30px)] border px-4 py-2 text-left text-sm font-medium shadow-none transition-colors whitespace-normal break-words hover:border-[var(--button-hover-border)] hover:bg-[var(--button-hover-bg)] hover:text-[var(--button-hover-textColor)] ${
+                                isDark
+                                  ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
+                                  : 'border-zinc-200 bg-white text-zinc-900'
+                              }`;
+                              const chipStyle = {
+                                ['--button-hover-bg' as string]: primaryColor,
+                                ['--button-hover-textColor' as string]: textColor,
+                                ['--button-hover-border' as string]: primaryColor,
+                              };
+
+                              if (chip.actionType === 'link') {
+                                return (
+                                  <div key={chip.id} className="overflow-hidden">
+                                    <a
+                                      href={normalizeExternalUrl(chip.value || chip.label)}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      data-suggested-message="true"
+                                      dir="auto"
+                                      aria-label={chip.label}
+                                      title={chip.value || chip.label}
+                                      style={chipStyle}
+                                      className={chipClassName}
+                                    >
+                                      <span>{chip.label}</span>
+                                      <ExternalLink className="size-3.5 shrink-0 opacity-70" />
+                                    </a>
+                                  </div>
+                                );
+                              }
+
+                              if (chip.actionType === 'escalate') {
+                                return (
+                                  <div key={chip.id} className="overflow-hidden">
+                                    <button
+                                      type="button"
+                                      data-suggested-message="true"
+                                      dir="auto"
+                                      aria-label={chip.label}
+                                      title={chip.label}
+                                      onClick={() => handleEscalateAction(chip)}
+                                      style={chipStyle}
+                                      className={chipClassName}
+                                    >
+                                      <LifeBuoy className="size-3.5 shrink-0 opacity-75" />
+                                      <span>{chip.label}</span>
+                                    </button>
+                                  </div>
+                                );
+                              }
+
+                              return (
+                                <div key={chip.id} className="overflow-hidden">
+                                  <button
+                                    type="button"
+                                    data-suggested-message="true"
+                                    dir="auto"
+                                    aria-label={chip.label}
+                                    title={chip.value || chip.label}
+                                    onClick={() =>
+                                      void submitMessageText(chip.value || chip.label)
+                                    }
+                                    style={chipStyle}
+                                    className={chipClassName}
+                                  >
+                                    {chip.label}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
       </div>
 
-      {/* Footer Input + Terms + Disclaimer + Watermark */}
+      {/* Bottom Composer & Footer */}
       {resolvedTab === 'chat' && (
-        <div
-          className={`shrink-0 border-t px-3.5 py-3 ${
-            isDark ? 'border-gray-800 bg-gray-900' : 'border-gray-200 bg-white'
-          }`}
-        >
-          {requireTermsAcceptance && (
-            <label
-              className={`mb-2.5 flex cursor-pointer items-center gap-2 text-xs ${
-                isDark ? 'text-gray-300' : 'text-gray-600'
+        <div className="relative z-50 flex shrink-0 flex-col justify-end">
+          <div>
+            {/* Powered by Cadence */}
+            <div
+              className={`mt-1 mb-3 flex items-center justify-center gap-2 text-xs ${
+                isDark ? 'bg-zinc-950 text-zinc-400' : 'bg-white text-zinc-600'
               }`}
             >
-              <input
-                type="checkbox"
-                checked={termsAccepted}
-                onChange={(e) => setTermsAccepted(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-600"
-              />
-              <span>
-                I accept the{' '}
-                <span
-                  style={{ color: resolvedLinkColor }}
-                  className="underline"
+              <p className="flex shrink-0 items-center justify-center gap-1.5">
+                <BrandMark className="h-4 w-4" />
+                <span>
+                  Powered by{' '}
+                  <span
+                    className={`font-semibold ${
+                      isDark ? 'text-zinc-200' : 'text-zinc-900'
+                    }`}
+                  >
+                    Cadence
+                  </span>
+                </span>
+              </p>
+            </div>
+
+            {/* Dismissible Disclaimer / Terms Banner */}
+            {showBanner && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={`-mb-4 [@media(max-height:400px)]:-mb-2 relative z-10 mx-3 sm:mx-4 flex items-center gap-2 rounded-t-[8px] px-3 pt-3 pb-7 [@media(max-height:400px)]:pt-2 [@media(max-height:400px)]:pb-4 ${
+                  isDark
+                    ? 'bg-zinc-900 text-zinc-300'
+                    : 'bg-zinc-100 text-zinc-600'
+                }`}
+              >
+                <div
+                  tabIndex={0}
+                  dir="auto"
+                  className="max-h-[15vh] flex-1 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-sm border-2 border-transparent font-medium text-xs leading-5 outline-none [&_p]:m-0 [@media(max-height:400px)]:max-h-16"
                 >
-                  terms and conditions
-                </span>{' '}
-                to start chatting.
-              </span>
-            </label>
-          )}
+                  {requireTermsAcceptance ? (
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={termsAccepted}
+                        onChange={(e) => setTermsAccepted(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+                      />
+                      <span>
+                        {disclaimerText ? (
+                          disclaimerText
+                        ) : (
+                          <>
+                            By chatting, you agree to our{' '}
+                            <a
+                              rel="noopener noreferrer nofollow"
+                              style={{ color: resolvedLinkColor }}
+                              className="cursor-pointer underline"
+                              href="/docs/legal/privacy"
+                              target="_blank"
+                            >
+                              <u>privacy policy</u>
+                            </a>
+                            .
+                          </>
+                        )}
+                      </span>
+                    </label>
+                  ) : disclaimerText ? (
+                    <p>{disclaimerText}</p>
+                  ) : (
+                    <p>
+                      By chatting, you agree to our{' '}
+                      <a
+                        rel="noopener noreferrer nofollow"
+                        style={{ color: resolvedLinkColor }}
+                        className="cursor-pointer underline"
+                        href="/docs/legal/privacy"
+                        target="_blank"
+                      >
+                        <u>privacy policy</u>
+                      </a>
+                      .
+                    </p>
+                  )}
+                </div>
+                {!requireTermsAcceptance && (
+                  <button
+                    type="button"
+                    aria-label="Dismiss"
+                    onClick={() => setDisclaimerDismissed(true)}
+                    className={`flex shrink-0 transition-colors ${
+                      isDark
+                        ? 'text-zinc-400 hover:text-zinc-200'
+                        : 'text-zinc-400 hover:text-zinc-600'
+                    }`}
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
 
-          <form
-            onSubmit={handleSendMessage}
-            className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 ${
-              isDark
-                ? 'border-gray-700 bg-gray-800'
-                : 'border-gray-300 bg-gray-50'
-            }`}
-          >
-            <input
-              type="text"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              disabled={sending || (requireTermsAcceptance && !termsAccepted)}
-              placeholder={placeholderText}
-              className={`min-w-0 flex-1 bg-transparent text-sm focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
-                isDark
-                  ? 'text-white placeholder:text-gray-400'
-                  : 'text-gray-900 placeholder:text-gray-400'
-              }`}
-            />
-            <button
-              type="submit"
-              disabled={
-                sending ||
-                !inputValue.trim() ||
-                (requireTermsAcceptance && !termsAccepted)
-              }
-              style={{
-                backgroundColor: primaryColor,
-                color: textColor,
-              }}
-              aria-label="Send message"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Send className="h-3.5 w-3.5" />
-            </button>
-          </form>
+            {/* Rounded Composer Input Box */}
+            <div className="relative z-20 mx-3 sm:mx-4 mb-3 sm:mb-4 flex flex-col gap-3 [@media(max-height:400px)]:mb-2">
+              {attachedFiles.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 px-1">
+                  {attachedFiles.map((fileName) => (
+                    <span
+                      key={fileName}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs ${
+                        isDark
+                          ? 'border-zinc-700 bg-zinc-900 text-zinc-200'
+                          : 'border-zinc-200 bg-zinc-50 text-zinc-700'
+                      }`}
+                    >
+                      <span className="max-w-[160px] truncate">{fileName}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${fileName}`}
+                        onClick={() =>
+                          setAttachedFiles((prev) =>
+                            prev.filter((name) => name !== fileName)
+                          )
+                        }
+                        className="opacity-60 hover:opacity-100"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
 
-          {disclaimerText && (
-            <p
-              className={`mt-2 text-center text-[11px] leading-snug ${
-                isDark ? 'text-gray-400' : 'text-gray-500'
-              }`}
-            >
-              {disclaimerText}
-            </p>
-          )}
+              <form
+                onSubmit={handleSendMessage}
+                className={`flex flex-col gap-2 overflow-clip rounded-[var(--cb-radius-input,24px)] border-[1.5px] p-2 shadow-sm transition-colors ${
+                  isDark
+                    ? 'border-zinc-700 bg-zinc-900 focus-within:border-zinc-400'
+                    : 'border-zinc-200 bg-white focus-within:border-zinc-900'
+                }`}
+              >
+                <div className="flex flex-row items-center">
+                  <div className="flex flex-row gap-1 self-end">
+                    <button
+                      type="button"
+                      aria-label="Add attachments"
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] bg-transparent p-1.5 shadow-none transition duration-200 ${
+                        isDark
+                          ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                          : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+                      }`}
+                    >
+                      <Paperclip className="h-5 w-5" />
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      className="hidden"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      multiple
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []).map((f) => f.name);
+                        if (files.length > 0) {
+                          setAttachedFiles((prev) =>
+                            Array.from(new Set([...prev, ...files]))
+                          );
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                  </div>
 
-          <p
-            className={`mt-2 text-center text-[11px] ${
-              isDark ? 'text-gray-500' : 'text-gray-400'
-            }`}
-          >
-            Powered by <span className="font-semibold">Cadence</span>
-          </p>
+                  <div className="relative min-w-0 flex-1">
+                    <textarea
+                      ref={textareaRef}
+                      id="message"
+                      name="message"
+                      data-testid="chat-input"
+                      dir="auto"
+                      aria-label={placeholderText}
+                      maxLength={8000}
+                      rows={1}
+                      tabIndex={0}
+                      placeholder={placeholderText}
+                      enterKeyHint="enter"
+                      disabled={
+                        sending || (requireTermsAcceptance && !termsAccepted)
+                      }
+                      value={inputValue}
+                      onChange={(e) => setInputValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          if (canSend) {
+                            void submitMessageText(inputValue);
+                          }
+                        }
+                      }}
+                      style={{ height: inputValue ? undefined : '20px' }}
+                      className={`field-sizing-content flex max-h-40 min-h-0 w-full resize-none overflow-y-auto rounded-none border-0 bg-transparent px-2 py-0 text-sm outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50 ${
+                        isDark
+                          ? 'text-zinc-100 placeholder:text-zinc-500'
+                          : 'text-zinc-900 placeholder:text-zinc-400'
+                      }`}
+                    />
+                  </div>
+
+                  <div className="flex flex-row gap-1 self-end">
+                    <button
+                      type="button"
+                      data-dictation-mic=""
+                      aria-label="Start dictation"
+                      onClick={handleDictation}
+                      className={`relative flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] bg-transparent p-1.5 shadow-none transition duration-200 ${
+                        dictating
+                          ? 'bg-rose-500/15 text-rose-600'
+                          : isDark
+                            ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                            : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+                      }`}
+                    >
+                      <Mic className="h-5 w-5" />
+                    </button>
+
+                    {inputValue.trim().length > 0 || attachedFiles.length > 0 ? (
+                      <button
+                        type="submit"
+                        disabled={!canSend}
+                        aria-label="Send message"
+                        style={{
+                          backgroundColor: primaryColor,
+                          color: textColor,
+                        }}
+                        className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5 shadow-none transition duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        data-voice-toggle="true"
+                        aria-label="Start voice mode"
+                        onClick={() => void startVoiceMode()}
+                        style={{
+                          backgroundColor: primaryColor,
+                          color: textColor,
+                        }}
+                        className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5 shadow-none transition duration-200 hover:opacity-90"
+                      >
+                        <AudioLines className="h-5 w-5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
         </div>
       )}
+      </>
+      )}
 
-      {/* Bottom Navigation */}
-      {!hideBottomNavigation && (
+      {pendingEscalateChip && (
         <div
-          className={`grid shrink-0 grid-cols-3 border-t text-xs font-medium ${
-            isDark
-              ? 'border-gray-800 bg-gray-950 text-gray-400'
-              : 'border-gray-200 bg-gray-50 text-gray-500'
-          }`}
+          className="absolute inset-0 z-[60] flex items-center justify-center bg-black/45 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingEscalateChip(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setPendingEscalateChip(null);
+          }}
         >
-          {!hideHomePage ? (
-            <button
-              type="button"
-              onClick={() => setActiveTab('home')}
-              style={
-                resolvedTab === 'home' ? { color: resolvedLinkColor } : undefined
-              }
-              className="flex flex-col items-center justify-center gap-1 py-2 transition-colors"
-            >
-              <Home className="h-4 w-4" />
-              <span>Home</span>
-            </button>
-          ) : (
-            <div />
-          )}
-          <button
-            type="button"
-            onClick={() => setActiveTab('chat')}
-            style={
-              resolvedTab === 'chat' ? { color: resolvedLinkColor } : undefined
-            }
-            className="flex flex-col items-center justify-center gap-1 py-2 transition-colors"
+          <div
+            tabIndex={-1}
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Escalate the chat to human support"
+            className={`relative w-full max-w-xs overflow-hidden shadow-xl outline-none mx-auto rounded-xl ${
+              isDark ? 'bg-zinc-900 ring-1 ring-zinc-800' : 'bg-white'
+            }`}
           >
-            <MessageSquare className="h-4 w-4" />
-            <span>Messages</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('account')}
-            style={
-              resolvedTab === 'account' ? { color: resolvedLinkColor } : undefined
-            }
-            className="flex flex-col items-center justify-center gap-1 py-2 transition-colors"
-          >
-            <User className="h-4 w-4" />
-            <span>Account</span>
-          </button>
+            <div className="p-6 text-center">
+              <img
+                className="h-48 w-48 object-cover mx-auto"
+                src="https://b-cdn.sitegpt.ai/images/support.svg"
+                alt=""
+              />
+              <p
+                className={`text-lg font-bold mt-2 ${
+                  isDark ? 'text-zinc-100' : 'text-gray-900'
+                }`}
+              >
+                {cfg?.chatMessage?.escalationHeading?.trim() ||
+                  'Are you sure you want to escalate the chat to human support?'}
+              </p>
+              <p
+                className={`text-sm font-normal mt-2 ${
+                  isDark ? 'text-zinc-400' : 'text-gray-600'
+                }`}
+              >
+                {cfg?.chatMessage?.escalationSubHeading?.trim() ||
+                  'This conversation will be shared with the human support and they will get back to you as soon as they can.'}
+              </p>
+              <div className="flex flex-col gap-4 mt-6">
+                <button
+                  type="button"
+                  disabled={escalating}
+                  onClick={() => void confirmEscalateAction()}
+                  style={{
+                    backgroundColor: primaryColor,
+                    color: textColor,
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-2 bg-[var(--chat-color)] text-sm font-semibold text-[var(--chat-text-color)] shadow-sm transition-all duration-150 rounded-xl px-3 py-2.5 hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--chat-accent-color)] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {escalating
+                    ? 'Connecting...'
+                    : cfg?.chatMessage?.yesContinue?.trim() || 'Yes, continue'}
+                </button>
+                <button
+                  type="button"
+                  disabled={escalating}
+                  onClick={() => setPendingEscalateChip(null)}
+                  className={`inline-flex w-full items-center justify-center gap-2 text-sm font-semibold shadow-sm ring-1 ring-inset transition-all duration-150 rounded-xl px-3 py-2.5 disabled:cursor-not-allowed disabled:opacity-60 ${
+                    isDark
+                      ? 'bg-zinc-800 text-zinc-100 ring-zinc-700 hover:bg-zinc-700'
+                      : 'bg-white text-gray-900 ring-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  {cfg?.chatMessage?.cancel?.trim() || 'Cancel'}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }

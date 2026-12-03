@@ -1,10 +1,13 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
+  ArrowUpRight,
+  BookOpen,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -12,46 +15,56 @@ import {
   Clock,
   Code2,
   Copy,
+  Download,
   FileEdit,
-  Globe,
+  Headset,
   Info,
+  Lock,
   Menu,
   MessageSquare,
-  Pause,
+  Paperclip,
   PenLine,
-  Play,
   Plus,
-  Save,
+  RefreshCw,
+  Search,
+  Send,
   Sparkles,
   Trash2,
   UserPlus,
-  Volume2,
   X,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
+import {
+  deleteEscalationSession,
+  editEscalationMessage,
+  markEscalationRead,
+  markEscalationUnread,
+  sendHumanAgentReply,
+  updateEscalationStatus,
+} from '@/lib/services/workspace-service';
 import { HubHeaderBar } from '@/components/layout/hub-top-nav';
-import { CadenceOrbLauncherIcon } from '@/components/embed/cadence-orb';
+import { BrandMark } from '@/components/ui/brand-loader';
 import { FloatingChatbotLauncher } from '@/components/embed/floating-chatbot-launcher';
 import { ChatbotIntegrationsView } from '@/components/agents/chatbot-integrations-view';
+import { ChatbotLinksView } from '@/components/agents/chatbot-links-view';
+import { ChatbotAutoSyncView } from '@/components/agents/chatbot-auto-sync-view';
+import { ChatbotSettingsView } from '@/components/agents/chatbot-settings-view';
+import { AgentDashboardSkeleton } from '@/components/agents/agent-dashboard-skeleton';
+import {
+  ChatbotMembersView,
+  ChatbotPromptsView,
+} from '@/components/agents/chatbot-prompts-and-members';
 import { KnowledgeBaseView } from '@/components/knowledge-base/knowledge-base-view';
 import { EmbedView } from '@/components/embed/embed-view';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { VOICE_OPTIONS } from '@/lib/demo-data';
 import {
-  AgentPersonality,
   AgentStatus,
-  AutoOpenMode,
   CallOutcome,
   CallRecord,
-  ChatbotWidgetConfig,
-  IconPositionOption,
-  IconShapeOption,
-  IconSizeOption,
+  KnowledgeSource,
   LeadStatus,
-  VoiceAgent,
-  VoiceOption,
 } from '@/lib/types';
 
 type WorkspaceTab =
@@ -60,11 +73,20 @@ type WorkspaceTab =
   | 'logs'
   | 'analytics'
   | 'leads'
+  | 'human-support'
   | 'custom-responses'
   | 'text-snippets'
   | 'links'
   | 'files'
+  | 'auto-sync'
+  | 'appearance'
   | 'integrations'
+  | 'localization'
+  | 'personas'
+  | 'prompts'
+  | 'followup-prompts'
+  | 'quick-prompts'
+  | 'members'
   | 'settings';
 
 const VALID_TABS: WorkspaceTab[] = [
@@ -73,36 +95,21 @@ const VALID_TABS: WorkspaceTab[] = [
   'logs',
   'analytics',
   'leads',
+  'human-support',
   'custom-responses',
   'text-snippets',
   'links',
   'files',
+  'auto-sync',
+  'appearance',
   'integrations',
+  'localization',
+  'personas',
+  'prompts',
+  'followup-prompts',
+  'quick-prompts',
+  'members',
   'settings',
-];
-
-const PERSONALITIES: {
-  id: AgentPersonality;
-  title: string;
-  summary: string;
-}[] = [
-  {
-    id: 'Friendly',
-    title: 'Friendly',
-    summary:
-      'Warm, approachable, and conversational for website visitors and product questions.',
-  },
-  {
-    id: 'Professional',
-    title: 'Professional',
-    summary:
-      'Polished, structured, and reassuring for SaaS, healthcare, finance, and B2B sites.',
-  },
-  {
-    id: 'Casual',
-    title: 'Casual',
-    summary: 'Relaxed, natural, and concise for modern consumer brands and storefronts.',
-  },
 ];
 
 function formatDuration(sec: number) {
@@ -143,6 +150,53 @@ function StatusDisplay({ status }: { status: AgentStatus }) {
   );
 }
 
+type QnaStatusFilter = 'all' | 'open' | 'updated';
+type QnaOriginType = 'downvoted' | 'manual' | 'marked';
+
+function parseQnaContent(source: KnowledgeSource): {
+  question: string;
+  answer: string;
+} {
+  const raw = source.content || '';
+  if (raw.startsWith('Question: ')) {
+    const marker = '\n\nAnswer: ';
+    const idx = raw.indexOf(marker);
+    if (idx !== -1) {
+      return {
+        question: raw.slice('Question: '.length, idx).trim() || source.sourceName,
+        answer: raw.slice(idx + marker.length).trim(),
+      };
+    }
+  }
+  return {
+    question: source.sourceName,
+    answer: raw.trim(),
+  };
+}
+
+function formatQnaContent(question: string, answer: string): string {
+  return `Question: ${question.trim()}\n\nAnswer: ${answer.trim()}`;
+}
+
+function getQnaOrigin(source: KnowledgeSource): QnaOriginType {
+  if (source.sourceUrl === 'qna://downvoted') return 'downvoted';
+  if (source.sourceUrl === 'qna://chat-history') return 'marked';
+  return 'manual';
+}
+
+function getQnaOriginLabel(origin: QnaOriginType): string {
+  if (origin === 'downvoted') return 'Downvoted by User';
+  if (origin === 'marked') return 'Added from Chat History';
+  return 'Manually Added';
+}
+
+function getQnaStatus(source: KnowledgeSource): 'open' | 'updated' {
+  const parsed = parseQnaContent(source);
+  return source.processingStatus === 'ready' && parsed.answer.length > 0
+    ? 'updated'
+    : 'open';
+}
+
 export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -150,13 +204,18 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     isLoading,
     user,
     firebaseUser,
+    activeWorkspace,
     agents,
     calls,
     leads,
     knowledgeSources,
     toggleAgentStatus,
+    updateAgent,
     updateLeadStatus,
     deleteAgent,
+    addWebsiteOrTextKnowledge,
+    updateKnowledgeSource,
+    deleteKnowledgeSource,
     pushToast,
   } = useApp();
 
@@ -170,8 +229,159 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [selectedCall, setSelectedCall] = useState<CallRecord | null>(null);
+  const [chatHistoryTab, setChatHistoryTab] = useState<'Attention' | 'Open' | 'Closed' | 'All'>('Open');
+  const [chatSearch, setChatSearch] = useState('');
+  const [chatDateRange, setChatDateRange] = useState('All time');
+  const [chatDateFrom, setChatDateFrom] = useState('');
+  const [chatDateTo, setChatDateTo] = useState('');
+  const [chatUserFilterSearch, setChatUserFilterSearch] = useState('');
+  const [selectedChatIds, setSelectedChatIds] = useState<string[]>([]);
+  const [chatFilters, setChatFilters] = useState<{
+    sources: string[];
+    readStatus: string[];
+    escalations: string[];
+    importance: string[];
+    userInfo: string[];
+    models: string[];
+  }>({
+    sources: [],
+    readStatus: [],
+    escalations: [],
+    importance: [],
+    userInfo: [],
+    models: [],
+  });
+  const [chatTitleOverrides, setChatTitleOverrides] = useState<Record<string, string>>({});
+  const [editingChatId, setEditingChatId] = useState<string | null>(null);
+  const [editingChatTitle, setEditingChatTitle] = useState('');
+  const [chatTagsById, setChatTagsById] = useState<Record<string, string[]>>({});
+  const [chatTagPopoverOpen, setChatTagPopoverOpen] = useState(false);
+  const [chatNewTag, setChatNewTag] = useState('');
+  const [chatImportantIds, setChatImportantIds] = useState<string[]>([]);
+  const [chatLockedIds, setChatLockedIds] = useState<string[]>([]);
+  const [chatBlockedIps, setChatBlockedIps] = useState<string[]>([]);
+  const [chatDeletedIds, setChatDeletedIds] = useState<string[]>([]);
+  const [chatMoreMenuOpen, setChatMoreMenuOpen] = useState(false);
+  const [chatDetailsOpen, setChatDetailsOpen] = useState(false);
+  const [detailsTagInputOpen, setDetailsTagInputOpen] = useState(false);
+  const [editingDetailsTitle, setEditingDetailsTitle] = useState(false);
+  const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
+  const [editingMsgText, setEditingMsgText] = useState('');
+  const [savingEditedMsg, setSavingEditedMsg] = useState(false);
+  const [replyAttachments, setReplyAttachments] = useState<File[]>([]);
+  const replyFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [humanReplyText, setHumanReplyText] = useState('');
+  const [sendingHumanReply, setSendingHumanReply] = useState(false);
+  const [updatingEscalationStatus, setUpdatingEscalationStatus] = useState(false);
   const [copiedDashKey, setCopiedDashKey] = useState<'id' | 'embed' | null>(null);
   const [pagesInfoOpen, setPagesInfoOpen] = useState(false);
+  const [textDraftState, setTextDraftState] = useState<{
+    key: string;
+    value: string;
+  } | null>(null);
+  const [savingTextSnippet, setSavingTextSnippet] = useState(false);
+  const [textTutorialOpen, setTextTutorialOpen] = useState(false);
+  const [qnaStatusFilter, setQnaStatusFilter] = useState<QnaStatusFilter>('all');
+  const [qnaTypeFilters, setQnaTypeFilters] = useState<
+    Record<QnaOriginType, boolean>
+  >({
+    downvoted: true,
+    manual: true,
+    marked: true,
+  });
+  const [qnaStatusMenuOpen, setQnaStatusMenuOpen] = useState(false);
+  const [qnaFilterMenuOpen, setQnaFilterMenuOpen] = useState(false);
+  const [selectedQnaId, setSelectedQnaId] = useState<string | null>(null);
+  const [qnaEditState, setQnaEditState] = useState<{
+    key: string;
+    question: string;
+    answer: string;
+  } | null>(null);
+  const [savingQna, setSavingQna] = useState(false);
+  const [deletingQnaId, setDeletingQnaId] = useState<string | null>(null);
+  const [qnaAddModalOpen, setQnaAddModalOpen] = useState(false);
+  const [qnaNewQuestion, setQnaNewQuestion] = useState('');
+  const [qnaNewAnswer, setQnaNewAnswer] = useState('');
+  const [qnaTutorialOpen, setQnaTutorialOpen] = useState(false);
+  const [leadsSubTab, setLeadsSubTab] = useState<
+    'overview' | 'settings' | 'human-support'
+  >('overview');
+  const [leadsSearch, setLeadsSearch] = useState('');
+  const [leadSettingsDraft, setLeadSettingsDraft] = useState<{
+    key: string;
+    enabled: boolean;
+    nameField: 'required' | 'optional' | 'off';
+    emailField: 'required' | 'optional' | 'off';
+    phoneField: 'required' | 'optional' | 'off';
+    preChatCollect: 'MANDATORY' | 'OPTIONAL' | 'DO_NOT_COLLECT';
+    industryTemplate: string;
+    trigger: 'intent' | 'unable_to_answer' | 'after_x_messages';
+    messageCountTrigger: number;
+    customTriggerKeywords: string;
+    customFields: {
+      id: string;
+      label: string;
+      type: 'text' | 'email' | 'phone' | 'textarea';
+      required: boolean;
+    }[];
+    bookingEnabled: boolean;
+    bookingLink: string;
+    notificationsEnabled: boolean;
+    notifyEverySubmission: boolean;
+    notificationEmails: string[];
+    autoEscalate: boolean;
+  } | null>(null);
+  const [newNotificationEmail, setNewNotificationEmail] = useState('');
+  const [showAddCustomFieldForm, setShowAddCustomFieldForm] = useState(false);
+  const [newCustomFieldLabel, setNewCustomFieldLabel] = useState('');
+  const [newCustomFieldType, setNewCustomFieldType] = useState<
+    'text' | 'email' | 'phone' | 'textarea'
+  >('text');
+  const [newCustomFieldRequired, setNewCustomFieldRequired] = useState(false);
+  const [humanSupportDraft, setHumanSupportDraft] = useState<{
+    key: string;
+    enabled: boolean;
+    showEscalationButtons: boolean;
+    replaceOtherSuggestions: boolean;
+    positiveFeedbackPrompt: string;
+    requestHumanSupportPrompt: string;
+    humanSupportConfirmationMessage: string;
+    escalationPolicy: string;
+    escalationNotificationsEnabled: boolean;
+    escalationEmails: string[];
+    newConversationNotificationsEnabled: boolean;
+    newConversationNotificationEmails: string[];
+  } | null>(null);
+  const [newEscalationEmail, setNewEscalationEmail] = useState('');
+  const [newConvNotificationEmail, setNewConvNotificationEmail] = useState('');
+  const [savingLeadsConfig, setSavingLeadsConfig] = useState(false);
+  const [analyticsNowDayStart] = useState<number>(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  });
+  const [analyticsRange, setAnalyticsRange] = useState<7 | 30 | 90>(30);
+  const [analyticsChartMetric, setAnalyticsChartMetric] = useState<
+    | 'widgetOpens'
+    | 'conversations'
+    | 'aiReplies'
+    | 'visitors'
+    | 'leads'
+    | 'escalations'
+    | 'unanswered'
+  >('conversations');
+  const [hoveredAnalyticsBarIdx, setHoveredAnalyticsBarIdx] = useState<
+    number | null
+  >(null);
+  const [analyticsTopics, setAnalyticsTopics] = useState<string[]>([]);
+  const [analyticsTopicInput, setAnalyticsTopicInput] = useState('');
+  const [analyticsTopicMode, setAnalyticsTopicMode] = useState<'auto' | 'list'>(
+    'auto'
+  );
+  const [analyticsTopicsDirty, setAnalyticsTopicsDirty] = useState(false);
+  const [analyticsAnalyzedAt, setAnalyticsAnalyzedAt] = useState<number | null>(
+    null
+  );
 
   const agent = useMemo(
     () => agents.find((a) => a.id === agentId) || null,
@@ -187,6 +397,87 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     () => leads.filter((l) => l.agentId === agentId),
     [leads, agentId]
   );
+
+  const filteredLeads = useMemo(() => {
+    const q = leadsSearch.trim().toLowerCase();
+    if (!q) return agentLeads;
+    return agentLeads.filter((lead) =>
+      [
+        lead.visitorName,
+        lead.visitorEmail,
+        lead.visitorPhone,
+        lead.inquirySummary,
+        lead.sourcePageUrl,
+        lead.status,
+      ]
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(q))
+    );
+  }, [agentLeads, leadsSearch]);
+
+  const defaultOwnerEmail =
+    user?.email || firebaseUser?.email || '';
+  const lc = agent?.widgetConfig?.leadCollection;
+  const leadSettingsKey = agent
+    ? `${agent.id}:${agent.updatedAt}:${Boolean(agent.leadCaptureEnabled)}:${JSON.stringify(lc || {})}`
+    : '';
+
+  const effectiveLeadSettings =
+    leadSettingsDraft && leadSettingsDraft.key === leadSettingsKey
+      ? leadSettingsDraft
+      : {
+          key: leadSettingsKey,
+          enabled: Boolean(agent?.leadCaptureEnabled),
+          nameField: lc?.nameField ?? ('required' as const),
+          emailField: lc?.emailField ?? ('required' as const),
+          phoneField: lc?.phoneField ?? ('off' as const),
+          preChatCollect: lc?.preChatCollect ?? ('DO_NOT_COLLECT' as const),
+          industryTemplate: lc?.industryTemplate ?? 'custom',
+          trigger: lc?.trigger ?? ('after_x_messages' as const),
+          messageCountTrigger: lc?.messageCountTrigger ?? 1,
+          customTriggerKeywords: lc?.customTriggerKeywords ?? '',
+          customFields: lc?.customFields ?? [],
+          bookingEnabled: lc?.bookingEnabled ?? false,
+          bookingLink: lc?.bookingLink ?? '',
+          notificationsEnabled: lc?.notificationsEnabled ?? true,
+          notifyEverySubmission: lc?.notifyEverySubmission ?? false,
+          notificationEmails:
+            lc?.notificationEmails ??
+            (defaultOwnerEmail.includes('@') ? [defaultOwnerEmail] : []),
+          autoEscalate: lc?.autoEscalate ?? false,
+        };
+
+  const hs = agent?.widgetConfig?.humanSupport;
+  const humanSupportKey = agent
+    ? `${agent.id}:${agent.updatedAt}:${Boolean(agent.widgetConfig?.humanSupportEnabled)}:${JSON.stringify(hs || {})}`
+    : '';
+
+  const effectiveHumanSupport =
+    humanSupportDraft && humanSupportDraft.key === humanSupportKey
+      ? humanSupportDraft
+      : {
+          key: humanSupportKey,
+          enabled: Boolean(agent?.widgetConfig?.humanSupportEnabled),
+          showEscalationButtons: hs?.showEscalationButtons ?? true,
+          replaceOtherSuggestions: hs?.replaceOtherSuggestions ?? true,
+          positiveFeedbackPrompt:
+            hs?.positiveFeedbackPrompt ?? 'That answered my question 👍',
+          requestHumanSupportPrompt:
+            hs?.requestHumanSupportPrompt ?? 'Connect to an agent 👤',
+          humanSupportConfirmationMessage:
+            hs?.humanSupportConfirmationMessage ??
+            'Your request has been forwarded to our human support team. They will respond soon.',
+          escalationPolicy: hs?.escalationPolicy ?? '',
+          escalationNotificationsEnabled:
+            hs?.escalationNotificationsEnabled ?? false,
+          escalationEmails:
+            hs?.escalationEmails ??
+            (defaultOwnerEmail.includes('@') ? [defaultOwnerEmail] : []),
+          newConversationNotificationsEnabled:
+            hs?.newConversationNotificationsEnabled ?? false,
+          newConversationNotificationEmails:
+            hs?.newConversationNotificationEmails ?? [],
+        };
 
   const agentKnowledge = useMemo(
     () =>
@@ -211,6 +502,81 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     [agentKnowledge]
   );
 
+  const existingTextSource = useMemo(
+    () =>
+      knowledgeSources.find(
+        (s) =>
+          s.sourceType === 'text' &&
+          s.agentId === agentId &&
+          s.sourceName === 'Text Snippets'
+      ) ||
+      knowledgeSources.find(
+        (s) =>
+          s.sourceType === 'text' &&
+          s.agentId === agentId &&
+          !s.sourceUrl?.startsWith('qna://')
+      ) ||
+      null,
+    [knowledgeSources, agentId]
+  );
+
+  const customResponseSources = useMemo(
+    () =>
+      agentKnowledge.filter(
+        (s) => s.sourceType === 'text' && s.sourceName !== 'Text Snippets'
+      ),
+    [agentKnowledge]
+  );
+
+  const filteredCustomResponses = useMemo(
+    () =>
+      customResponseSources.filter((source) => {
+        const origin = getQnaOrigin(source);
+        if (!qnaTypeFilters[origin]) return false;
+        if (qnaStatusFilter !== 'all' && getQnaStatus(source) !== qnaStatusFilter) {
+          return false;
+        }
+        return true;
+      }),
+    [customResponseSources, qnaTypeFilters, qnaStatusFilter]
+  );
+
+  const activeQnaItem = useMemo(
+    () =>
+      filteredCustomResponses.find((s) => s.id === selectedQnaId) ||
+      filteredCustomResponses[0] ||
+      null,
+    [filteredCustomResponses, selectedQnaId]
+  );
+
+  const activeQnaParsed = useMemo(
+    () =>
+      activeQnaItem
+        ? parseQnaContent(activeQnaItem)
+        : { question: '', answer: '' },
+    [activeQnaItem]
+  );
+
+  const qnaEditKey = activeQnaItem
+    ? `${activeQnaItem.id}:${activeQnaItem.content ?? ''}:${activeQnaItem.sourceName}`
+    : '';
+  const qnaQuestionDraft =
+    qnaEditState && qnaEditState.key === qnaEditKey
+      ? qnaEditState.question
+      : activeQnaParsed.question;
+  const qnaAnswerDraft =
+    qnaEditState && qnaEditState.key === qnaEditKey
+      ? qnaEditState.answer
+      : activeQnaParsed.answer;
+
+  const existingTextSourceId = existingTextSource?.id ?? '';
+  const existingTextContent = existingTextSource?.content ?? '';
+  const textDraftKey = `${agentId}:${existingTextSourceId}:${existingTextContent}`;
+  const textDraft =
+    textDraftState && textDraftState.key === textDraftKey
+      ? textDraftState.value
+      : existingTextContent;
+
   const pagesConsumed = useMemo(
     () =>
       agentKnowledge.reduce((sum, item) => {
@@ -225,6 +591,283 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     const total = agentCalls.reduce((acc, c) => acc + (c.durationSeconds || 0), 0);
     return Math.round(total / agentCalls.length);
   }, [agentCalls]);
+
+  const analyticsData = useMemo(() => {
+    const dayMs = 86400000;
+    const windowStart = analyticsNowDayStart - (analyticsRange - 1) * dayMs;
+    const windowEnd = analyticsNowDayStart + dayMs;
+    const prevStart = windowStart - analyticsRange * dayMs;
+
+    const toDayStart = (raw?: string): number => {
+      if (!raw) return analyticsNowDayStart;
+      const lower = raw.trim().toLowerCase();
+      if (lower.includes('just now') || lower === 'today') {
+        return analyticsNowDayStart;
+      }
+      if (lower === 'yesterday') {
+        return analyticsNowDayStart - dayMs;
+      }
+      const relMatch = lower.match(/^(\d+)\s*([mhd])\s*ago$/);
+      if (relMatch) {
+        const amount = Number(relMatch[1]);
+        const unit = relMatch[2];
+        if (unit === 'd') return analyticsNowDayStart - amount * dayMs;
+        return analyticsNowDayStart;
+      }
+      const parsed = Date.parse(raw);
+      if (Number.isFinite(parsed)) {
+        const d = new Date(parsed);
+        d.setHours(0, 0, 0, 0);
+        return d.getTime();
+      }
+      return analyticsNowDayStart;
+    };
+
+    const countAiReplies = (transcript: string) => {
+      if (!transcript.trim()) return 0;
+      const matches = transcript.match(
+        /(?:^|\n)\s*(?:Agent|Assistant|AI|Bot)\s*:/gi
+      );
+      return matches && matches.length > 0 ? matches.length : 1;
+    };
+
+    const isEscalation = (call: CallRecord) =>
+      Boolean(call.isEscalated) ||
+      call.callStatus === 'missed' ||
+      /escalat|human support|human agent/i.test(call.transcript || '');
+
+    const isUnanswered = (call: CallRecord) =>
+      call.callStatus === 'voicemail' ||
+      /don't know|could not answer|unable to find/i.test(call.transcript || '');
+
+    const periodCalls = agentCalls.filter((c) => {
+      const ds = toDayStart(c.timestamp);
+      return ds >= windowStart && ds < windowEnd;
+    });
+    const prevCalls = agentCalls.filter((c) => {
+      const ds = toDayStart(c.timestamp);
+      return ds >= prevStart && ds < windowStart;
+    });
+
+    const periodLeads = agentLeads.filter((l) => {
+      const ds = toDayStart(l.createdAt);
+      return ds >= windowStart && ds < windowEnd;
+    });
+    const prevLeads = agentLeads.filter((l) => {
+      const ds = toDayStart(l.createdAt);
+      return ds >= prevStart && ds < windowStart;
+    });
+
+    const days = Array.from({ length: analyticsRange }, (_, idx) => {
+      const dayStart = windowStart + idx * dayMs;
+      const d = new Date(dayStart);
+      const label = d.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+      });
+      const fullDate = d.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+
+      const dayCalls = periodCalls.filter(
+        (c) => toDayStart(c.timestamp) === dayStart
+      );
+      const dayLeads = periodLeads.filter(
+        (l) => toDayStart(l.createdAt) === dayStart
+      );
+      const uniqueVisitors = new Set(
+        dayCalls.map((c) => c.callerName || c.sourceDomain || c.id)
+      ).size;
+
+      return {
+        dayStart,
+        label,
+        fullDate,
+        widgetOpens: 0,
+        conversations: dayCalls.length,
+        aiReplies: dayCalls.reduce(
+          (sum, c) => sum + countAiReplies(c.transcript || ''),
+          0
+        ),
+        visitors: uniqueVisitors,
+        leads: dayLeads.length,
+        escalations: dayCalls.filter(isEscalation).length,
+        unanswered: dayCalls.filter(isUnanswered).length,
+      };
+    });
+
+    const totalConversations = periodCalls.length;
+    const totalAiReplies = days.reduce((s, d) => s + d.aiReplies, 0);
+    const totalVisitors = days.reduce((s, d) => s + d.visitors, 0);
+    const totalLeads = periodLeads.length;
+    const totalEscalations = days.reduce((s, d) => s + d.escalations, 0);
+    const totalWidgetOpens = days.reduce((s, d) => s + d.widgetOpens, 0);
+
+    const prevConversations = prevCalls.length;
+    const convVsPrevPct =
+      prevConversations > 0
+        ? Math.round((totalConversations / prevConversations) * 100)
+        : 0;
+    const prevLeadsCount = prevLeads.length;
+    const leadsVsPrevPct =
+      prevLeadsCount > 0 ? Math.round((totalLeads / prevLeadsCount) * 100) : 0;
+
+    const classifiedCount =
+      analyticsAnalyzedAt !== null ? periodCalls.length : 0;
+
+    const resolvedCount =
+      classifiedCount > 0
+        ? periodCalls.filter((c) => !isEscalation(c)).length
+        : 0;
+    const handedOffCount =
+      classifiedCount > 0 ? periodCalls.filter(isEscalation).length : 0;
+    const negativeCount =
+      classifiedCount > 0
+        ? periodCalls.filter((c) =>
+            /frustrat|terrible|bad|unhelpful|wrong|angry/i.test(
+              c.transcript || ''
+            )
+          ).length
+        : 0;
+
+    const topicCounts =
+      classifiedCount > 0
+        ? analyticsTopics
+            .map((topic) => {
+              const lower = topic.toLowerCase();
+              const count = periodCalls.filter((c) =>
+                (c.transcript || '').toLowerCase().includes(lower)
+              ).length;
+              return { topic, count };
+            })
+            .filter((item) => item.count > 0)
+            .sort((a, b) => b.count - a.count)
+        : [];
+
+    const faqGroups =
+      classifiedCount > 0
+        ? Array.from(
+            periodCalls.reduce((map, c) => {
+              const userLine = (c.transcript || '')
+                .split('\n')
+                .find((line) => /^(?:Visitor|User|Customer):/i.test(line.trim()));
+              const cleaned = userLine
+                ? userLine.replace(/^(?:Visitor|User|Customer):\s*/i, '').trim()
+                : '';
+              if (cleaned) {
+                map.set(cleaned, (map.get(cleaned) || 0) + 1);
+              }
+              return map;
+            }, new Map<string, number>())
+          )
+            .map(([question, count]) => ({ question, count }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 5)
+        : [];
+
+    const unansweredQuestions = periodCalls
+      .filter(isUnanswered)
+      .map((c) => {
+        const userLine = (c.transcript || '')
+          .split('\n')
+          .find((line) => /^(?:Visitor|User|Customer):/i.test(line.trim()));
+        return {
+          id: c.id,
+          question: userLine
+            ? userLine.replace(/^(?:Visitor|User|Customer):\s*/i, '').trim()
+            : c.callerName || 'Visitor question',
+          timestamp: c.timestamp,
+        };
+      })
+      .slice(0, 8);
+
+    const maxMetricValue = Math.max(
+      1,
+      ...days.map((d) => d[analyticsChartMetric])
+    );
+
+    return {
+      days,
+      maxMetricValue,
+      totalConversations,
+      totalAiReplies,
+      totalVisitors,
+      totalLeads,
+      totalEscalations,
+      totalWidgetOpens,
+      convVsPrevPct,
+      leadsVsPrevPct,
+      classifiedCount,
+      resolvedPct:
+        classifiedCount > 0
+          ? Math.round((resolvedCount / classifiedCount) * 100)
+          : null,
+      handedOffPct:
+        classifiedCount > 0
+          ? Math.round((handedOffCount / classifiedCount) * 100)
+          : null,
+      negativePct:
+        classifiedCount > 0
+          ? Math.round((negativeCount / classifiedCount) * 100)
+          : null,
+      topicCounts,
+      faqGroups,
+      unansweredQuestions,
+    };
+  }, [
+    analyticsNowDayStart,
+    analyticsRange,
+    analyticsChartMetric,
+    agentCalls,
+    agentLeads,
+    analyticsAnalyzedAt,
+    analyticsTopics,
+  ]);
+
+  const handleExportAnalyticsCsv = () => {
+    const rows = [
+      [
+        'Date',
+        'Widget opens',
+        'Conversations',
+        'AI replies',
+        'Visitors',
+        'Leads',
+        'Escalations',
+        'Unanswered',
+      ].join(','),
+      ...analyticsData.days.map((d) =>
+        [
+          `"${d.fullDate}"`,
+          d.widgetOpens,
+          d.conversations,
+          d.aiReplies,
+          d.visitors,
+          d.leads,
+          d.escalations,
+          d.unanswered,
+        ].join(',')
+      ),
+    ];
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const safeName = (agent?.name || 'chatbot')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-');
+    link.download = `${safeName}-analytics-${analyticsRange}d.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    pushToast({
+      title: 'Analytics CSV exported',
+      variant: 'success',
+    });
+  };
 
   const dashboardEmbedCode = useMemo(() => {
     const id = agent?.id || agentId;
@@ -299,6 +942,327 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     }
   };
 
+  const handleSaveTextSnippet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!agent || !activeWorkspace || savingTextSnippet) return;
+    const normalized = textDraft.slice(0, 10000);
+    const trimmed = normalized.trim();
+    setSavingTextSnippet(true);
+    try {
+      let targetSourceId = existingTextSource?.id;
+      if (targetSourceId) {
+        await updateKnowledgeSource(targetSourceId, {
+          content: normalized,
+          processingStatus: trimmed ? 'processing' : 'ready',
+        });
+      } else {
+        if (!trimmed) {
+          pushToast({
+            title: 'Enter text content first',
+            description: 'Add FAQs or product details before saving.',
+            variant: 'error',
+          });
+          return;
+        }
+        targetSourceId = await addWebsiteOrTextKnowledge({
+          agentId: agent.id,
+          sourceType: 'text',
+          sourceName: 'Text Snippets',
+          content: normalized,
+        });
+      }
+
+      if (targetSourceId && trimmed) {
+        const res = await fetch('/api/kb/process', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            workspaceId: activeWorkspace.id,
+            sourceId: targetSourceId,
+            action: 'process',
+            textContent: normalized,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          await updateKnowledgeSource(targetSourceId, {
+            processingStatus: 'failed',
+          });
+          throw new Error(data.error || 'Failed to index text snippets');
+        }
+        await updateKnowledgeSource(targetSourceId, {
+          content: normalized,
+          processingStatus: 'ready',
+        });
+      }
+
+      pushToast({
+        title: 'Changes saved',
+        description: trimmed
+          ? 'Your text snippets have been saved and trained.'
+          : 'Text snippets cleared.',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Save failed',
+        description:
+          err instanceof Error ? err.message : 'Unable to save text snippets.',
+        variant: 'error',
+      });
+    } finally {
+      setSavingTextSnippet(false);
+    }
+  };
+
+  const handleAddCustomResponse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!agent || !activeWorkspace || savingQna) return;
+    const question = qnaNewQuestion.trim();
+    const answer = qnaNewAnswer.trim();
+    if (!question || !answer) {
+      pushToast({
+        title: 'Question and answer required',
+        description: 'Provide both the question and custom response.',
+        variant: 'error',
+      });
+      return;
+    }
+    setSavingQna(true);
+    try {
+      const formatted = formatQnaContent(question, answer);
+      const sourceId = await addWebsiteOrTextKnowledge({
+        agentId: agent.id,
+        sourceType: 'text',
+        sourceName: question.slice(0, 200),
+        sourceUrl: 'qna://manual',
+        content: formatted,
+      });
+      if (sourceId) {
+        const res = await fetch('/api/kb/process', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            workspaceId: activeWorkspace.id,
+            sourceId,
+            action: 'process',
+            textContent: formatted,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          await updateKnowledgeSource(sourceId, { processingStatus: 'failed' });
+          throw new Error(data.error || 'Failed to index custom response');
+        }
+        await updateKnowledgeSource(sourceId, {
+          content: formatted,
+          processingStatus: 'ready',
+        });
+        setSelectedQnaId(sourceId);
+      }
+      setQnaNewQuestion('');
+      setQnaNewAnswer('');
+      setQnaAddModalOpen(false);
+      pushToast({
+        title: 'Custom response added',
+        description: 'Trained and ready for live conversations.',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Add failed',
+        description:
+          err instanceof Error ? err.message : 'Unable to save custom response.',
+        variant: 'error',
+      });
+    } finally {
+      setSavingQna(false);
+    }
+  };
+
+  const handleUpdateCustomResponse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeQnaItem || !activeWorkspace || savingQna) return;
+    const question = qnaQuestionDraft.trim();
+    const answer = qnaAnswerDraft.trim();
+    if (!question || !answer) {
+      pushToast({
+        title: 'Question and answer required',
+        description: 'Provide both the question and custom response.',
+        variant: 'error',
+      });
+      return;
+    }
+    setSavingQna(true);
+    try {
+      const formatted = formatQnaContent(question, answer);
+      await updateKnowledgeSource(activeQnaItem.id, {
+        content: formatted,
+        processingStatus: 'processing',
+      });
+      const res = await fetch('/api/kb/process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workspaceId: activeWorkspace.id,
+          sourceId: activeQnaItem.id,
+          action: 'process',
+          textContent: formatted,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        await updateKnowledgeSource(activeQnaItem.id, {
+          processingStatus: 'failed',
+        });
+        throw new Error(data.error || 'Failed to update custom response');
+      }
+      await updateKnowledgeSource(activeQnaItem.id, {
+        content: formatted,
+        processingStatus: 'ready',
+      });
+      setQnaEditState(null);
+      pushToast({
+        title: 'Custom response updated',
+        description: 'Your changes have been saved and re-trained.',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Update failed',
+        description:
+          err instanceof Error ? err.message : 'Unable to update custom response.',
+        variant: 'error',
+      });
+    } finally {
+      setSavingQna(false);
+    }
+  };
+
+  const handleDeleteCustomResponse = async (source: KnowledgeSource) => {
+    if (deletingQnaId) return;
+    setDeletingQnaId(source.id);
+    try {
+      await deleteKnowledgeSource(source);
+      if (selectedQnaId === source.id) {
+        setSelectedQnaId(null);
+      }
+      pushToast({
+        title: 'Custom response removed',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Delete failed',
+        description:
+          err instanceof Error ? err.message : 'Unable to delete custom response.',
+        variant: 'error',
+      });
+    } finally {
+      setDeletingQnaId(null);
+    }
+  };
+
+  const handleSaveLeadsSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!agent || savingLeadsConfig) return;
+    setSavingLeadsConfig(true);
+    try {
+      await updateAgent(agent.id, {
+        leadCaptureEnabled: effectiveLeadSettings.enabled,
+        widgetConfig: {
+          ...(agent.widgetConfig || {}),
+          leadCollection: {
+            nameField: effectiveLeadSettings.nameField,
+            emailField: effectiveLeadSettings.emailField,
+            phoneField: effectiveLeadSettings.phoneField,
+            preChatCollect: effectiveLeadSettings.preChatCollect,
+            industryTemplate: effectiveLeadSettings.industryTemplate,
+            trigger: effectiveLeadSettings.trigger,
+            messageCountTrigger: effectiveLeadSettings.messageCountTrigger,
+            customTriggerKeywords:
+              effectiveLeadSettings.customTriggerKeywords.trim() || undefined,
+            customFields: effectiveLeadSettings.customFields,
+            bookingEnabled: effectiveLeadSettings.bookingEnabled,
+            bookingLink: effectiveLeadSettings.bookingLink.trim() || undefined,
+            notificationsEnabled: effectiveLeadSettings.notificationsEnabled,
+            notifyEverySubmission: effectiveLeadSettings.notifyEverySubmission,
+            notificationEmails: effectiveLeadSettings.notificationEmails,
+            autoEscalate: effectiveLeadSettings.autoEscalate,
+          },
+        },
+      });
+      setLeadSettingsDraft(null);
+      pushToast({
+        title: 'Lead collection settings saved',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Save failed',
+        description:
+          err instanceof Error ? err.message : 'Unable to save lead settings.',
+        variant: 'error',
+      });
+    } finally {
+      setSavingLeadsConfig(false);
+    }
+  };
+
+  const handleSaveHumanSupportSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!agent || savingLeadsConfig) return;
+    setSavingLeadsConfig(true);
+    try {
+      await updateAgent(agent.id, {
+        widgetConfig: {
+          ...(agent.widgetConfig || {}),
+          humanSupportEnabled: effectiveHumanSupport.enabled,
+          supportEmail:
+            effectiveHumanSupport.escalationEmails[0] ||
+            agent.widgetConfig?.supportEmail ||
+            undefined,
+          humanSupport: {
+            showEscalationButtons:
+              effectiveHumanSupport.showEscalationButtons,
+            replaceOtherSuggestions:
+              effectiveHumanSupport.replaceOtherSuggestions,
+            positiveFeedbackPrompt:
+              effectiveHumanSupport.positiveFeedbackPrompt.trim(),
+            requestHumanSupportPrompt:
+              effectiveHumanSupport.requestHumanSupportPrompt.trim(),
+            humanSupportConfirmationMessage:
+              effectiveHumanSupport.humanSupportConfirmationMessage.trim(),
+            escalationPolicy: effectiveHumanSupport.escalationPolicy.trim(),
+            escalationNotificationsEnabled:
+              effectiveHumanSupport.escalationNotificationsEnabled,
+            escalationEmails: effectiveHumanSupport.escalationEmails,
+            newConversationNotificationsEnabled:
+              effectiveHumanSupport.newConversationNotificationsEnabled,
+            newConversationNotificationEmails:
+              effectiveHumanSupport.newConversationNotificationEmails,
+          },
+        },
+      });
+      setHumanSupportDraft(null);
+      pushToast({
+        title: 'Human support settings saved',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Save failed',
+        description:
+          err instanceof Error
+            ? err.message
+            : 'Unable to save human support settings.',
+        variant: 'error',
+      });
+    } finally {
+      setSavingLeadsConfig(false);
+    }
+  };
+
   const accountEmail = user?.email || firebaseUser?.email || 'Workspace';
 
   const navIconClass = (active: boolean) =>
@@ -330,16 +1294,19 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
           ) : (
             <button
               type="button"
-              onClick={() => setChatbotSwitcherOpen((prev) => !prev)}
+              aria-haspopup="listbox"
               aria-expanded={chatbotSwitcherOpen}
-              className="flex w-full items-center justify-between gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-left shadow-sm transition-all duration-150 hover:border-gray-300 hover:shadow-md"
+              onClick={() => setChatbotSwitcherOpen((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-2 bg-gray-50 shadow-sm transition-all duration-150 rounded-xl border border-gray-200 px-4 py-3 text-left hover:shadow-md hover:border-gray-300"
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-gray-500">
                   {accountEmail}
                 </p>
-                <div className="mt-1 flex items-center gap-2">
-                  <CadenceOrbLauncherIcon className="h-6 w-6 shrink-0 rounded-full ring-1 ring-gray-200" />
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white ring-1 ring-gray-200">
+                    <BrandMark className="h-3.5 w-4 text-white" />
+                  </span>
                   <p className="min-w-0 flex-1 truncate text-base font-semibold text-gray-900">
                     {agent?.name || 'Select Chatbot'}
                   </p>
@@ -364,65 +1331,57 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                 onClick={() => setChatbotSwitcherOpen(false)}
                 aria-hidden="true"
               />
-              <div className="absolute left-0 right-0 top-full z-20 mt-1.5 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg">
-                <p className="px-2.5 py-1 text-[11px] font-medium text-gray-500">
-                  Switch Chatbot
-                </p>
-                <div className="max-h-56 space-y-0.5 overflow-y-auto">
-                  {agents.map((item) => {
-                    const isCurrent = item.id === agentId;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setChatbotSwitcherOpen(false);
-                          setMobileSidebarOpen(false);
-                          if (!isCurrent) {
-                            router.push(`/agents/${item.id}?tab=${activeTab}`);
-                          }
-                        }}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
-                          isCurrent
-                            ? 'bg-gray-100 font-semibold text-gray-900'
-                            : 'text-gray-700 hover:bg-gray-50'
-                        }`}
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <CadenceOrbLauncherIcon className="h-5 w-5 shrink-0" />
-                          <span className="truncate">{item.name}</span>
+              <div
+                role="listbox"
+                aria-orientation="vertical"
+                tabIndex={0}
+                className="absolute z-20 max-h-56 w-full overflow-auto bg-white text-base shadow-lg ring-1 ring-black/5 mt-1 rounded-md py-1 focus:outline-none sm:text-sm"
+              >
+                {agents.map((item) => {
+                  const isCurrent = item.id === agentId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isCurrent}
+                      onClick={() => {
+                        setChatbotSwitcherOpen(false);
+                        setMobileSidebarOpen(false);
+                        if (!isCurrent) {
+                          router.push(`/agents/${item.id}?tab=${activeTab}`);
+                        }
+                      }}
+                      className={`group relative block w-full text-left cursor-default select-none py-2 pl-3 pr-9 transition-colors ${
+                        isCurrent
+                          ? 'bg-gray-500 text-white'
+                          : 'text-gray-900 hover:bg-gray-500 hover:text-white'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white ring-1 ring-gray-200">
+                            <BrandMark className="h-3.5 w-4 text-white" />
+                          </span>
+                          <p
+                            className={`min-w-0 flex-1 truncate text-base font-semibold ${
+                              isCurrent
+                                ? 'text-white'
+                                : 'text-gray-900 group-hover:text-white'
+                            }`}
+                          >
+                            {item.name}
+                          </p>
+                        </div>
+                      </div>
+                      {isCurrent && (
+                        <span className="text-white absolute flex items-center inset-y-0 right-0 pr-4">
+                          <Check className="h-5 w-5" aria-hidden="true" />
                         </span>
-                        {isCurrent && (
-                          <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" strokeWidth={2.1} />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="my-1 border-t border-gray-200 pt-1">
-                  <Link
-                    href="/dashboard"
-                    onClick={() => {
-                      setChatbotSwitcherOpen(false);
-                      setMobileSidebarOpen(false);
-                    }}
-                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5 text-gray-400" strokeWidth={1.85} />
-                    All Chatbots
-                  </Link>
-                  <Link
-                    href="/create-chatbot"
-                    onClick={() => {
-                      setChatbotSwitcherOpen(false);
-                      setMobileSidebarOpen(false);
-                    }}
-                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-blue-600 hover:bg-blue-50"
-                  >
-                    <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-                    Create New Chatbot
-                  </Link>
-                </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </>
           )}
@@ -625,6 +1584,26 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                   <span>Files &amp; Data Sources</span>
                 </button>
               </li>
+
+              <li>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('auto-sync')}
+                  className={navBtnClass(activeTab === 'auto-sync')}
+                >
+                  <svg
+                    aria-hidden="true"
+                    className={navIconClass(activeTab === 'auto-sync')}
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="currentColor"
+                    viewBox="0 0 256 256"
+                  >
+                    <path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2" />
+                    <path d="M232,136.66A104.12,104.12,0,1,1,119.34,24,8,8,0,0,1,120.66,40,88.12,88.12,0,1,0,216,135.34,8,8,0,0,1,232,136.66ZM120,72v56a8,8,0,0,0,8,8h56a8,8,0,0,0,0-16H136V72a8,8,0,0,0-16,0Zm40-24a12,12,0,1,0-12-12A12,12,0,0,0,160,48Zm36,24a12,12,0,1,0-12-12A12,12,0,0,0,196,72Zm24,36a12,12,0,1,0-12-12A12,12,0,0,0,220,108Z" />
+                  </svg>
+                  <span>Auto Sync</span>
+                </button>
+              </li>
             </ul>
           </div>
 
@@ -636,6 +1615,176 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
               Customizations
             </p>
             <ul className="space-y-5">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('quick-prompts')}
+                  className={navBtnClass(activeTab === 'quick-prompts')}
+                >
+                  <svg
+                    aria-hidden="true"
+                    className={navIconClass(activeTab === 'quick-prompts')}
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="currentColor"
+                    viewBox="0 0 256 256"
+                  >
+                    <path d="M232,128c0,12.51-17.82,21.95-22.68,33.69-4.68,11.32,1.42,30.64-7.78,39.85s-28.53,3.1-39.85,7.78C150,214.18,140.5,232,128,232s-22-17.82-33.69-22.68c-11.32-4.68-30.65,1.42-39.85-7.78s-3.1-28.53-7.78-39.85C41.82,150,24,140.5,24,128s17.82-22,22.68-33.69C51.36,83,45.26,63.66,54.46,54.46S83,51.36,94.31,46.68C106.05,41.82,115.5,24,128,24S150,41.82,161.69,46.68c11.32,4.68,30.65-1.42,39.85,7.78s3.1,28.53,7.78,39.85C214.18,106.05,232,115.5,232,128Z" opacity="0.2" />
+                    <path d="M225.86,102.82c-3.77-3.94-7.67-8-9.14-11.57-1.36-3.27-1.44-8.69-1.52-13.94-.15-9.76-.31-20.82-8-28.51s-18.75-7.85-28.51-8c-5.25-.08-10.67-.16-13.94-1.52-3.56-1.47-7.63-5.37-11.57-9.14C146.28,23.51,138.44,16,128,16s-18.27,7.51-25.18,14.14c-3.94,3.77-8,7.67-11.57,9.14C88,40.64,82.56,40.72,77.31,40.8c-9.76.15-20.82.31-28.51,8S41,67.55,40.8,77.31c-.08,5.25-.16,10.67-1.52,13.94-1.47,3.56-5.37,7.63-9.14,11.57C23.51,109.72,16,117.56,16,128s7.51,18.27,14.14,25.18c3.77,3.94,7.67,8,9.14,11.57,1.36,3.27,1.44,8.69,1.52,13.94.15,9.76.31,20.82,8,28.51s18.75,7.85,28.51,8c5.25.08,10.67.16,13.94,1.52,3.56,1.47,7.63,5.37,11.57,9.14C109.72,232.49,117.56,240,128,240s18.27-7.51,25.18-14.14c3.94-3.77,8-7.67,11.57-9.14,3.27-1.36,8.69-1.44,13.94-1.52,9.76-.15,20.82-.31,28.51-8s7.85-18.75,8-28.51c.08-5.25.16-10.67,1.52-13.94,1.47-3.56,5.37-7.63,9.14-11.57C232.49,146.28,240,138.44,240,128S232.49,109.73,225.86,102.82Zm-11.55,39.29c-4.79,5-9.75,10.17-12.38,16.52-2.52,6.1-2.63,13.07-2.73,19.82-.1,7-.21,14.33-3.32,17.43s-10.39,3.22-17.43,3.32c-6.75.1-13.72.21-19.82,2.73-6.35,2.63-11.52,7.59-16.52,12.38S132,224,128,224s-9.15-4.92-14.11-9.69-10.17-9.75-16.52-12.38c-6.1-2.52-13.07-2.63-19.82-2.73-7-.1-14.33-.21-17.43-3.32s-3.22-10.39-3.32-17.43c-.1-6.75-.21-13.72-2.73-19.82-2.63-6.35-7.59-11.52-12.38-16.52S32,132,32,128s4.92-9.15,9.69-14.11,9.75-10.17,12.38-16.52c2.52-6.1,2.63-13.07,2.73-19.82.1-7,.21-14.33,3.32-17.43S70.51,56.9,77.55,56.8c6.75-.1,13.72-.21,19.82-2.73,6.35-2.63,11.52-7.59,16.52-12.38S124,32,128,32s9.15,4.92,14.11,9.69,10.17,9.75,16.52,12.38c6.1,2.52,13.07,2.63,19.82,2.73,7,.1,14.33.21,17.43,3.32s3.22,10.39,3.32,17.43c.1,6.75.21,13.72,2.73,19.82,2.63,6.35,7.59,11.52,12.38,16.52S224,124,224,128,219.08,137.15,214.31,142.11ZM140,180a12,12,0,1,1-12-12A12,12,0,0,1,140,180Zm28-72c0,17.38-13.76,31.93-32,35.28V144a8,8,0,0,1-16,0v-8a8,8,0,0,1,8-8c13.23,0,24-9,24-20s-10.77-20-24-20-24,9-24,20v4a8,8,0,0,1-16,0v-4c0-19.85,17.94-36,40-36S168,88.15,168,108Z" />
+                  </svg>
+                  <span>Conversation Starters</span>
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('followup-prompts')}
+                  className={navBtnClass(activeTab === 'followup-prompts')}
+                >
+                  <svg
+                    aria-hidden="true"
+                    className={navIconClass(activeTab === 'followup-prompts')}
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="currentColor"
+                    viewBox="0 0 256 256"
+                  >
+                    <path d="M80,56v96L32,104Z" opacity="0.2" />
+                    <path d="M128,96H88V56a8,8,0,0,0-13.66-5.66l-48,48a8,8,0,0,0,0,11.32l48,48A8,8,0,0,0,88,152V112h40a88.1,88.1,0,0,1,88,88,8,8,0,0,0,16,0A104.11,104.11,0,0,0,128,96ZM72,132.69,43.31,104,72,75.31Z" />
+                  </svg>
+                  <span>Conversation Followups</span>
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('prompts')}
+                  className={navBtnClass(activeTab === 'prompts')}
+                >
+                  <svg
+                    aria-hidden="true"
+                    className={navIconClass(activeTab === 'prompts')}
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="currentColor"
+                    viewBox="0 0 256 256"
+                  >
+                    <path d="M194.82,151.43l-55.09,20.3-20.3,55.09a7.92,7.92,0,0,1-14.86,0l-20.3-55.09-55.09-20.3a7.92,7.92,0,0,1,0-14.86l55.09-20.3,20.3-55.09a7.92,7.92,0,0,1,14.86,0l20.3,55.09,55.09,20.3A7.92,7.92,0,0,1,194.82,151.43Z" opacity="0.2" />
+                    <path d="M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z" />
+                  </svg>
+                  <span>Chatbot Instructions</span>
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('personas')}
+                  className={navBtnClass(activeTab === 'personas')}
+                >
+                  <svg
+                    aria-hidden="true"
+                    className={navIconClass(activeTab === 'personas')}
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="currentColor"
+                    viewBox="0 0 256 256"
+                  >
+                    <path d="M224,128a95.76,95.76,0,0,1-31.8,71.37A72,72,0,0,0,128,160a40,40,0,1,0-40-40,40,40,0,0,0,40,40,72,72,0,0,0-64.2,39.37h0A96,96,0,1,1,224,128Z" opacity="0.2" />
+                    <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM74.08,197.5a64,64,0,0,1,107.84,0,87.83,87.83,0,0,1-107.84,0ZM96,120a32,32,0,1,1,32,32A32,32,0,0,1,96,120Zm97.76,66.41a79.66,79.66,0,0,0-36.06-28.75,48,48,0,1,0-59.4,0,79.66,79.66,0,0,0-36.06,28.75,88,88,0,1,1,131.52,0Z" />
+                  </svg>
+                  <span>Chatbot Persona</span>
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('localization')}
+                  className={navBtnClass(activeTab === 'localization')}
+                >
+                  <svg
+                    aria-hidden="true"
+                    className={navIconClass(activeTab === 'localization')}
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="currentColor"
+                    viewBox="0 0 256 256"
+                  >
+                    <path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2" />
+                    <path d="M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm88,104a87.61,87.61,0,0,1-3.33,24H174.16a157.44,157.44,0,0,0,0-48h38.51A87.61,87.61,0,0,1,216,128ZM102,168H154a115.11,115.11,0,0,1-26,45A115.27,115.27,0,0,1,102,168Zm-3.9-16a140.84,140.84,0,0,1,0-48h59.88a140.84,140.84,0,0,1,0,48ZM40,128a87.61,87.61,0,0,1,3.33-24H81.84a157.44,157.44,0,0,0,0,48H43.33A87.61,87.61,0,0,1,40,128ZM154,88H102a115.11,115.11,0,0,1,26-45A115.27,115.27,0,0,1,154,88Zm52.33,0H170.71a135.28,135.28,0,0,0-22.3-45.6A88.29,88.29,0,0,1,206.37,88ZM107.59,42.4A135.28,135.28,0,0,0,85.29,88H49.63A88.29,88.29,0,0,1,107.59,42.4ZM49.63,168H85.29a135.28,135.28,0,0,0,22.3,45.6A88.29,88.29,0,0,1,49.63,168Zm98.78,45.6a135.28,135.28,0,0,0,22.3-45.6h35.66A88.29,88.29,0,0,1,148.41,213.6Z" />
+                  </svg>
+                  <span>Language &amp; Region</span>
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('appearance')}
+                  className={navBtnClass(activeTab === 'appearance')}
+                >
+                  <svg
+                    aria-hidden="true"
+                    className={navIconClass(activeTab === 'appearance')}
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="currentColor"
+                    viewBox="0 0 256 256"
+                  >
+                    <path d="M224,127.17a96.48,96.48,0,0,1-2.39,22.18A24,24,0,0,1,198.21,168H152a24,24,0,0,0-24,24,24,24,0,0,1-32,22.61C58.73,201.44,32,169.81,32,128a96,96,0,0,1,95-96C179.84,31.47,223.55,74.35,224,127.17Z" opacity="0.2" />
+                    <path d="M200.77,53.89A103.27,103.27,0,0,0,128,24h-1.07A104,104,0,0,0,24,128c0,43,26.58,79.06,69.36,94.17A32,32,0,0,0,136,192a16,16,0,0,1,16-16h46.21a31.81,31.81,0,0,0,31.2-24.88,104.43,104.43,0,0,0,2.59-24A103.28,103.28,0,0,0,200.77,53.89Zm13,93.71A15.89,15.89,0,0,1,198.21,160H152a32,32,0,0,0-32,32,16,16,0,0,1-21.31,15.07C62.49,194.3,40,164,40,128a88,88,0,0,1,87.09-88h.9a88.35,88.35,0,0,1,88,87.25A88.86,88.86,0,0,1,213.81,147.6ZM140,76a12,12,0,1,1-12-12A12,12,0,0,1,140,76ZM96,100A12,12,0,1,1,84,88,12,12,0,0,1,96,100Zm0,56a12,12,0,1,1-12-12A12,12,0,0,1,96,156Zm88-56a12,12,0,1,1-12-12A12,12,0,0,1,184,100Z" />
+                  </svg>
+                  <span>Appearance</span>
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('human-support')}
+                  className={navBtnClass(activeTab === 'human-support')}
+                >
+                  <svg
+                    aria-hidden="true"
+                    className={navIconClass(activeTab === 'human-support')}
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="currentColor"
+                    viewBox="0 0 256 256"
+                  >
+                    <path d="M80,144v40a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V128H64A16,16,0,0,1,80,144Zm112-16a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h32V128Z" opacity="0.2" />
+                    <path d="M201.89,54.66A104.08,104.08,0,0,0,24,128v56a24,24,0,0,0,24,24H64a24,24,0,0,0,24-24V144a24,24,0,0,0-24-24H40.36A88.12,88.12,0,0,1,190.54,65.93,87.39,87.39,0,0,1,215.65,120H192a24,24,0,0,0-24,24v40a24,24,0,0,0,24,24h24a24,24,0,0,1-24,24H136a8,8,0,0,0,0,16h56a40,40,0,0,0,40-40V128A103.41,103.41,0,0,0,201.89,54.66ZM64,136a8,8,0,0,1,8,8v40a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V136Zm128,56a8,8,0,0,1-8-8V144a8,8,0,0,1,8-8h24v56Z" />
+                  </svg>
+                  <span>Human Support</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <hr className="border-gray-200" />
+
+          {/* ADVANCED Section */}
+          <div className="space-y-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+              Advanced
+            </p>
+            <ul className="space-y-5">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('members')}
+                  className={navBtnClass(activeTab === 'members')}
+                >
+                  <svg
+                    aria-hidden="true"
+                    className={navIconClass(activeTab === 'members')}
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="currentColor"
+                    viewBox="0 0 256 256"
+                  >
+                    <path d="M136,108A52,52,0,1,1,84,56,52,52,0,0,1,136,108Z" opacity="0.2" />
+                    <path d="M117.25,157.92a60,60,0,1,0-66.5,0A95.83,95.83,0,0,0,3.53,195.63a8,8,0,1,0,13.4,8.74,80,80,0,0,1,134.14,0,8,8,0,0,0,13.4-8.74A95.83,95.83,0,0,0,117.25,157.92ZM40,108a44,44,0,1,1,44,44A44.05,44.05,0,0,1,40,108Zm210.14,98.7a8,8,0,0,1-11.07-2.33A79.83,79.83,0,0,0,172,168a8,8,0,0,1,0-16,44,44,0,1,0-16.34-84.87,8,8,0,1,1-5.94-14.85,60,60,0,0,1,55.53,105.64,95.83,95.83,0,0,1,47.22,37.71A8,8,0,0,1,250.14,206.7Z" />
+                  </svg>
+                  <span>Members</span>
+                </button>
+              </li>
+
               <li>
                 <button
                   type="button"
@@ -737,150 +1886,100 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
         )}
 
         {/* Main Workspace Content */}
+        {activeTab === 'logs' && !isLoading && agent && agentCalls.length === 0 ? (
+          <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-white border-l border-gray-200 flex flex-col lg:flex-row">
+            <div className="flex flex-1 items-center justify-center min-h-[calc(100vh-4rem)] lg:min-h-0">
+              <div className="w-full max-w-xs text-center">
+                <Image
+                  src="https://b-cdn.sitegpt.ai/images/illustration-no-messages.svg"
+                  alt=""
+                  width={256}
+                  height={256}
+                  className="h-auto w-64 mx-auto"
+                  referrerPolicy="no-referrer"
+                />
+                <p className="text-lg font-semibold text-gray-900 mt-4">
+                  It’s quiet in here...
+                </p>
+                <p className="text-sm font-normal text-gray-600 mt-1">
+                  You don’t have any conversations at the moment, but once you do they will show up here.
+                </p>
+              </div>
+            </div>
+          </main>
+        ) : (
         <main
           className={
-            activeTab === 'dashboard' || activeTab === 'integrations'
-              ? 'min-w-0 flex-1 bg-white'
-              : 'min-w-0 flex-1 px-4 py-6 sm:px-8'
+            activeTab === 'logs'
+              ? 'min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-white border-l border-gray-200 flex flex-col lg:flex-row lg:h-[calc(100vh-4rem)]'
+              : activeTab === 'custom-responses'
+              ? 'min-w-0 flex-1 overflow-y-hidden overflow-x-hidden bg-white border-l border-gray-200 flex flex-col h-[calc(100vh-4rem)]'
+              : activeTab === 'leads'
+                ? 'min-h-0 flex-1 overflow-y-auto bg-white'
+                : activeTab === 'text-snippets' ||
+                    activeTab === 'analytics' ||
+                    activeTab === 'embed' ||
+                    activeTab === 'human-support' ||
+                    activeTab === 'followup-prompts' ||
+                    activeTab === 'quick-prompts' ||
+                    activeTab === 'members' ||
+                    activeTab === 'auto-sync'
+                  ? 'min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-white border-l border-gray-200'
+                  : activeTab === 'dashboard' ||
+                      activeTab === 'integrations' ||
+                      activeTab === 'links' ||
+                      activeTab === 'settings' ||
+                      activeTab === 'files' ||
+                      activeTab === 'appearance' ||
+                      activeTab === 'localization' ||
+                      activeTab === 'personas' ||
+                      activeTab === 'prompts'
+                    ? 'min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-white'
+                    : 'min-w-0 flex-1 px-4 py-6 sm:px-8'
           }
         >
           <div
             className={
-              activeTab === 'dashboard' || activeTab === 'integrations'
-                ? activeTab === 'integrations'
-                  ? ''
-                  : 'px-4 py-6 sm:px-6 sm:py-8'
-                : 'mx-auto max-w-4xl'
+              activeTab === 'logs'
+                ? 'flex min-h-0 flex-1 flex-col lg:flex-row w-full'
+                : activeTab === 'custom-responses'
+                ? 'flex min-h-0 flex-1 flex-col'
+                : activeTab === 'dashboard' ||
+                    activeTab === 'integrations' ||
+                    activeTab === 'links' ||
+                    activeTab === 'settings' ||
+                    activeTab === 'files' ||
+                    activeTab === 'text-snippets' ||
+                    activeTab === 'analytics' ||
+                    activeTab === 'embed' ||
+                    activeTab === 'leads' ||
+                    activeTab === 'human-support' ||
+                    activeTab === 'followup-prompts' ||
+                    activeTab === 'quick-prompts' ||
+                    activeTab === 'members' ||
+                    activeTab === 'auto-sync' ||
+                    activeTab === 'appearance' ||
+                    activeTab === 'localization' ||
+                    activeTab === 'personas' ||
+                    activeTab === 'prompts'
+                  ? activeTab === 'dashboard' ||
+                    activeTab === 'text-snippets' ||
+                    activeTab === 'analytics' ||
+                    activeTab === 'embed' ||
+                    activeTab === 'leads' ||
+                    activeTab === 'human-support' ||
+                    activeTab === 'followup-prompts' ||
+                    activeTab === 'quick-prompts' ||
+                    activeTab === 'members' ||
+                    activeTab === 'auto-sync' ||
+                    (isLoading && !agent)
+                    ? 'px-4 py-6 sm:px-6 sm:py-8'
+                    : ''
+                  : 'mx-auto max-w-4xl'
             }
           >
             {isLoading && !agent ? (
-              <div
-                role="status"
-                aria-label="Loading chatbot dashboard"
-                className="space-y-8 pb-16"
-              >
-                {/* Header Skeleton */}
-                <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-                  <div className="space-y-2">
-                    <Skeleton className="h-9 w-48 rounded-lg" />
-                    <Skeleton className="h-4 w-64 rounded-md" />
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Skeleton className="h-10 w-28 rounded-xl" />
-                    <Skeleton className="h-10 w-32 rounded-xl" />
-                  </div>
-                </div>
-
-                {/* Channel Names & Knowledge Sources Skeleton Bar */}
-                <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <Skeleton className="h-6 w-6 rounded-md" />
-                      <Skeleton className="h-5 w-40" />
-                    </div>
-                    <Skeleton className="h-8 w-24 rounded-lg" />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {Array.from({ length: 3 }).map((_, idx) => (
-                      <div key={`chan-skel-${idx}`} className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 border border-gray-100">
-                        <Skeleton className="h-10 w-10 shrink-0 rounded-lg" />
-                        <div className="min-w-0 flex-1 space-y-2">
-                          <Skeleton className="h-4 w-28" />
-                          <Skeleton className="h-3 w-20" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Metrics Grid Skeleton with Thumbnails and Titles */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <div
-                      key={`dash-skel-add-${i}`}
-                      className="rounded-xl border-2 border-dashed border-gray-200 bg-white p-6 shadow-sm"
-                    >
-                      <div className="flex items-start gap-4">
-                        <Skeleton className="h-12 w-12 shrink-0 rounded-xl" />
-                        <div className="min-w-0 flex-1 space-y-3">
-                          <Skeleton className="h-4 w-32" />
-                          <div className="flex items-center justify-between gap-4">
-                            <Skeleton className="h-8 w-12" />
-                            <Skeleton className="h-8 w-20 rounded-lg" />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <div
-                      key={`dash-skel-stat-${i}`}
-                      className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
-                    >
-                      <div className="flex items-start gap-4">
-                        <Skeleton className="h-12 w-12 shrink-0 rounded-xl" />
-                        <div className="min-w-0 flex-1 space-y-3">
-                          <Skeleton className="h-4 w-36" />
-                          <div className="flex items-end justify-between gap-4">
-                            <Skeleton className="h-9 w-14" />
-                            <Skeleton className="h-5 w-24" />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <hr className="border-gray-200" />
-
-                {/* Thumbnail & Title Preview Layout Skeleton */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <Skeleton className="h-7 w-48 rounded-lg" />
-                    <Skeleton className="h-6 w-24 rounded-md" />
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {Array.from({ length: 2 }).map((_, idx) => (
-                      <div key={`thumb-skel-${idx}`} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
-                        <div className="flex items-center gap-3">
-                          <Skeleton className="h-8 w-8 rounded-lg" />
-                          <div className="space-y-1.5 flex-1">
-                            <Skeleton className="h-4 w-40" />
-                            <Skeleton className="h-3 w-28" />
-                          </div>
-                        </div>
-                        <Skeleton className="h-32 w-full rounded-lg" />
-                        <div className="flex items-center justify-between pt-2">
-                          <Skeleton className="h-4 w-24" />
-                          <Skeleton className="h-8 w-28 rounded-lg" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <hr className="border-gray-200" />
-
-                {/* Installation & Channel Embedding Skeleton */}
-                <div className="space-y-4 sm:space-y-6">
-                  <Skeleton className="h-7 w-40 rounded-lg" />
-
-                  <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-6 shadow-sm">
-                    <div className="flex items-start gap-4">
-                      <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
-                      <div className="min-w-0 flex-1 space-y-3">
-                        <Skeleton className="h-5 w-36" />
-                        <Skeleton className="h-4 w-full max-w-lg" />
-                        <div className="flex items-center gap-3 pt-1">
-                          <Skeleton className="h-10 w-72 rounded-lg" />
-                          <Skeleton className="h-8 w-20 rounded-md" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <AgentDashboardSkeleton />
             ) : !agent ? (
               <div className="space-y-6">
                 <Link
@@ -1374,308 +2473,6118 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
 
 
-                {activeTab === 'links' && (
-                  <div className="space-y-4">
-                    <div>
-                      <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-neutral-950">
-                        Website Links
-                      </h1>
-                      <p className="mt-1 text-sm text-neutral-500">
-                        Crawl and index website pages for {agent.name}.
-                      </p>
-                    </div>
-                    <KnowledgeBaseView
-                      key="links"
-                      scopedAgentId={agent.id}
-                      initialSourceType="website"
-                      embedded
-                    />
-                  </div>
-                )}
+                {activeTab === 'links' && <ChatbotLinksView agent={agent} />}
 
                 {activeTab === 'files' && (
-                  <div className="space-y-4">
-                    <div>
-                      <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-neutral-950">
-                        Files &amp; Data Sources
-                      </h1>
-                      <p className="mt-1 text-sm text-neutral-500">
-                        Upload PDFs, TXT, DOCX, or Markdown documents for {agent.name}.
-                      </p>
-                    </div>
-                    <KnowledgeBaseView
-                      key="files"
-                      scopedAgentId={agent.id}
-                      initialSourceType="document"
-                      embedded
-                    />
-                  </div>
+                  <KnowledgeBaseView
+                    key="files"
+                    scopedAgentId={agent.id}
+                    initialSourceType="document"
+                    embedded
+                  />
+                )}
+
+                {activeTab === 'auto-sync' && (
+                  <ChatbotAutoSyncView key={`${agent.id}-autosync`} agent={agent} />
                 )}
 
                 {activeTab === 'custom-responses' && (
-                  <div className="space-y-4">
-                    <div>
-                      <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-neutral-950">
-                        Custom Responses
-                      </h1>
-                      <p className="mt-1 text-sm text-neutral-500">
-                        Save exact Q&amp;A pairs, scripts, and policy snippets for {agent.name}.
-                      </p>
+                  <>
+                    {(qnaStatusMenuOpen || qnaFilterMenuOpen) && (
+                      <div
+                        className="fixed inset-0 z-10"
+                        onClick={() => {
+                          setQnaStatusMenuOpen(false);
+                          setQnaFilterMenuOpen(false);
+                        }}
+                      />
+                    )}
+                    <div className="border-b border-gray-200 p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="inline-flex items-center gap-3">
+                            <h1 className="text-3xl font-bold text-gray-900">
+                              Custom Responses
+                            </h1>
+                            <button
+                              type="button"
+                              onClick={() => setQnaTutorialOpen(true)}
+                              className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700"
+                            >
+                              <svg
+                                aria-hidden="true"
+                                className="h-5 w-5 -ml-0.5"
+                                xmlns="http://www.w3.org/2000/svg"
+                                fill="currentColor"
+                                viewBox="0 0 256 256"
+                              >
+                                <path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm36.44,110.66-48,32A8.05,8.05,0,0,1,112,168a8,8,0,0,1-8-8V96a8,8,0,0,1,12.44-6.66l48,32a8,8,0,0,1,0,13.32Z" />
+                              </svg>
+                              Watch Video Tutorial
+                            </button>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setQnaAddModalOpen(true)}
+                          className="inline-flex items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                        >
+                          <svg
+                            aria-hidden="true"
+                            className="h-4 w-4"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="currentColor"
+                            viewBox="0 0 256 256"
+                          >
+                            <path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z" />
+                          </svg>
+                          Add
+                        </button>
+                      </div>
                     </div>
-                    <KnowledgeBaseView
-                      key="custom-responses"
-                      scopedAgentId={agent.id}
-                      initialSourceType="text"
-                      embedded
-                    />
-                  </div>
+
+                    <div className="flex flex-1 overflow-y-auto">
+                      <div className="flex w-full shrink-0 flex-col bg-white lg:max-w-xs 2xl:max-w-sm">
+                        <div className="flex h-16 shrink-0 items-center justify-between gap-4 p-4">
+                          <div className="flex w-full items-center gap-4">
+                            <div className="relative z-20">
+                              <button
+                                type="button"
+                                id="qna-status-menu-button"
+                                aria-expanded={qnaStatusMenuOpen}
+                                aria-haspopup="true"
+                                onClick={() => {
+                                  setQnaStatusMenuOpen((prev) => !prev);
+                                  setQnaFilterMenuOpen(false);
+                                }}
+                                className="inline-flex cursor-pointer appearance-none items-center gap-1 text-sm font-semibold text-gray-900 transition-all duration-150 rounded-lg px-2 py-1.5 hover:bg-gray-100 focus:bg-gray-100 active:bg-gray-100"
+                              >
+                                {qnaStatusFilter === 'all'
+                                  ? 'All'
+                                  : qnaStatusFilter === 'open'
+                                    ? 'Open'
+                                    : 'Updated'}
+                                <svg
+                                  aria-hidden="true"
+                                  className="h-4 w-4"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  fill="currentColor"
+                                  viewBox="0 0 256 256"
+                                >
+                                  <path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z" />
+                                </svg>
+                              </button>
+                              {qnaStatusMenuOpen && (
+                                <div className="absolute z-20 divide-gray-200 whitespace-nowrap bg-white shadow-xl left-0 top-8 mt-1.5 divide-y rounded-lg border border-gray-200">
+                                  <div className="py-1" role="none">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setQnaStatusFilter('all');
+                                        setQnaStatusMenuOpen(false);
+                                      }}
+                                      className="flex w-full items-center gap-3 text-sm font-medium text-gray-600 transition-all duration-200 px-4 py-2 hover:bg-gray-100 hover:text-gray-900"
+                                    >
+                                      <svg
+                                        aria-hidden="true"
+                                        className="h-4 w-4 shrink-0"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="currentColor"
+                                        viewBox="0 0 256 256"
+                                      >
+                                        <path d="M228.75,100.05c-3.52-3.67-7.15-7.46-8.34-10.33-1.06-2.56-1.14-7.83-1.21-12.47-.15-10-.34-22.44-9.18-31.27s-21.27-9-31.27-9.18c-4.64-.07-9.91-.15-12.47-1.21-2.87-1.19-6.66-4.82-10.33-8.34C148.87,20.46,140.05,12,128,12s-20.87,8.46-27.95,15.25c-3.67,3.52-7.46,7.15-10.33,8.34-2.56,1.06-7.83,1.14-12.47,1.21C67.25,37,54.81,37.14,46,46S37,67.25,36.8,77.25c-.07,4.64-.15,9.91-1.21,12.47-1.19,2.87-4.82,6.66-8.34,10.33C20.46,107.13,12,116,12,128S20.46,148.87,27.25,156c3.52,3.67,7.15,7.46,8.34,10.33,1.06,2.56,1.14,7.83,1.21,12.47.15,10,.34,22.44,9.18,31.27s21.27,9,31.27,9.18c4.64.07,9.91.15,12.47,1.21,2.87,1.19,6.66,4.82,10.33,8.34C107.13,235.54,116,244,128,244s20.87-8.46,27.95-15.25c3.67-3.52,7.46-7.15,10.33-8.34,2.56-1.06,7.83-1.14,12.47-1.21,10-.15,22.44-.34,31.27-9.18s9-21.27,9.18-31.27c.07-4.64.15-9.91,1.21-12.47,1.19-2.87,4.82-6.66,8.34-10.33C235.54,148.87,244,140.05,244,128S235.54,107.13,228.75,100.05Zm-17.32,39.29c-4.82,5-10.28,10.72-13.19,17.76-2.82,6.8-2.93,14.16-3,21.29-.08,5.36-.19,12.71-2.15,14.66s-9.3,2.07-14.66,2.15c-7.13.11-14.49.22-21.29,3-7,2.91-12.73,8.37-17.76,13.19C135.78,214.84,130.4,220,128,220s-7.78-5.16-11.34-8.57c-5-4.82-10.72-10.28-17.76-13.19-6.8-2.82-14.16-2.93-21.29-3-5.36-.08-12.71-.19-14.66-2.15s-2.07-9.3-2.15-14.66c-.11-7.13-.22-14.49-3-21.29-2.91-7-8.37-12.73-13.19-17.76C41.16,135.78,36,130.4,36,128s5.16-7.78,8.57-11.34c4.82-5,10.28-10.72,13.19-17.76,2.82-6.8,2.93-14.16,3-21.29C60.88,72.25,61,64.9,63,63s9.3-2.07,14.66-2.15c7.13-.11,14.49-.22,21.29-3,7-2.91,12.73-8.37,17.76-13.19C120.22,41.16,125.6,36,128,36s7.78,5.16,11.34,8.57c5,4.82,10.72,10.28,17.76,13.19,6.8,2.82,14.16,2.93,21.29,3,5.36.08,12.71.19,14.66,2.15s2.07,9.3,2.15,14.66c.11,7.13.22,14.49,3,21.29,2.91,7,8.37,12.73,13.19,17.76,3.41,3.56,8.57,8.94,8.57,11.34S214.84,135.78,211.43,139.34ZM144,180a16,16,0,1,1-16-16A16,16,0,0,1,144,180Zm28-72c0,18.37-13.69,33.88-32.27,38.56A12,12,0,0,1,116,144v-8a12,12,0,0,1,12-12c11,0,20-7.18,20-16s-9-16-20-16-20,7.18-20,16v4a12,12,0,0,1-24,0v-4c0-22.06,19.74-40,44-40S172,85.94,172,108Z" />
+                                      </svg>
+                                      All
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setQnaStatusFilter('open');
+                                        setQnaStatusMenuOpen(false);
+                                      }}
+                                      className="flex w-full items-center gap-3 text-sm font-medium text-gray-600 transition-all duration-200 px-4 py-2 hover:bg-gray-100 hover:text-gray-900"
+                                    >
+                                      <svg
+                                        aria-hidden="true"
+                                        className="h-4 w-4 shrink-0"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="currentColor"
+                                        viewBox="0 0 256 256"
+                                      >
+                                        <path d="M208,28H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V48A20,20,0,0,0,208,28Zm-4,24v92H179.31a19.86,19.86,0,0,0-14.14,5.86L147,168H109L90.83,149.86A19.86,19.86,0,0,0,76.69,144H52V52ZM52,204V168H75l18.14,18.14A19.86,19.86,0,0,0,107.31,192h41.38a19.86,19.86,0,0,0,14.14-5.86L181,168h23v36Z" />
+                                      </svg>
+                                      Open
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setQnaStatusFilter('updated');
+                                        setQnaStatusMenuOpen(false);
+                                      }}
+                                      className="flex w-full items-center gap-3 text-sm font-medium text-gray-600 transition-all duration-200 px-4 py-2 hover:bg-gray-100 hover:text-gray-900"
+                                    >
+                                      <svg
+                                        aria-hidden="true"
+                                        className="h-4 w-4 shrink-0"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="currentColor"
+                                        viewBox="0 0 256 256"
+                                      >
+                                        <path d="M79.51,144.49a12,12,0,1,1,17-17L112,143l47.51-47.52a12,12,0,0,1,17,17l-56,56a12,12,0,0,1-17,0ZM228,48V208a20,20,0,0,1-20,20H48a20,20,0,0,1-20-20V48A20,20,0,0,1,48,28H208A20,20,0,0,1,228,48Zm-24,4H52V204H204Z" />
+                                      </svg>
+                                      Updated
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="relative ml-auto z-20">
+                              <button
+                                type="button"
+                                id="qna-filter-menu-button"
+                                aria-expanded={qnaFilterMenuOpen}
+                                aria-haspopup="true"
+                                onClick={() => {
+                                  setQnaFilterMenuOpen((prev) => !prev);
+                                  setQnaStatusMenuOpen(false);
+                                }}
+                                className="inline-flex cursor-pointer appearance-none items-center gap-1 border-dashed bg-white text-sm font-semibold text-gray-900 transition-all duration-150 rounded-lg border border-gray-300 px-2 py-1.5 hover:bg-gray-50 focus:bg-gray-100 active:bg-gray-100"
+                              >
+                                <svg
+                                  aria-hidden="true"
+                                  className="h-4 w-4"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  fill="currentColor"
+                                  viewBox="0 0 256 256"
+                                >
+                                  <path d="M204,128a12,12,0,0,1-12,12H64a12,12,0,0,1,0-24H192A12,12,0,0,1,204,128Zm28-60H24a12,12,0,0,0,0,24H232a12,12,0,0,0,0-24Zm-80,96H104a12,12,0,0,0,0,24h48a12,12,0,0,0,0-24Z" />
+                                </svg>
+                                Filter
+                              </button>
+                              {qnaFilterMenuOpen && (
+                                <div className="absolute z-20 divide-gray-200 whitespace-nowrap bg-white shadow-xl left-0 top-8 mt-1.5 divide-y rounded-lg border border-gray-200">
+                                  <div className="py-1" role="none">
+                                    <p className="text-xs font-medium text-gray-500 px-4 py-2">
+                                      Type
+                                    </p>
+                                    <div className="relative flex items-center gap-3 transition-all duration-150 px-4 py-2 hover:bg-gray-100">
+                                      <div className="flex h-6 items-center">
+                                        <input
+                                          type="checkbox"
+                                          id="downvoted"
+                                          name="downvoted"
+                                          aria-label="Downvoted by User"
+                                          checked={qnaTypeFilters.downvoted}
+                                          onChange={(e) =>
+                                            setQnaTypeFilters((prev) => ({
+                                              ...prev,
+                                              downvoted: e.target.checked,
+                                            }))
+                                          }
+                                          className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-600"
+                                        />
+                                      </div>
+                                      <label
+                                        htmlFor="downvoted"
+                                        className="flex-1 text-sm font-medium leading-6 text-gray-900 cursor-pointer"
+                                      >
+                                        Downvoted by User
+                                      </label>
+                                    </div>
+                                    <div className="relative flex items-center gap-3 transition-all duration-150 px-4 py-2 hover:bg-gray-100">
+                                      <div className="flex h-6 items-center">
+                                        <input
+                                          type="checkbox"
+                                          id="manual"
+                                          name="manual"
+                                          aria-label="Manually Added"
+                                          checked={qnaTypeFilters.manual}
+                                          onChange={(e) =>
+                                            setQnaTypeFilters((prev) => ({
+                                              ...prev,
+                                              manual: e.target.checked,
+                                            }))
+                                          }
+                                          className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-600"
+                                        />
+                                      </div>
+                                      <label
+                                        htmlFor="manual"
+                                        className="flex-1 text-sm font-medium leading-6 text-gray-900 cursor-pointer"
+                                      >
+                                        Manually Added
+                                      </label>
+                                    </div>
+                                    <div className="relative flex items-center gap-3 transition-all duration-150 px-4 py-2 hover:bg-gray-100">
+                                      <div className="flex h-6 items-center">
+                                        <input
+                                          type="checkbox"
+                                          id="marked"
+                                          name="marked"
+                                          aria-label="Marked by Admin"
+                                          checked={qnaTypeFilters.marked}
+                                          onChange={(e) =>
+                                            setQnaTypeFilters((prev) => ({
+                                              ...prev,
+                                              marked: e.target.checked,
+                                            }))
+                                          }
+                                          className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-600"
+                                        />
+                                      </div>
+                                      <label
+                                        htmlFor="marked"
+                                        className="flex-1 text-sm font-medium leading-6 text-gray-900 cursor-pointer"
+                                      >
+                                        Added from Chat History
+                                      </label>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto border-t border-gray-200 p-3">
+                          <ul className="relative z-0 space-y-2">
+                            {filteredCustomResponses.map((source) => {
+                              const parsed = parseQnaContent(source);
+                              const isSelected = activeQnaItem?.id === source.id;
+                              const status = getQnaStatus(source);
+                              const originLabel = getQnaOriginLabel(
+                                getQnaOrigin(source)
+                              );
+                              return (
+                                <li key={source.id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedQnaId(source.id)}
+                                    className={`w-full rounded-xl border p-3 text-left transition-all duration-150 ${
+                                      isSelected
+                                        ? 'border-blue-200 bg-blue-50/70'
+                                        : 'border-gray-200 bg-white hover:bg-gray-50'
+                                    }`}
+                                  >
+                                    <div className="flex items-start justify-between gap-2">
+                                      <p className="line-clamp-2 text-sm font-semibold text-gray-900">
+                                        {parsed.question}
+                                      </p>
+                                      <span
+                                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
+                                          status === 'updated'
+                                            ? 'bg-emerald-50 text-emerald-700'
+                                            : 'bg-amber-50 text-amber-700'
+                                        }`}
+                                      >
+                                        {status === 'updated' ? 'Updated' : 'Open'}
+                                      </span>
+                                    </div>
+                                    <p className="mt-1 line-clamp-2 text-xs text-gray-600">
+                                      {parsed.answer || 'No response added yet.'}
+                                    </p>
+                                    <p className="mt-2 text-[11px] text-gray-400">
+                                      {originLabel}
+                                    </p>
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      </div>
+
+                      <div className="flex min-w-0 flex-1 flex-col bg-white border-l border-gray-200">
+                        {activeQnaItem && (
+                          <form
+                            onSubmit={handleUpdateCustomResponse}
+                            className="flex flex-1 flex-col justify-between p-6"
+                          >
+                            <div className="space-y-6">
+                              <div className="flex items-center justify-between gap-4">
+                                <span className="text-xs font-medium text-gray-500">
+                                  {getQnaOriginLabel(getQnaOrigin(activeQnaItem))}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleDeleteCustomResponse(activeQnaItem)
+                                  }
+                                  disabled={deletingQnaId === activeQnaItem.id}
+                                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                  {deletingQnaId === activeQnaItem.id
+                                    ? 'Deleting...'
+                                    : 'Delete'}
+                                </button>
+                              </div>
+
+                              <div>
+                                <label
+                                  htmlFor="qna-edit-question"
+                                  className="block text-sm font-semibold text-gray-900"
+                                >
+                                  Question
+                                </label>
+                                <input
+                                  id="qna-edit-question"
+                                  type="text"
+                                  value={qnaQuestionDraft}
+                                  onChange={(e) =>
+                                    setQnaEditState({
+                                      key: qnaEditKey,
+                                      question: e.target.value,
+                                      answer: qnaAnswerDraft,
+                                    })
+                                  }
+                                  className="mt-2 block w-full rounded-xl border-0 px-3 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600"
+                                  placeholder="What question should trigger this response?"
+                                />
+                              </div>
+
+                              <div>
+                                <label
+                                  htmlFor="qna-edit-answer"
+                                  className="block text-sm font-semibold text-gray-900"
+                                >
+                                  Answer
+                                </label>
+                                <textarea
+                                  id="qna-edit-answer"
+                                  rows={10}
+                                  value={qnaAnswerDraft}
+                                  onChange={(e) =>
+                                    setQnaEditState({
+                                      key: qnaEditKey,
+                                      question: qnaQuestionDraft,
+                                      answer: e.target.value,
+                                    })
+                                  }
+                                  className="mt-2 block w-full resize-y rounded-xl border-0 px-3 py-2 text-sm leading-6 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600"
+                                  placeholder="Enter the exact response the chatbot should provide..."
+                                />
+                              </div>
+                            </div>
+
+                            <div className="mt-6 flex items-center justify-end border-t border-gray-200 pt-4">
+                              <button
+                                type="submit"
+                                disabled={savingQna}
+                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-500 disabled:opacity-50"
+                              >
+                                {savingQna ? 'Saving...' : 'Save Changes'}
+                              </button>
+                            </div>
+                          </form>
+                        )}
+                      </div>
+                    </div>
+                  </>
                 )}
 
                 {activeTab === 'text-snippets' && (
-                  <div className="space-y-4">
-                    <div>
-                      <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-neutral-950">
-                        Text Snippets
-                      </h1>
-                      <p className="mt-1 text-sm text-neutral-500">
-                        Add concise knowledge snippets, FAQs, and reference notes for {agent.name}.
-                      </p>
+                  <form className="space-y-8" onSubmit={handleSaveTextSnippet}>
+                    <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+                      <div>
+                        <div className="inline-flex items-center gap-3">
+                          <h1 className="text-3xl font-bold text-gray-900">Text</h1>
+                          <button
+                            type="button"
+                            onClick={() => setTextTutorialOpen(true)}
+                            className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700"
+                          >
+                            <svg
+                              aria-hidden="true"
+                              className="h-5 w-5 -ml-0.5"
+                              xmlns="http://www.w3.org/2000/svg"
+                              fill="currentColor"
+                              viewBox="0 0 256 256"
+                            >
+                              <path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm36.44,110.66-48,32A8.05,8.05,0,0,1,112,168a8,8,0,0,1-8-8V96a8,8,0,0,1,12.44-6.66l48,32a8,8,0,0,1,0,13.32Z" />
+                            </svg>
+                            Watch Video Tutorial
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <KnowledgeBaseView
-                      key="text-snippets"
-                      scopedAgentId={agent.id}
-                      initialSourceType="text"
-                      embedded
-                    />
-                  </div>
+
+                    <hr className="border-gray-200" />
+
+                    <div className="col-span-full">
+                      <label htmlFor="text" className="sr-only">
+                        Text Snippets
+                      </label>
+                      <p className="text-sm leading-6 text-gray-600 mb-3">
+                        Only add reference content like FAQs or product details—
+                        <strong>no instructions or system prompts</strong>.
+                      </p>
+                      <div>
+                        <textarea
+                          id="text"
+                          name="text"
+                          rows={16}
+                          value={textDraft}
+                          onChange={(e) =>
+                            setTextDraftState({
+                              key: textDraftKey,
+                              value: e.target.value,
+                            })
+                          }
+                          disabled={savingTextSnippet}
+                          className="block w-full resize-y text-gray-900 caret-blue-600 shadow-sm ring-1 ring-inset ring-gray-300 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6"
+                          aria-label="Text"
+                          maxLength={10000}
+                          placeholder={`What is the pricing of the product?\nThe pricing of our product is $99.\n\nHow to contact you?\nYou can contact us by sending an email to support@company.com.\n\nDo you offer any discounts?\nWe currently do not have any kind of discounts. But we have a generous free plan which you can make use of.\n\nOur product has 4 pricing plans – $19/month, $49/month, $99/month and $199/month.`}
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={savingTextSnippet}
+                      className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                    >
+                      <span>{savingTextSnippet ? 'Saving...' : 'Save Changes'}</span>
+                    </button>
+                  </form>
                 )}
 
-                {activeTab === 'logs' && (
-                  <div className="space-y-4">
-                    <div>
-                      <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-neutral-950">
-                        Chat History
-                      </h1>
-                      <p className="mt-1 text-sm text-neutral-500">
-                        {agentCalls.length} conversations handled by {agent.name}
-                      </p>
-                    </div>
+                {activeTab === 'logs' && agentCalls.length > 0 && (() => {
+                  const toggleFilterValue = (
+                    category: keyof typeof chatFilters,
+                    val: string
+                  ) => {
+                    setChatFilters((prev) => ({
+                      ...prev,
+                      [category]: prev[category].includes(val)
+                        ? prev[category].filter((item) => item !== val)
+                        : [...prev[category], val],
+                    }));
+                  };
 
-                    {agentCalls.length === 0 ? (
-                      <EmptyState
-                        icon={MessageSquare}
-                        title="No conversations yet"
-                        description={`Open a standalone chat or embed ${agent.name} on your website to see visitor transcripts here.`}
-                        actionLabel="Open Installation"
-                        onAction={() => handleSelectTab('embed')}
-                      />
-                    ) : (
-                      <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-left text-sm">
-                            <thead>
-                              <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-medium text-neutral-500">
-                                <th className="px-4 py-3">Visitor</th>
-                                <th className="px-4 py-3">Outcome</th>
-                                <th className="px-4 py-3 text-right">Duration</th>
-                                <th className="px-4 py-3 text-right">Time</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-neutral-200">
-                              {agentCalls.map((call) => (
-                                <tr
-                                  key={call.id}
-                                  onClick={() => setSelectedCall(call)}
-                                  className="cursor-pointer transition-colors hover:bg-neutral-50"
+                  const activeSelectedCall = selectedCall
+                    ? agentCalls.find((c) => c.id === selectedCall.id) || selectedCall
+                    : null;
+
+                  const openEscalationCount = agentCalls.filter(
+                    (c) => c.isEscalated && c.escalationStatus === 'open'
+                  ).length;
+
+                  const selectConversation = (call: CallRecord) => {
+                    setSelectedCall(call);
+                    setHumanReplyText('');
+                    setReplyAttachments([]);
+                    setEditingMsgId(null);
+                    setChatTagPopoverOpen(false);
+                    setChatMoreMenuOpen(false);
+                    setDetailsTagInputOpen(false);
+                    setEditingDetailsTitle(false);
+                    if (call.isEscalated && call.unreadByAgent) {
+                      markEscalationRead(call.id).catch(() => {});
+                    }
+                  };
+
+                  const handleSendHumanReply = async (e: React.FormEvent) => {
+                    e.preventDefault();
+                    if (!activeSelectedCall || sendingHumanReply) return;
+                    const trimmed = humanReplyText.trim();
+                    const attachmentNote =
+                      replyAttachments.length > 0
+                        ? `\n[Attachments: ${replyAttachments.map((f) => f.name).join(', ')}]`
+                        : '';
+                    const finalMessage = `${trimmed}${attachmentNote}`.trim();
+                    if (!finalMessage) return;
+                    setSendingHumanReply(true);
+                    try {
+                      const seededFromTranscript =
+                        !activeSelectedCall.isEscalated && activeSelectedCall.transcript
+                          ? activeSelectedCall.transcript
+                              .split(/\n\s*\n/)
+                              .flatMap((blk) => blk.split(/\r?\n/))
+                              .map((line) => line.trim())
+                              .filter(Boolean)
+                              .map((line, i) => {
+                                const isVis = /^(?:Visitor|User|Customer)\s*:/i.test(line);
+                                return {
+                                  id: `seed_${Date.now()}_${i}`,
+                                  sender: isVis ? ('visitor' as const) : ('agent' as const),
+                                  senderName: isVis ? 'Visitor' : 'Bot',
+                                  text: line.replace(/^[^:]+:\s*/, '').trim(),
+                                  createdAtMs:
+                                    (activeSelectedCall.createdAtMs || Date.now()) + i * 1000,
+                                };
+                              })
+                          : undefined;
+                      await sendHumanAgentReply(
+                        activeSelectedCall.id,
+                        user?.fullName || agent.name || 'Human Support',
+                        finalMessage,
+                        activeWorkspace
+                          ? {
+                              workspaceId: activeWorkspace.id,
+                              workspaceOwnerId: activeWorkspace.ownerId,
+                              agentId: agent.id,
+                              agentName: agent.name,
+                              hostDomain: activeSelectedCall.sourceDomain || 'Website',
+                              initialMessages: seededFromTranscript,
+                            }
+                          : undefined
+                      );
+                      setHumanReplyText('');
+                      setReplyAttachments([]);
+                    } catch (err) {
+                      pushToast({
+                        title: 'Failed to send reply',
+                        description:
+                          err instanceof Error ? err.message : 'Unable to send human support reply.',
+                        variant: 'error',
+                      });
+                    } finally {
+                      setSendingHumanReply(false);
+                    }
+                  };
+
+                  const handleEscalationStatusAction = async (
+                    status: 'open' | 'closed' | 'ai_resumed',
+                    systemText?: string
+                  ) => {
+                    if (!activeSelectedCall || updatingEscalationStatus) return;
+                    setUpdatingEscalationStatus(true);
+                    try {
+                      const seededFromTranscript =
+                        !activeSelectedCall.isEscalated && activeSelectedCall.transcript
+                          ? activeSelectedCall.transcript
+                              .split(/\n\s*\n/)
+                              .flatMap((blk) => blk.split(/\r?\n/))
+                              .map((line) => line.trim())
+                              .filter(Boolean)
+                              .map((line, i) => {
+                                const isVis = /^(?:Visitor|User|Customer)\s*:/i.test(line);
+                                return {
+                                  id: `seed_${Date.now()}_${i}`,
+                                  sender: isVis ? ('visitor' as const) : ('agent' as const),
+                                  senderName: isVis ? 'Visitor' : 'Bot',
+                                  text: line.replace(/^[^:]+:\s*/, '').trim(),
+                                  createdAtMs:
+                                    (activeSelectedCall.createdAtMs || Date.now()) + i * 1000,
+                                };
+                              })
+                          : undefined;
+                      await updateEscalationStatus(
+                        activeSelectedCall.id,
+                        status,
+                        systemText,
+                        activeWorkspace
+                          ? {
+                              workspaceId: activeWorkspace.id,
+                              workspaceOwnerId: activeWorkspace.ownerId,
+                              agentId: agent.id,
+                              agentName: agent.name,
+                              hostDomain: activeSelectedCall.sourceDomain || 'Website',
+                              initialMessages: seededFromTranscript,
+                            }
+                          : undefined
+                      );
+                      pushToast({
+                        title:
+                          status === 'closed'
+                            ? 'Marked as resolved'
+                            : status === 'ai_resumed'
+                              ? 'Released back to AI'
+                              : systemText
+                                ? 'Took over the chat'
+                                : 'Conversation reopened',
+                        variant: 'success',
+                      });
+                    } catch (err) {
+                      pushToast({
+                        title: 'Status update failed',
+                        description:
+                          err instanceof Error ? err.message : 'Unable to update conversation status.',
+                        variant: 'error',
+                      });
+                    } finally {
+                      setUpdatingEscalationStatus(false);
+                    }
+                  };
+
+                  const filteredCalls = agentCalls.filter((call) => {
+                    if (chatDeletedIds.includes(call.id)) return false;
+                    const displayTitle = chatTitleOverrides[call.id] || call.callerName || 'Anonymous';
+                    const q = chatSearch.trim().toLowerCase();
+                    if (
+                      q &&
+                      !displayTitle.toLowerCase().includes(q) &&
+                      !(call.transcript || '').toLowerCase().includes(q) &&
+                      !(call.sourceDomain || '').toLowerCase().includes(q)
+                    ) {
+                      return false;
+                    }
+                    if (chatHistoryTab === 'Attention') {
+                      if (!(call.isEscalated && call.escalationStatus === 'open')) {
+                        return false;
+                      }
+                    } else if (chatHistoryTab === 'Open') {
+                      if (call.escalationStatus === 'closed') {
+                        return false;
+                      }
+                    } else if (chatHistoryTab === 'Closed') {
+                      if (call.escalationStatus !== 'closed') {
+                        return false;
+                      }
+                    }
+
+                    if (
+                      chatFilters.readStatus.includes('unread') &&
+                      !chatFilters.readStatus.includes('read') &&
+                      !call.unreadByAgent
+                    ) {
+                      return false;
+                    }
+                    if (
+                      chatFilters.readStatus.includes('read') &&
+                      !chatFilters.readStatus.includes('unread') &&
+                      Boolean(call.unreadByAgent)
+                    ) {
+                      return false;
+                    }
+
+                    if (
+                      chatFilters.escalations.includes('escalated') &&
+                      !chatFilters.escalations.includes('not-escalated') &&
+                      !call.isEscalated
+                    ) {
+                      return false;
+                    }
+                    if (
+                      chatFilters.escalations.includes('not-escalated') &&
+                      !chatFilters.escalations.includes('escalated') &&
+                      Boolean(call.isEscalated)
+                    ) {
+                      return false;
+                    }
+
+                    if (
+                      chatFilters.userInfo.includes('anonymous') &&
+                      !chatFilters.userInfo.includes('not-anonymous') &&
+                      displayTitle.toLowerCase() !== 'anonymous'
+                    ) {
+                      return false;
+                    }
+                    if (
+                      chatFilters.userInfo.includes('not-anonymous') &&
+                      !chatFilters.userInfo.includes('anonymous') &&
+                      displayTitle.toLowerCase() === 'anonymous'
+                    ) {
+                      return false;
+                    }
+
+                    if (chatDateRange !== 'All time' && call.createdAtMs) {
+                      const d = new Date(call.createdAtMs);
+                      const now = new Date();
+                      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                      if (chatDateRange === 'Today' && call.createdAtMs < startOfToday) {
+                        return false;
+                      }
+                      if (
+                        chatDateRange === 'Last 7 days' &&
+                        call.createdAtMs < startOfToday - 6 * 86400000
+                      ) {
+                        return false;
+                      }
+                      if (
+                        chatDateRange === 'Last 30 days' &&
+                        call.createdAtMs < startOfToday - 29 * 86400000
+                      ) {
+                        return false;
+                      }
+                      if (
+                        chatDateRange === 'This month' &&
+                        (d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth())
+                      ) {
+                        return false;
+                      }
+                      if (chatDateRange === 'Last month') {
+                        const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+                        if (
+                          d.getFullYear() !== lastMonth.getFullYear() ||
+                          d.getMonth() !== lastMonth.getMonth()
+                        ) {
+                          return false;
+                        }
+                      }
+                      if (chatDateRange === 'Custom') {
+                        if (chatDateFrom && call.createdAtMs < new Date(chatDateFrom).getTime()) {
+                          return false;
+                        }
+                        if (
+                          chatDateTo &&
+                          call.createdAtMs > new Date(chatDateTo).getTime() + 86399999
+                        ) {
+                          return false;
+                        }
+                      }
+                    }
+
+                    return true;
+                  });
+
+                  const allSelected =
+                    filteredCalls.length > 0 &&
+                    filteredCalls.every((c) => selectedChatIds.includes(c.id));
+
+                  const handleExportChats = () => {
+                    const rows = [
+                      ['ID', 'Visitor', 'Domain', 'Status', 'Duration (s)', 'Time', 'Transcript'],
+                      ...filteredCalls.map((c) => [
+                        c.id,
+                        chatTitleOverrides[c.id] || c.callerName || 'Anonymous',
+                        c.sourceDomain || 'Website Widget',
+                        c.callStatus,
+                        String(c.durationSeconds),
+                        c.timestamp,
+                        (c.transcript || '').replace(/\r?\n/g, ' '),
+                      ]),
+                    ];
+                    const csv = rows
+                      .map((r) =>
+                        r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')
+                      )
+                      .join('\n');
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${agent.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-chat-history.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  };
+
+                  const getPreviewLine = (call: CallRecord) => {
+                    if (call.humanMessages && call.humanMessages.length > 0) {
+                      const lastMsg = call.humanMessages[call.humanMessages.length - 1];
+                      if (
+                        lastMsg.sender === 'system' &&
+                        /switched.*ai|ai mode|released.*ai/i.test(lastMsg.text)
+                      ) {
+                        return 'Switched back to AI';
+                      }
+                      if (lastMsg.text.trim()) {
+                        return lastMsg.text.trim();
+                      }
+                    }
+                    const raw = (call.transcript || '').trim();
+                    if (!raw) return 'No messages recorded yet.';
+                    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+                    const lastLine = lines[lines.length - 1] || raw;
+                    if (
+                      /^\[System\]:\s*.*(?:switched.*ai|ai mode|released.*ai)/i.test(
+                        lastLine
+                      )
+                    ) {
+                      return 'Switched back to AI';
+                    }
+                    return lastLine.replace(/^\[System\]:\s*/i, '');
+                  };
+
+                  const formatListTimestamp = (call: CallRecord) => {
+                    if (!call.createdAtMs) return call.timestamp;
+                    const date = new Date(call.createdAtMs);
+                    const datePart = date.toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                    });
+                    const timePart = date.toLocaleTimeString('en-US', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: true,
+                    });
+                    return `${datePart}, ${timePart}`;
+                  };
+
+                  return (
+                    <>
+                      <div
+                        className={`w-full shrink-0 flex-col bg-white lg:max-w-sm 2xl:max-w-md ${
+                          activeSelectedCall ? 'hidden lg:flex' : 'flex'
+                        }`}
+                      >
+                        <div className="h-auto shrink-0 px-4 py-3">
+                          <div className="flex items-center justify-between gap-4">
+                            <p className="text-lg font-semibold text-gray-900">Chat History</p>
+                            <div className="flex items-center justify-end gap-4">
+                              <div className="group relative z-10 flex items-center">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    pushToast({
+                                      title: 'Chat History Tutorial',
+                                      description:
+                                        'Select any conversation on the left to inspect transcripts and manage filters.',
+                                      variant: 'default',
+                                    })
+                                  }
+                                  className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-blue-700 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700 bg-transparent ring-0 -m-1.5"
                                 >
-                                  <td className="px-4 py-3">
-                                    <p className="font-medium text-neutral-900">
-                                      {call.callerName}
-                                    </p>
-                                    <p className="text-xs text-neutral-500">
-                                      {call.phoneNumber || 'Website Widget'}
-                                    </p>
-                                  </td>
-                                  <td className="px-4 py-3">
-                                    <span
-                                      className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                                        call.callStatus === 'lead_captured'
-                                          ? 'text-emerald-700'
-                                          : call.callStatus === 'completed'
-                                            ? 'text-blue-700'
-                                            : 'text-amber-700'
+                                  <svg
+                                    aria-hidden="true"
+                                    className="-ml-0.5 h-5 w-5"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    fill="currentColor"
+                                    viewBox="0 0 256 256"
+                                  >
+                                    <path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm36.44,110.66-48,32A8.05,8.05,0,0,1,112,168a8,8,0,0,1-8-8V96a8,8,0,0,1,12.44-6.66l48,32a8,8,0,0,1,0,13.32Z" />
+                                  </svg>
+                                </button>
+                                <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 left-1/2 mt-14 rounded-md px-3 py-2 group-hover:scale-100">
+                                  Video Tutorial
+                                </span>
+                              </div>
+                              <div className="group relative z-10 flex items-center">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    pushToast({
+                                      title: 'Conversations refreshed',
+                                      description: 'Your chat history is up to date.',
+                                      variant: 'success',
+                                    })
+                                  }
+                                  className="inline-flex items-center justify-center text-gray-500 transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600"
+                                >
+                                  <span className="sr-only">Refresh Conversations</span>
+                                  <RefreshCw className="h-5 w-5" aria-hidden="true" />
+                                </button>
+                                <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 left-1/2 mt-14 rounded-md px-3 py-2 group-hover:scale-100">
+                                  Refresh
+                                </span>
+                              </div>
+                              <div className="group relative z-10 flex items-center">
+                                <button
+                                  type="button"
+                                  onClick={handleExportChats}
+                                  className="inline-flex items-center justify-center text-gray-500 transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600"
+                                >
+                                  <span className="sr-only">Export Conversations</span>
+                                  <Download className="h-5 w-5" aria-hidden="true" />
+                                </button>
+                                <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 left-1/2 mt-14 rounded-md px-3 py-2 group-hover:scale-100">
+                                  Export Conversations
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col items-center gap-3 mt-3">
+                            <div
+                              className="flex w-full items-center gap-0.5 bg-gray-100 rounded-lg p-0.5"
+                              role="tablist"
+                              aria-label="Conversation views"
+                            >
+                              {(['Attention', 'Open', 'Closed', 'All'] as const).map((tab) => {
+                                const selected = chatHistoryTab === tab;
+                                return (
+                                  <button
+                                    key={tab}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={selected}
+                                    onClick={() => setChatHistoryTab(tab)}
+                                    className={
+                                      selected
+                                        ? 'flex flex-1 items-center justify-center gap-1.5 text-xs font-semibold rounded-md px-1.5 py-1.5 bg-white text-gray-900 ring-1 ring-gray-950/10'
+                                        : 'flex flex-1 items-center justify-center gap-1.5 text-xs font-semibold rounded-md px-1.5 py-1.5 text-gray-500 hover:text-gray-900'
+                                    }
+                                  >
+                                    <span>{tab}</span>
+                                    {tab === 'Attention' && openEscalationCount > 0 && (
+                                      <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
+                                        {openEscalationCount}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <div className="relative w-full">
+                              <div className="pointer-events-none absolute flex items-center inset-y-0 left-0 pl-2.5">
+                                <Search className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                              </div>
+                              <input
+                                type="search"
+                                placeholder="Search conversations"
+                                aria-label="Search conversations"
+                                className="block w-full text-sm text-gray-900 caret-blue-600 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-lg border-0 py-1.5 pl-8 pr-3 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600"
+                                value={chatSearch}
+                                onChange={(e) => setChatSearch(e.target.value)}
+                              />
+                            </div>
+
+                            <div className="flex w-full items-center gap-4">
+                              <details className="menu-details relative flex flex-1">
+                                <summary
+                                  className="inline-flex w-full cursor-pointer appearance-none items-center justify-center gap-1.5 text-sm font-medium ring-1 ring-inset rounded-lg px-2.5 py-1.5 bg-white text-gray-700 ring-gray-950/10 hover:bg-gray-50 focus:bg-gray-50 active:bg-gray-50"
+                                  aria-haspopup="true"
+                                  aria-label={`Date range: ${chatDateRange}`}
+                                >
+                                  <svg
+                                    aria-hidden="true"
+                                    className="h-4 w-4 shrink-0"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    fill="currentColor"
+                                    viewBox="0 0 256 256"
+                                  >
+                                    <path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z" />
+                                  </svg>
+                                  <span className="min-w-0 truncate">{chatDateRange}</span>
+                                </summary>
+                                <div className="absolute z-20 w-64 bg-white shadow-xl left-0 top-8 mt-2 rounded-lg border border-gray-200">
+                                  <div className="p-1.5">
+                                    {['All time', 'Today', 'Last 7 days', 'Last 30 days', 'This month', 'Last month'].map(
+                                      (preset) => (
+                                        <button
+                                          key={preset}
+                                          type="button"
+                                          onClick={() => setChatDateRange(preset)}
+                                          className={`block w-full text-sm font-medium transition-all duration-150 rounded-md px-2.5 py-1.5 text-left hover:bg-gray-50 focus:bg-gray-100 ${
+                                            chatDateRange === preset
+                                              ? 'bg-blue-50 text-blue-700'
+                                              : 'text-gray-900'
+                                          }`}
+                                        >
+                                          {preset}
+                                        </button>
+                                      )
+                                    )}
+                                  </div>
+                                  <div className="border-t border-gray-200 px-3 pb-3 pt-2.5">
+                                    <div className="flex items-center justify-between gap-4">
+                                      <p className="text-xs font-medium text-gray-500">Custom</p>
+                                    </div>
+                                    <div className="flex items-center gap-2 mt-2">
+                                      <label className="min-w-0 flex-1">
+                                        <span className="text-xs font-medium text-gray-700">From</span>
+                                        <input
+                                          type="date"
+                                          name="activity-start"
+                                          aria-label="From date"
+                                          className="block w-full appearance-none bg-white text-xs font-medium text-gray-900 ring-1 ring-gray-200 transition-all duration-200 mt-1 rounded-lg border-0 px-2 py-1.5 focus:ring-blue-600"
+                                          value={chatDateFrom}
+                                          onChange={(e) => {
+                                            setChatDateFrom(e.target.value);
+                                            setChatDateRange('Custom');
+                                          }}
+                                        />
+                                      </label>
+                                      <label className="min-w-0 flex-1">
+                                        <span className="text-xs font-medium text-gray-700">To</span>
+                                        <input
+                                          type="date"
+                                          name="activity-end"
+                                          aria-label="To date"
+                                          className="block w-full appearance-none bg-white text-xs font-medium text-gray-900 ring-1 ring-gray-200 transition-all duration-200 mt-1 rounded-lg border-0 px-2 py-1.5 focus:ring-blue-600"
+                                          value={chatDateTo}
+                                          onChange={(e) => {
+                                            setChatDateTo(e.target.value);
+                                            setChatDateRange('Custom');
+                                          }}
+                                        />
+                                      </label>
+                                    </div>
+                                  </div>
+                                </div>
+                              </details>
+
+                              <details className="menu-details relative flex flex-1 ml-auto">
+                                <summary
+                                  className="inline-flex w-full cursor-pointer appearance-none items-center justify-center gap-1.5 text-sm font-medium ring-1 ring-inset rounded-lg px-2.5 py-1.5 bg-white text-gray-700 ring-gray-950/10 hover:bg-gray-50 focus:bg-gray-50 active:bg-gray-50"
+                                  aria-haspopup="true"
+                                >
+                                  <svg
+                                    aria-hidden="true"
+                                    className="h-4 w-4"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    fill="currentColor"
+                                    viewBox="0 0 256 256"
+                                  >
+                                    <path d="M204,128a12,12,0,0,1-12,12H64a12,12,0,0,1,0-24H192A12,12,0,0,1,204,128Zm28-60H24a12,12,0,0,0,0,24H232a12,12,0,0,0,0-24Zm-80,96H104a12,12,0,0,0,0,24h48a12,12,0,0,0,0-24Z" />
+                                  </svg>
+                                  Filter
+                                </summary>
+                                <div className="absolute z-20 max-h-[80vh] w-[200%] max-w-xs divide-gray-200 overflow-y-auto whitespace-nowrap bg-white shadow-xl right-0 top-8 mt-2 divide-y rounded-lg border border-gray-200">
+                                  <div className="px-4 pb-3.5 pt-3">
+                                    <p className="text-xs font-medium text-gray-500">Source</p>
+                                    <div className="flex flex-wrap items-center gap-2.5 mt-2">
+                                      {[
+                                        { id: 'website', label: 'Website' },
+                                        { id: 'api', label: 'API' },
+                                        { id: 'whatsapp', label: 'WhatsApp', img: 'https://b-cdn.sitegpt.ai/images/integrations/whatsapp.png' },
+                                        { id: 'messenger', label: 'Messenger', img: 'https://b-cdn.sitegpt.ai/images/integrations/messenger.png' },
+                                        { id: 'slack', label: 'Slack', img: 'https://b-cdn.sitegpt.ai/images/integrations/slack.png' },
+                                        { id: 'email', label: 'Email' },
+                                      ].map((src) => (
+                                        <label key={src.id} htmlFor={`source-${src.id}`} className="relative">
+                                          <input
+                                            type="checkbox"
+                                            id={`source-${src.id}`}
+                                            checked={chatFilters.sources.includes(src.id)}
+                                            onChange={() => toggleFilterValue('sources', src.id)}
+                                            className="peer absolute h-1 w-1 !appearance-none left-2 top-2"
+                                          />
+                                          <div className="relative flex cursor-pointer items-center justify-between gap-4 overflow-hidden bg-white ring-1 ring-gray-200 transition-all duration-200 rounded-xl px-2 py-1 hover:shadow-md peer-checked:bg-blue-50 peer-checked:text-blue-600 peer-checked:ring-blue-600">
+                                            <div className="flex items-center gap-1.5">
+                                              {src.img && (
+                                                <img
+                                                  aria-hidden="true"
+                                                  className="h-4 w-4 shrink-0 object-contain"
+                                                  src={src.img}
+                                                  alt=""
+                                                />
+                                              )}
+                                              <p className="text-xs font-medium">{src.label}</p>
+                                            </div>
+                                          </div>
+                                        </label>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  <div className="px-4 pb-3.5 pt-3">
+                                    <p className="text-xs font-medium text-gray-500">Tags</p>
+                                    <p className="text-sm text-gray-500 pt-2">Your tags will show up here.</p>
+                                  </div>
+
+                                  <div className="px-4 pb-3.5 pt-3">
+                                    <p className="text-xs font-medium text-gray-500">Read/Unread</p>
+                                    <div className="flex flex-wrap items-center gap-2.5 mt-2">
+                                      {[
+                                        { id: 'unread', label: 'Unread' },
+                                        { id: 'read', label: 'Read' },
+                                      ].map((opt) => (
+                                        <label key={opt.id} htmlFor={`chat-${opt.id}`} className="relative">
+                                          <input
+                                            type="checkbox"
+                                            id={`chat-${opt.id}`}
+                                            checked={chatFilters.readStatus.includes(opt.id)}
+                                            onChange={() => toggleFilterValue('readStatus', opt.id)}
+                                            className="peer absolute h-1 w-1 !appearance-none left-2 top-2"
+                                          />
+                                          <div className="relative flex cursor-pointer items-center justify-between gap-4 overflow-hidden bg-white ring-1 ring-gray-200 transition-all duration-200 rounded-xl px-2 py-1 hover:shadow-md peer-checked:bg-blue-50 peer-checked:text-blue-600 peer-checked:ring-blue-600">
+                                            <p className="text-xs font-medium">{opt.label}</p>
+                                          </div>
+                                        </label>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  <div className="px-4 pb-3.5 pt-3">
+                                    <p className="text-xs font-medium text-gray-500">User Escalations</p>
+                                    <div className="flex flex-wrap items-center gap-2.5 mt-2">
+                                      {[
+                                        { id: 'escalated', label: 'Escalated' },
+                                        { id: 'not-escalated', label: 'Not Escalated' },
+                                      ].map((opt) => (
+                                        <label key={opt.id} htmlFor={`chat-${opt.id}`} className="relative">
+                                          <input
+                                            type="checkbox"
+                                            id={`chat-${opt.id}`}
+                                            checked={chatFilters.escalations.includes(opt.id)}
+                                            onChange={() => toggleFilterValue('escalations', opt.id)}
+                                            className="peer absolute h-1 w-1 !appearance-none left-2 top-2"
+                                          />
+                                          <div className="relative flex cursor-pointer items-center justify-between gap-4 overflow-hidden bg-white ring-1 ring-gray-200 transition-all duration-200 rounded-xl px-2 py-1 hover:shadow-md peer-checked:bg-blue-50 peer-checked:text-blue-600 peer-checked:ring-blue-600">
+                                            <p className="text-xs font-medium">{opt.label}</p>
+                                          </div>
+                                        </label>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  <div className="px-4 pb-3.5 pt-3">
+                                    <p className="text-xs font-medium text-gray-500">User Information</p>
+                                    <div className="flex flex-wrap items-center gap-2.5 mt-2">
+                                      {[
+                                        { id: 'anonymous', label: 'Anonymous' },
+                                        { id: 'not-anonymous', label: 'Not Anonymous' },
+                                      ].map((opt) => (
+                                        <label key={opt.id} htmlFor={`chat-${opt.id}`} className="relative">
+                                          <input
+                                            type="checkbox"
+                                            id={`chat-${opt.id}`}
+                                            checked={chatFilters.userInfo.includes(opt.id)}
+                                            onChange={() => toggleFilterValue('userInfo', opt.id)}
+                                            className="peer absolute h-1 w-1 !appearance-none left-2 top-2"
+                                          />
+                                          <div className="relative flex cursor-pointer items-center justify-between gap-4 overflow-hidden bg-white ring-1 ring-gray-200 transition-all duration-200 rounded-xl px-2 py-1 hover:shadow-md peer-checked:bg-blue-50 peer-checked:text-blue-600 peer-checked:ring-blue-600">
+                                            <p className="text-xs font-medium">{opt.label}</p>
+                                          </div>
+                                        </label>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </div>
+                              </details>
+
+                              <details className="menu-details relative flex min-w-0 flex-1">
+                                <summary
+                                  className="flex w-full cursor-pointer appearance-none items-center justify-between gap-1 text-sm font-medium ring-1 ring-inset rounded-lg px-2.5 py-1.5 bg-white text-gray-700 ring-gray-950/10 hover:bg-gray-50 focus:bg-gray-50 active:bg-gray-50"
+                                  aria-haspopup="true"
+                                >
+                                  <span className="min-w-0 truncate">Filter by user</span>
+                                  <svg
+                                    aria-hidden="true"
+                                    className="h-4 w-4 shrink-0 ml-auto"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    fill="currentColor"
+                                    viewBox="0 0 256 256"
+                                  >
+                                    <path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z" />
+                                  </svg>
+                                </summary>
+                                <div className="absolute z-20 w-72 max-w-[calc(100vw-2rem)] divide-gray-200 whitespace-nowrap bg-white shadow-xl right-0 top-8 mt-1.5 divide-y rounded-lg border border-gray-200">
+                                  <div className="p-2">
+                                    <div className="relative">
+                                      <div className="pointer-events-none absolute flex items-center inset-y-0 left-0 pl-3">
+                                        <Search className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                                      </div>
+                                      <input
+                                        type="search"
+                                        placeholder="Search"
+                                        className="block w-full text-gray-900 caret-blue-600 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 py-2 pl-8 pr-3 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6"
+                                        aria-label="Search"
+                                        value={chatUserFilterSearch}
+                                        onChange={(e) => setChatUserFilterSearch(e.target.value)}
+                                      />
+                                    </div>
+                                  </div>
+                                  <div className="max-h-72 overflow-y-auto py-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setChatUserFilterSearch('');
+                                        setChatSearch('');
+                                      }}
+                                      className="flex w-full text-xs font-semibold text-red-600 transition-all duration-150 p-1 px-4 hover:text-red-500 hover:underline"
+                                    >
+                                      Clear Filter
+                                    </button>
+                                    {Array.from(
+                                      new Set(
+                                        agentCalls.map(
+                                          (c) => chatTitleOverrides[c.id] || c.callerName || 'Anonymous'
+                                        )
+                                      )
+                                    )
+                                      .filter((name) =>
+                                        name
+                                          .toLowerCase()
+                                          .includes(chatUserFilterSearch.trim().toLowerCase())
+                                      )
+                                      .map((name) => (
+                                        <button
+                                          key={name}
+                                          type="button"
+                                          onClick={() => setChatSearch(name)}
+                                          className="flex w-full items-center gap-2 px-4 py-1.5 text-left text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                        >
+                                          {name}
+                                        </button>
+                                      ))}
+                                  </div>
+                                </div>
+                              </details>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto border-t border-gray-200 p-3">
+                          <div className="flex items-center gap-2 mb-3 pl-1">
+                            <input
+                              type="checkbox"
+                              aria-label="Select all conversations"
+                              checked={allSelected}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedChatIds(filteredCalls.map((c) => c.id));
+                                } else {
+                                  setSelectedChatIds([]);
+                                }
+                              }}
+                              className="h-4 w-4 cursor-pointer text-blue-600 rounded border-gray-300 focus:ring-blue-600"
+                            />
+                            <span className="text-xs font-medium text-gray-500">Select all</span>
+                          </div>
+
+                          <ul className="relative z-0 space-y-0.5">
+                            <li className="select-none text-[11px] font-semibold uppercase tracking-wider text-gray-400 px-2 pb-1 pt-3 first:pt-1">
+                              Today
+                            </li>
+                            {filteredCalls.length === 0 ? (
+                              <li className="px-2 py-8 text-center text-xs text-gray-500">
+                                No conversations match your filters.
+                              </li>
+                            ) : (
+                              filteredCalls.map((call) => {
+                                const isChecked = selectedChatIds.includes(call.id);
+                                const isActive = activeSelectedCall?.id === call.id;
+                                const displayTitle =
+                                  chatTitleOverrides[call.id] || call.callerName || 'Anonymous';
+                                return (
+                                  <li
+                                    key={call.id}
+                                    className="group/row flex items-center gap-1.5"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      aria-label={`Select conversation with ${displayTitle}`}
+                                      checked={isChecked}
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          setSelectedChatIds((prev) => [...prev, call.id]);
+                                        } else {
+                                          setSelectedChatIds((prev) =>
+                                            prev.filter((id) => id !== call.id)
+                                          );
+                                        }
+                                      }}
+                                      className={`h-4 w-4 shrink-0 cursor-pointer text-blue-600 transition-opacity duration-150 rounded border-gray-300 focus:ring-blue-600 focus-visible:opacity-100 max-lg:opacity-100 ${
+                                        isChecked
+                                          ? 'opacity-100'
+                                          : 'opacity-0 group-hover/row:opacity-100'
+                                      }`}
+                                    />
+                                    <div
+                                      role="button"
+                                      tabIndex={0}
+                                      onClick={() => selectConversation(call)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault();
+                                          selectConversation(call);
+                                        }
+                                      }}
+                                      className={`min-w-0 flex-1 group relative flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue-600 ${
+                                        isActive
+                                          ? 'bg-blue-50/70 hover:bg-blue-50/70'
+                                          : 'hover:bg-gray-50'
                                       }`}
                                     >
-                                      {call.callStatus === 'lead_captured' ? (
-                                        <UserPlus className="h-3.5 w-3.5" />
-                                      ) : (
-                                        <CheckCircle2 className="h-3.5 w-3.5" />
-                                      )}
-                                      {outcomeLabel(call.callStatus)}
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-3 text-right font-mono text-xs text-neutral-700 tabular-nums">
-                                    {formatDuration(call.durationSeconds)}
-                                  </td>
-                                  <td className="px-4 py-3 text-right text-xs text-neutral-500">
-                                    {call.timestamp}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                                      <span className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100">
+                                        <img
+                                          className="h-4 w-4"
+                                          src="https://b-cdn.sitegpt.ai/images/user-icon.png"
+                                          alt=""
+                                        />
+                                        {call.unreadByAgent && (
+                                          <span
+                                            aria-label="Unread message"
+                                            className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white"
+                                          />
+                                        )}
+                                      </span>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-baseline justify-between gap-3">
+                                          <div className="group/title flex min-w-0 items-center gap-1">
+                                            {editingChatId === call.id ? (
+                                              <input
+                                                type="text"
+                                                value={editingChatTitle}
+                                                onChange={(e) => setEditingChatTitle(e.target.value)}
+                                                onClick={(e) => e.stopPropagation()}
+                                                onBlur={() => {
+                                                  if (editingChatTitle.trim()) {
+                                                    setChatTitleOverrides((prev) => ({
+                                                      ...prev,
+                                                      [call.id]: editingChatTitle.trim(),
+                                                    }));
+                                                  }
+                                                  setEditingChatId(null);
+                                                }}
+                                                onKeyDown={(e) => {
+                                                  if (e.key === 'Enter') {
+                                                    if (editingChatTitle.trim()) {
+                                                      setChatTitleOverrides((prev) => ({
+                                                        ...prev,
+                                                        [call.id]: editingChatTitle.trim(),
+                                                      }));
+                                                    }
+                                                    setEditingChatId(null);
+                                                  } else if (e.key === 'Escape') {
+                                                    setEditingChatId(null);
+                                                  }
+                                                }}
+                                                autoFocus
+                                                className="w-32 rounded border border-blue-500 px-1.5 py-0.5 text-xs font-medium text-gray-900 outline-none"
+                                              />
+                                            ) : (
+                                              <>
+                                                <p className="truncate text-sm text-gray-900 font-medium">
+                                                  {displayTitle}
+                                                </p>
+                                                <button
+                                                  type="button"
+                                                  onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setEditingChatId(call.id);
+                                                    setEditingChatTitle(displayTitle);
+                                                  }}
+                                                  className="shrink-0 text-gray-400 opacity-0 transition-opacity hover:text-blue-600 group-hover/title:opacity-100"
+                                                  aria-label="Edit title"
+                                                >
+                                                  <svg
+                                                    className="h-3.5 w-3.5"
+                                                    xmlns="http://www.w3.org/2000/svg"
+                                                    fill="currentColor"
+                                                    viewBox="0 0 256 256"
+                                                  >
+                                                    <path d="M230.14,70.54,185.46,25.85a20,20,0,0,0-28.29,0L33.86,149.17A19.85,19.85,0,0,0,28,163.31V208a20,20,0,0,0,20,20H92.69a19.86,19.86,0,0,0,14.14-5.86L230.14,98.82a20,20,0,0,0,0-28.28ZM91,204H52V165l84-84,39,39ZM192,103,153,64l18.34-18.34,39,39Z" />
+                                                  </svg>
+                                                </button>
+                                              </>
+                                            )}
+                                          </div>
+                                          <span className="shrink-0 text-xs font-medium tabular-nums text-gray-500">
+                                            {formatListTimestamp(call)}
+                                          </span>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-3 mt-0.5">
+                                          <p className="min-w-0 truncate text-sm font-normal text-gray-500">
+                                            {getPreviewLine(call)}
+                                          </p>
+                                          <div className="flex shrink-0 items-center gap-1.5">
+                                            {call.isEscalated &&
+                                              (call.escalationStatus === 'closed' ? (
+                                                <span
+                                                  aria-label="Resolved"
+                                                  title="Resolved"
+                                                  className="inline-flex cursor-default"
+                                                >
+                                                  <svg
+                                                    aria-hidden="true"
+                                                    className="h-4 w-4 text-emerald-600"
+                                                    xmlns="http://www.w3.org/2000/svg"
+                                                    fill="currentColor"
+                                                    viewBox="0 0 256 256"
+                                                  >
+                                                    <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z" />
+                                                  </svg>
+                                                </span>
+                                              ) : (
+                                                <span
+                                                  aria-label="Escalated"
+                                                  title="Escalated"
+                                                  className="inline-flex cursor-default"
+                                                >
+                                                  <svg
+                                                    aria-hidden="true"
+                                                    className="h-4 w-4 text-amber-500"
+                                                    xmlns="http://www.w3.org/2000/svg"
+                                                    fill="currentColor"
+                                                    viewBox="0 0 256 256"
+                                                  >
+                                                    <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z" />
+                                                  </svg>
+                                                </span>
+                                              ))}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </li>
+                                );
+                              })
+                            )}
+                          </ul>
                         </div>
                       </div>
-                    )}
-                  </div>
-                )}
+
+                      <div
+                        className={`relative min-w-0 flex-1 flex-col overflow-y-hidden bg-white border-l border-gray-200 ${
+                          activeSelectedCall ? 'flex' : 'hidden lg:flex'
+                        }`}
+                      >
+                        {!activeSelectedCall ? (
+                          <div className="hidden flex-1 items-center justify-center lg:flex">
+                            <div className="w-full max-w-xs text-center">
+                              <span className="inline-flex h-12 w-12 items-center justify-center bg-gray-50 ring-1 ring-inset ring-gray-950/5 rounded-full">
+                                <MessageSquare className="h-6 w-6 text-gray-400" aria-hidden="true" />
+                              </span>
+                              <p className="text-sm font-semibold text-gray-900 mt-4">
+                                Select a conversation
+                              </p>
+                              <p className="text-xs font-normal text-gray-500 mt-1">
+                                Pick a conversation from the list to read the transcript, reply, and manage its status.
+                              </p>
+                            </div>
+                          </div>
+                        ) : (() => {
+                          const rawCallerTitle =
+                            activeSelectedCall.callerName &&
+                            !activeSelectedCall.callerName.startsWith('Web Visitor')
+                              ? activeSelectedCall.callerName
+                              : 'Anonymous';
+                          const activeTitle =
+                            chatTitleOverrides[activeSelectedCall.id] || rawCallerTitle;
+                          const activeTags = chatTagsById[activeSelectedCall.id] || [];
+                          const isImportant = chatImportantIds.includes(activeSelectedCall.id);
+                          const isLocked = chatLockedIds.includes(activeSelectedCall.id);
+                          const isBlockedIp = chatBlockedIps.includes(
+                            activeSelectedCall.sourceDomain || activeSelectedCall.id
+                          );
+
+                          const formatRelativeOrTime = (ms?: number) => {
+                            if (!ms) return activeSelectedCall.timestamp;
+                            const diffMin = Math.floor((Date.now() - ms) / 60000);
+                            if (diffMin < 1) return 'Just now';
+                            if (diffMin < 60) return `${diffMin}m ago`;
+                            const diffHr = Math.floor(diffMin / 60);
+                            if (diffHr < 24) return `${diffHr}h ago`;
+                            return new Date(ms).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            });
+                          };
+
+                          const getDayLabel = (ms?: number) => {
+                            if (!ms) return 'Today';
+                            const target = new Date(ms);
+                            const now = new Date();
+                            const startToday = new Date(
+                              now.getFullYear(),
+                              now.getMonth(),
+                              now.getDate()
+                            ).getTime();
+                            const startTarget = new Date(
+                              target.getFullYear(),
+                              target.getMonth(),
+                              target.getDate()
+                            ).getTime();
+                            if (startTarget >= startToday) return 'Today';
+                            if (startTarget >= startToday - 86400000) return 'Yesterday';
+                            return target.toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                            });
+                          };
+
+                          type ThreadEntry = {
+                            id: string;
+                            role: 'visitor' | 'bot' | 'human' | 'system';
+                            senderName: string;
+                            text: string;
+                            createdAtMs: number;
+                            isEscalationBanner?: boolean;
+                            isEscalationCard?: boolean;
+                          };
+
+                          const buildThreadEntries = (): ThreadEntry[] => {
+                            if (
+                              activeSelectedCall.humanMessages &&
+                              activeSelectedCall.humanMessages.length > 0
+                            ) {
+                              let passedEscalation = false;
+                              const hasEscalationNoticeCard = activeSelectedCall.humanMessages.some(
+                                (m) =>
+                                  m.sender === 'agent' &&
+                                  (/^a_\d+_3$/.test(m.id) ||
+                                    /forwarded to our human support|escalated the conversation to human support/i.test(
+                                      m.text
+                                    ))
+                              );
+                              return activeSelectedCall.humanMessages.map((msg) => {
+                                const isEscBanner =
+                                  !passedEscalation &&
+                                  msg.sender === 'system' &&
+                                  /human support|human mode|escalat|forwarded/i.test(
+                                    msg.text
+                                  );
+                                if (isEscBanner) passedEscalation = true;
+                                if (msg.sender === 'system') {
+                                  return {
+                                    id: msg.id,
+                                    role: 'system',
+                                    senderName: 'System',
+                                    text: msg.text,
+                                    createdAtMs: msg.createdAtMs,
+                                    isEscalationBanner:
+                                      isEscBanner && !hasEscalationNoticeCard,
+                                  };
+                                }
+                                if (
+                                  msg.sender === 'agent' &&
+                                  (/^a_\d+_3$/.test(msg.id) ||
+                                    (passedEscalation &&
+                                      /forwarded to our human support|escalated the conversation to human support/i.test(
+                                        msg.text
+                                      )))
+                                ) {
+                                  return {
+                                    id: msg.id,
+                                    role: 'system',
+                                    senderName: 'System',
+                                    text: msg.text,
+                                    createdAtMs: msg.createdAtMs,
+                                    isEscalationCard: true,
+                                  };
+                                }
+                                if (msg.sender === 'visitor') {
+                                  return {
+                                    id: msg.id,
+                                    role: 'visitor',
+                                    senderName:
+                                      msg.senderName && msg.senderName !== 'Website Visitor'
+                                        ? msg.senderName
+                                        : 'User',
+                                    text: msg.text,
+                                    createdAtMs: msg.createdAtMs,
+                                  };
+                                }
+                                const isHumanAgentReply =
+                                  msg.id.startsWith('agent_') ||
+                                  (passedEscalation &&
+                                    msg.senderName !== 'Bot' &&
+                                    msg.senderName !== agent.name);
+                                return {
+                                  id: msg.id,
+                                  role: isHumanAgentReply ? 'human' : 'bot',
+                                  senderName: isHumanAgentReply
+                                    ? msg.senderName || user?.fullName || 'Human Agent'
+                                    : 'Bot',
+                                  text: msg.text,
+                                  createdAtMs: msg.createdAtMs,
+                                };
+                              });
+                            }
+
+                            const raw = (activeSelectedCall.transcript || '').trim();
+                            if (!raw) return [];
+                            const baseMs = activeSelectedCall.createdAtMs || Date.now();
+                            const blocks = raw.split(/\n\s*\n/);
+                            const entries: ThreadEntry[] = [];
+                            let idx = 0;
+                            for (const block of blocks) {
+                              const lines = block.split(/\r?\n/);
+                              for (const line of lines) {
+                                const trimmedLine = line.trim();
+                                if (!trimmedLine) continue;
+                                const visitorMatch = trimmedLine.match(
+                                  /^(?:Visitor|User|Customer)\s*:\s*(.*)$/i
+                                );
+                                const botMatch = trimmedLine.match(
+                                  /^(?:Agent|Assistant|AI|Bot|Support)\s*:\s*(.*)$/i
+                                );
+                                const namedBotPrefix = `${agent.name}:`;
+                                if (visitorMatch) {
+                                  entries.push({
+                                    id: `tr_${idx}`,
+                                    role: 'visitor',
+                                    senderName: 'User',
+                                    text: visitorMatch[1].trim(),
+                                    createdAtMs: baseMs + idx * 1000,
+                                  });
+                                } else if (botMatch) {
+                                  entries.push({
+                                    id: `tr_${idx}`,
+                                    role: 'bot',
+                                    senderName: 'Bot',
+                                    text: botMatch[1].trim(),
+                                    createdAtMs: baseMs + idx * 1000,
+                                  });
+                                } else if (
+                                  trimmedLine
+                                    .toLowerCase()
+                                    .startsWith(namedBotPrefix.toLowerCase())
+                                ) {
+                                  entries.push({
+                                    id: `tr_${idx}`,
+                                    role: 'bot',
+                                    senderName: 'Bot',
+                                    text: trimmedLine.slice(namedBotPrefix.length).trim(),
+                                    createdAtMs: baseMs + idx * 1000,
+                                  });
+                                } else if (entries.length > 0) {
+                                  entries[entries.length - 1].text += `\n${trimmedLine}`;
+                                } else {
+                                  entries.push({
+                                    id: `tr_${idx}`,
+                                    role: 'bot',
+                                    senderName: 'Bot',
+                                    text: trimmedLine,
+                                    createdAtMs: baseMs + idx * 1000,
+                                  });
+                                }
+                                idx += 1;
+                              }
+                            }
+                            return entries;
+                          };
+
+                          const threadEntries = buildThreadEntries();
+                          const matchedVisitorLead = agentLeads.find(
+                            (lead) =>
+                              lead.id === activeSelectedCall.id ||
+                              (activeSelectedCall.callerName &&
+                                activeSelectedCall.callerName !== 'Anonymous' &&
+                                lead.visitorName.toLowerCase() ===
+                                  activeSelectedCall.callerName.toLowerCase())
+                          );
+                          const activeVisitorEmail =
+                            matchedVisitorLead?.visitorEmail || '';
+
+                          const handleExportSingleConversation = () => {
+                            const rows = [
+                              ['Sender', 'Message', 'Timestamp'],
+                              ...threadEntries.map((entry) => [
+                                entry.senderName,
+                                entry.text,
+                                new Date(entry.createdAtMs).toISOString(),
+                              ]),
+                            ];
+                            const csv = rows
+                              .map((r) =>
+                                r
+                                  .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+                                  .join(',')
+                              )
+                              .join('\n');
+                            const blob = new Blob([csv], {
+                              type: 'text/csv;charset=utf-8;',
+                            });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `conversation-${activeSelectedCall.id}.csv`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                            pushToast({
+                              title: 'Transcript exported',
+                              variant: 'success',
+                            });
+                          };
+
+                          const handleAddTagToActive = (e: React.FormEvent) => {
+                            e.preventDefault();
+                            const tagVal = chatNewTag.trim();
+                            if (!tagVal) return;
+                            setChatTagsById((prev) => {
+                              const existing = prev[activeSelectedCall.id] || [];
+                              if (existing.includes(tagVal)) return prev;
+                              return {
+                                ...prev,
+                                [activeSelectedCall.id]: [...existing, tagVal],
+                              };
+                            });
+                            setChatNewTag('');
+                            setChatTagPopoverOpen(false);
+                          };
+
+                          const handleRemoveTagFromActive = (tagToRemove: string) => {
+                            setChatTagsById((prev) => ({
+                              ...prev,
+                              [activeSelectedCall.id]: (
+                                prev[activeSelectedCall.id] || []
+                              ).filter((t) => t !== tagToRemove),
+                            }));
+                          };
+
+                          const handleSaveEditedMessage = async (msgId: string) => {
+                            const trimmed = editingMsgText.trim();
+                            if (!trimmed || savingEditedMsg) return;
+                            setSavingEditedMsg(true);
+                            try {
+                              await editEscalationMessage(
+                                activeSelectedCall.id,
+                                msgId,
+                                trimmed
+                              );
+                              setEditingMsgId(null);
+                              setEditingMsgText('');
+                              pushToast({
+                                title: 'Message updated',
+                                variant: 'success',
+                              });
+                            } catch (err) {
+                              pushToast({
+                                title: 'Unable to edit message',
+                                description:
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Failed to update message.',
+                                variant: 'error',
+                              });
+                            } finally {
+                              setSavingEditedMsg(false);
+                            }
+                          };
+
+                          const handleDeleteActiveConversation = async () => {
+                            setChatMoreMenuOpen(false);
+                            const targetId = activeSelectedCall.id;
+                            if (activeSelectedCall.isEscalated) {
+                              try {
+                                await deleteEscalationSession(targetId);
+                              } catch (err) {
+                                pushToast({
+                                  title: 'Delete failed',
+                                  description:
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Unable to delete conversation.',
+                                  variant: 'error',
+                                });
+                                return;
+                              }
+                            }
+                            setChatDeletedIds((prev) => [...prev, targetId]);
+                            setSelectedCall(null);
+                            pushToast({
+                              title: 'Conversation deleted',
+                              variant: 'success',
+                            });
+                          };
+
+                          return (
+                            <>
+                              {(chatTagPopoverOpen || chatMoreMenuOpen) && (
+                                <div
+                                  className="fixed inset-0 z-20"
+                                  onClick={() => {
+                                    setChatTagPopoverOpen(false);
+                                    setChatMoreMenuOpen(false);
+                                  }}
+                                />
+                              )}
+
+                              {/* Header Bar (Element 1) */}
+                              <div className="flex h-16 shrink-0 flex-row items-center justify-between gap-4 bg-white p-4 xl:flex-row xl:items-center xl:justify-between">
+                                <div className="flex items-center gap-3 truncate">
+                                  <div className="group relative z-10 flex items-center lg:hidden">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedCall(null)}
+                                      className="inline-flex items-center justify-center text-gray-500 transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600"
+                                      aria-label="Back"
+                                    >
+                                      <svg
+                                        aria-hidden="true"
+                                        className="h-5 w-5"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="currentColor"
+                                        viewBox="0 0 256 256"
+                                      >
+                                        <path d="M228,128a12,12,0,0,1-12,12H69l51.52,51.51a12,12,0,0,1-17,17l-72-72a12,12,0,0,1,0-17l72-72a12,12,0,0,1,17,17L69,116H216A12,12,0,0,1,228,128Z" />
+                                      </svg>
+                                      <span className="sr-only">Back</span>
+                                    </button>
+                                    <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 -bottom-10 left-1/2 rounded-md px-3 py-2 group-hover:scale-100">
+                                      Back
+                                    </span>
+                                  </div>
+
+                                  <span className="h-8 w-8 shrink-0 items-center justify-center bg-blue-50 transition-all duration-150 rounded-full group-hover:bg-blue-100 max-lg:hidden lg:inline-flex">
+                                    <img
+                                      className="h-5 w-5"
+                                      src="https://b-cdn.sitegpt.ai/images/user-icon.png"
+                                      alt=""
+                                    />
+                                  </span>
+
+                                  <div className="flex flex-col gap-0.5 overflow-x-hidden">
+                                    <div className="flex items-center gap-2">
+                                      {editingChatId === activeSelectedCall.id ? (
+                                        <input
+                                          type="text"
+                                          value={editingChatTitle}
+                                          onChange={(e) => setEditingChatTitle(e.target.value)}
+                                          onBlur={() => {
+                                            if (editingChatTitle.trim()) {
+                                              setChatTitleOverrides((prev) => ({
+                                                ...prev,
+                                                [activeSelectedCall.id]: editingChatTitle.trim(),
+                                              }));
+                                            }
+                                            setEditingChatId(null);
+                                          }}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                              if (editingChatTitle.trim()) {
+                                                setChatTitleOverrides((prev) => ({
+                                                  ...prev,
+                                                  [activeSelectedCall.id]:
+                                                    editingChatTitle.trim(),
+                                                }));
+                                              }
+                                              setEditingChatId(null);
+                                            } else if (e.key === 'Escape') {
+                                              setEditingChatId(null);
+                                            }
+                                          }}
+                                          autoFocus
+                                          className="w-44 rounded-md border border-blue-500 px-2 py-0.5 text-sm font-semibold text-gray-900 outline-none"
+                                        />
+                                      ) : (
+                                        <>
+                                          <p className="truncate text-lg font-semibold text-gray-900">
+                                            {activeTitle}
+                                          </p>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setEditingChatId(activeSelectedCall.id);
+                                              setEditingChatTitle(activeTitle);
+                                            }}
+                                            className="shrink-0 text-gray-400 hover:text-blue-600"
+                                            aria-label="Edit title"
+                                          >
+                                            <svg
+                                              className="h-4 w-4"
+                                              xmlns="http://www.w3.org/2000/svg"
+                                              fill="currentColor"
+                                              viewBox="0 0 256 256"
+                                            >
+                                              <path d="M230.14,70.54,185.46,25.85a20,20,0,0,0-28.29,0L33.86,149.17A19.85,19.85,0,0,0,28,163.31V208a20,20,0,0,0,20,20H92.69a19.86,19.86,0,0,0,14.14-5.86L230.14,98.82a20,20,0,0,0,0-28.28ZM91,204H52V165l84-84,39,39ZM192,103,153,64l18.34-18.34,39,39Z" />
+                                            </svg>
+                                          </button>
+                                        </>
+                                      )}
+                                    </div>
+
+                                    <div className="flex min-w-0 items-center gap-2">
+                                      <span
+                                        title={`Started on Website${
+                                          activeSelectedCall.sourceDomain
+                                            ? ` (${activeSelectedCall.sourceDomain})`
+                                            : ''
+                                        }`}
+                                        className="inline-flex shrink-0 items-center gap-1 bg-white text-xs font-medium text-gray-700 ring-1 ring-inset ring-gray-950/10 rounded-full py-0.5 pl-1.5 pr-2 max-sm:hidden"
+                                      >
+                                        <svg
+                                          aria-hidden="true"
+                                          className="shrink-0 text-gray-500 h-3.5 w-3.5"
+                                          xmlns="http://www.w3.org/2000/svg"
+                                          fill="currentColor"
+                                          viewBox="0 0 256 256"
+                                        >
+                                          <path d="M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm87.62,96H175.79C174,83.49,159.94,57.67,148.41,42.4A88.19,88.19,0,0,1,215.62,120ZM96.23,136h63.54c-2.31,41.61-22.23,67.11-31.77,77C118.45,203.1,98.54,177.6,96.23,136Zm0-16C98.54,78.39,118.46,52.89,128,43c9.55,9.93,29.46,35.43,31.77,77Zm11.36-77.6C96.06,57.67,82,83.49,80.21,120H40.37A88.19,88.19,0,0,1,107.59,42.4ZM40.37,136H80.21c1.82,36.51,15.85,62.33,27.38,77.6A88.19,88.19,0,0,1,40.37,136Zm108,77.6c11.53-15.27,25.56-41.09,27.38-77.6h39.84A88.19,88.19,0,0,1,148.41,213.6Z" />
+                                        </svg>
+                                        Website
+                                      </span>
+
+                                      {activeSelectedCall.isEscalated && (
+                                        <span
+                                          title={
+                                            activeSelectedCall.escalationStatus === 'open'
+                                              ? 'Escalated'
+                                              : activeSelectedCall.escalationStatus === 'closed'
+                                                ? 'Resolved'
+                                                : 'AI Mode'
+                                          }
+                                          className={`inline-flex min-w-0 items-center gap-1 text-xs font-medium ring-1 ring-inset rounded-full px-2 py-0.5 max-sm:hidden ${
+                                            activeSelectedCall.escalationStatus === 'open'
+                                              ? 'bg-amber-50 text-amber-700 ring-amber-600/20'
+                                              : activeSelectedCall.escalationStatus === 'closed'
+                                                ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20'
+                                                : 'bg-blue-50 text-blue-700 ring-blue-600/20'
+                                          }`}
+                                        >
+                                          {activeSelectedCall.escalationStatus === 'open'
+                                            ? 'Escalated'
+                                            : activeSelectedCall.escalationStatus === 'closed'
+                                              ? 'Resolved'
+                                              : 'AI Mode'}
+                                        </span>
+                                      )}
+
+                                      {isImportant && (
+                                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20 max-sm:hidden">
+                                          Important
+                                        </span>
+                                      )}
+
+                                      {isLocked && (
+                                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 ring-1 ring-inset ring-gray-300 max-sm:hidden">
+                                          <Lock className="h-3 w-3" aria-hidden="true" />
+                                          Locked
+                                        </span>
+                                      )}
+
+                                      {activeTags.map((tag) => (
+                                        <span
+                                          key={tag}
+                                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20 max-sm:hidden"
+                                        >
+                                          <span>{tag}</span>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleRemoveTagFromActive(tag)}
+                                            aria-label={`Remove tag ${tag}`}
+                                            className="hover:text-blue-900"
+                                          >
+                                            <X className="h-2.5 w-2.5" />
+                                          </button>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex shrink-0 items-center gap-2">
+                                  {/* Add Tags */}
+                                  <div className="group relative z-30 flex items-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setChatTagPopoverOpen((prev) => !prev);
+                                        setChatMoreMenuOpen(false);
+                                      }}
+                                      aria-label="Add tags"
+                                      className={`inline-flex items-center justify-center transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600 ${
+                                        activeTags.length > 0 ? 'text-blue-600' : 'text-gray-500'
+                                      }`}
+                                    >
+                                      <svg
+                                        className="h-5 w-5"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="currentColor"
+                                        viewBox="0 0 256 256"
+                                      >
+                                        <path d="M246.15,133.18,146.83,33.86A19.85,19.85,0,0,0,132.69,28H40A12,12,0,0,0,28,40v92.69a19.85,19.85,0,0,0,5.86,14.14l99.32,99.32a20,20,0,0,0,28.28,0l84.69-84.69A20,20,0,0,0,246.15,133.18Zm-98.83,93.17L52,131V52h79l95.32,95.32ZM104,88A16,16,0,1,1,88,72,16,16,0,0,1,104,88Z" />
+                                      </svg>
+                                    </button>
+                                    <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 -bottom-10 left-1/2 rounded-md px-3 py-2 group-hover:scale-100">
+                                      Add Tags
+                                    </span>
+
+                                    {chatTagPopoverOpen && (
+                                      <form
+                                        onSubmit={handleAddTagToActive}
+                                        className="absolute right-0 top-10 z-30 w-60 rounded-lg border border-gray-200 bg-white p-3 shadow-xl"
+                                      >
+                                        <p className="text-xs font-semibold text-gray-900">
+                                          Add tag to conversation
+                                        </p>
+                                        <div className="mt-2 flex items-center gap-1.5">
+                                          <input
+                                            type="text"
+                                            value={chatNewTag}
+                                            onChange={(e) => setChatNewTag(e.target.value)}
+                                            placeholder="e.g. billing, vip"
+                                            className="min-w-0 flex-1 rounded-md border border-gray-300 px-2.5 py-1.5 text-xs text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+                                            autoFocus
+                                          />
+                                          <button
+                                            type="submit"
+                                            className="rounded-md bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                                          >
+                                            Add
+                                          </button>
+                                        </div>
+                                      </form>
+                                    )}
+                                  </div>
+
+                                  {/* Mark as Important */}
+                                  <div className="group relative z-10 flex items-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const nextImportant = !isImportant;
+                                        setChatImportantIds((prev) =>
+                                          nextImportant
+                                            ? [...prev, activeSelectedCall.id]
+                                            : prev.filter((id) => id !== activeSelectedCall.id)
+                                        );
+                                        pushToast({
+                                          title: nextImportant
+                                            ? 'Marked as important'
+                                            : 'Removed from important',
+                                          variant: 'success',
+                                        });
+                                      }}
+                                      className={`inline-flex items-center justify-center transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 ${
+                                        isImportant ? 'text-amber-500' : 'text-gray-500'
+                                      }`}
+                                    >
+                                      <span className="sr-only">Mark as Important</span>
+                                      <svg
+                                        aria-hidden="true"
+                                        className="h-5 w-5"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="currentColor"
+                                        viewBox="0 0 256 256"
+                                      >
+                                        <path d="M243,96.05a20,20,0,0,0-17.26-13.72l-57-4.93-22.3-53.14h0a20,20,0,0,0-36.82,0L87.29,77.4l-57,4.93A20,20,0,0,0,18.87,117.4l43.32,37.8-13,56.24A20,20,0,0,0,79,233.1l49-29.76,49,29.76a20,20,0,0,0,29.8-21.66l-13-56.24,43.32-37.8A20,20,0,0,0,243,96.05Zm-66.75,42.62a20,20,0,0,0-6.35,19.63l11.39,49.32-42.94-26.08a19.9,19.9,0,0,0-20.7,0L74.71,207.62,86.1,158.3a20,20,0,0,0-6.35-19.63L41.66,105.44,91.8,101.1a19.92,19.92,0,0,0,16.69-12.19L128,42.42l19.51,46.49A19.92,19.92,0,0,0,164.2,101.1l50.14,4.34Z" />
+                                      </svg>
+                                    </button>
+                                    <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 -bottom-10 left-1/2 rounded-md px-3 py-2 group-hover:scale-100">
+                                      {isImportant ? 'Remove Important' : 'Mark as Important'}
+                                    </span>
+                                  </div>
+
+                                  {/* Release to AI / Take over the chat */}
+                                  {(() => {
+                                    const isInHumanMode = Boolean(
+                                      activeSelectedCall.isEscalated &&
+                                        activeSelectedCall.escalationStatus === 'open'
+                                    );
+                                    return (
+                                      <div className="group relative z-10 flex items-center">
+                                        <button
+                                          type="button"
+                                          disabled={updatingEscalationStatus}
+                                          onClick={() =>
+                                            isInHumanMode
+                                              ? void handleEscalationStatusAction(
+                                                  'ai_resumed',
+                                                  agent.widgetConfig?.chatMessage?.switchedToAI?.trim() ||
+                                                    'Conversation switched back to AI mode'
+                                                )
+                                              : void handleEscalationStatusAction(
+                                                  'open',
+                                                  'Conversation taken over by human support'
+                                                )
+                                          }
+                                          className={`inline-flex items-center justify-center transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 ${
+                                            isInHumanMode ? 'text-blue-600' : 'text-gray-500'
+                                          }`}
+                                        >
+                                          <span className="sr-only">
+                                            {isInHumanMode ? 'Release to AI' : 'Take over the chat'}
+                                          </span>
+                                          <svg
+                                            aria-hidden="true"
+                                            className="h-5 w-5"
+                                            xmlns="http://www.w3.org/2000/svg"
+                                            fill="currentColor"
+                                            viewBox="0 0 256 256"
+                                          >
+                                            <path d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z" />
+                                          </svg>
+                                        </button>
+                                        <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 -bottom-10 left-1/2 rounded-md px-3 py-2 group-hover:scale-100">
+                                          {isInHumanMode ? 'Release to AI' : 'Take over the chat'}
+                                        </span>
+                                      </div>
+                                    );
+                                  })()}
+
+                                  {/* Mark as Resolved */}
+                                  <div className="group relative z-10 flex items-center">
+                                    <button
+                                      type="button"
+                                      disabled={updatingEscalationStatus}
+                                      onClick={() => {
+                                        if (activeSelectedCall.isEscalated) {
+                                          if (activeSelectedCall.escalationStatus === 'closed') {
+                                            void handleEscalationStatusAction('open');
+                                          } else {
+                                            void handleEscalationStatusAction(
+                                              'closed',
+                                              'Conversation marked as resolved by human support'
+                                            );
+                                          }
+                                        } else {
+                                          pushToast({
+                                            title: 'Marked as resolved',
+                                            variant: 'success',
+                                          });
+                                        }
+                                      }}
+                                      className={`inline-flex items-center justify-center transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 ${
+                                        activeSelectedCall.escalationStatus === 'closed'
+                                          ? 'text-emerald-600'
+                                          : 'text-gray-500'
+                                      }`}
+                                    >
+                                      <span className="sr-only">
+                                        {activeSelectedCall.escalationStatus === 'closed'
+                                          ? 'Reopen Conversation'
+                                          : 'Mark as Resolved'}
+                                      </span>
+                                      <svg
+                                        aria-hidden="true"
+                                        className="h-5 w-5"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="currentColor"
+                                        viewBox="0 0 256 256"
+                                      >
+                                        <path d="M149.61,85.71l-89.6,88a8,8,0,0,1-11.22,0L10.39,136a8,8,0,1,1,11.22-11.41L54.4,156.79l84-82.5a8,8,0,1,1,11.22,11.42Zm96.1-11.32a8,8,0,0,0-11.32-.1l-84,82.5-18.83-18.5a8,8,0,0,0-11.21,11.42l24.43,24a8,8,0,0,0,11.22,0l89.6-88A8,8,0,0,0,245.71,74.39Z" />
+                                      </svg>
+                                    </button>
+                                    <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 -bottom-10 left-1/2 rounded-md px-3 py-2 group-hover:scale-100">
+                                      {activeSelectedCall.escalationStatus === 'closed'
+                                        ? 'Reopen Conversation'
+                                        : 'Mark as Resolved'}
+                                    </span>
+                                  </div>
+
+                                  {/* Export Chat History */}
+                                  <div className="group relative z-10 flex items-center">
+                                    <button
+                                      type="button"
+                                      onClick={handleExportSingleConversation}
+                                      className="inline-flex items-center justify-center text-gray-500 transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600"
+                                    >
+                                      <span className="sr-only">Export Chat History</span>
+                                      <svg
+                                        aria-hidden="true"
+                                        className="h-5 w-5"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="currentColor"
+                                        viewBox="0 0 256 256"
+                                      >
+                                        <path d="M224,152v56a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v56H208V152a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,132.69V40a8,8,0,0,0-16,0v92.69L93.66,106.34a8,8,0,0,0-11.32,11.32Z" />
+                                      </svg>
+                                    </button>
+                                    <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 -bottom-10 left-1/2 rounded-md px-3 py-2 group-hover:scale-100">
+                                      Export Chat History
+                                    </span>
+                                  </div>
+
+                                  {/* More Options */}
+                                  <div className="group relative z-30 flex items-center">
+                                    <div className="relative">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setChatMoreMenuOpen((prev) => !prev);
+                                          setChatTagPopoverOpen(false);
+                                        }}
+                                        id="menu-button"
+                                        aria-haspopup="true"
+                                        aria-expanded={chatMoreMenuOpen}
+                                        className="inline-flex cursor-pointer appearance-none items-center justify-center text-gray-500 transition-all duration-150 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600"
+                                      >
+                                        <span className="sr-only">More Options</span>
+                                        <svg
+                                          aria-hidden="true"
+                                          className="h-5 w-5"
+                                          xmlns="http://www.w3.org/2000/svg"
+                                          fill="currentColor"
+                                          viewBox="0 0 256 256"
+                                        >
+                                          <path d="M156,128a28,28,0,1,1-28-28A28,28,0,0,1,156,128ZM48,100a28,28,0,1,0,28,28A28,28,0,0,0,48,100Zm160,0a28,28,0,1,0,28,28A28,28,0,0,0,208,100Z" />
+                                        </svg>
+                                      </button>
+
+                                      {chatMoreMenuOpen && (
+                                        <div className="absolute z-30 divide-gray-200 whitespace-nowrap bg-white shadow-xl right-0 top-8 mt-1.5 divide-y rounded-lg border border-gray-200">
+                                          <div className="py-1">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const nextLocked = !isLocked;
+                                                setChatLockedIds((prev) =>
+                                                  nextLocked
+                                                    ? [...prev, activeSelectedCall.id]
+                                                    : prev.filter(
+                                                        (id) => id !== activeSelectedCall.id
+                                                      )
+                                                );
+                                                setChatMoreMenuOpen(false);
+                                                pushToast({
+                                                  title: nextLocked
+                                                    ? 'Conversation locked'
+                                                    : 'Conversation unlocked',
+                                                  description: nextLocked
+                                                    ? 'The visitor cannot switch to the AI.'
+                                                    : 'Visitor can choose to switch back to AI.',
+                                                  variant: 'success',
+                                                });
+                                              }}
+                                              className="flex w-full items-center gap-3 text-sm font-medium text-gray-600 transition-all duration-150 px-4 py-2 text-left hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                              <svg
+                                                aria-hidden="true"
+                                                className="h-4 w-4 shrink-0"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                fill="currentColor"
+                                                viewBox="0 0 256 256"
+                                              >
+                                                <path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z" />
+                                              </svg>
+                                              <span>
+                                                <span className="block">
+                                                  {isLocked
+                                                    ? 'Unlock conversation'
+                                                    : 'Lock conversation'}
+                                                </span>
+                                                <span className="block text-xs font-normal text-gray-500">
+                                                  The visitor cannot switch to the AI.
+                                                </span>
+                                              </span>
+                                            </button>
+
+                                            <button
+                                              type="button"
+                                              onClick={async () => {
+                                                setChatMoreMenuOpen(false);
+                                                if (activeSelectedCall.isEscalated) {
+                                                  await markEscalationUnread(
+                                                    activeSelectedCall.id
+                                                  ).catch(() => {});
+                                                }
+                                                pushToast({
+                                                  title: 'Marked as unread',
+                                                  variant: 'success',
+                                                });
+                                              }}
+                                              className="flex w-full items-center gap-3 text-sm font-medium text-gray-600 transition-all duration-150 px-4 py-2 hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                              <svg
+                                                aria-hidden="true"
+                                                className="h-4 w-4 shrink-0"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                fill="currentColor"
+                                                viewBox="0 0 256 256"
+                                              >
+                                                <path d="M220,132v76a20,20,0,0,1-20,20H48a20,20,0,0,1-20-20V56A20,20,0,0,1,48,36h76a12,12,0,0,1,0,24H52V204H196V132a12,12,0,0,1,24,0Zm16-72a40,40,0,1,1-40-40A40,40,0,0,1,236,60Zm-24,0a16,16,0,1,0-16,16A16,16,0,0,0,212,60Z" />
+                                              </svg>
+                                              <span>Mark as unread</span>
+                                            </button>
+
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setChatMoreMenuOpen(false);
+                                                const url = `${window.location.origin}/agents/${agent.id}?tab=logs&chat=${activeSelectedCall.id}`;
+                                                navigator.clipboard?.writeText(url);
+                                                pushToast({
+                                                  title: 'Conversation link copied',
+                                                  variant: 'success',
+                                                });
+                                              }}
+                                              className="flex w-full items-center gap-3 text-sm font-medium text-gray-600 transition-all duration-150 px-4 py-2 hover:bg-gray-100 hover:text-gray-900"
+                                            >
+                                              <svg
+                                                aria-hidden="true"
+                                                className="h-4 w-4 shrink-0"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                fill="currentColor"
+                                                viewBox="0 0 256 256"
+                                              >
+                                                <path d="M180,64H40A12,12,0,0,0,28,76V216a12,12,0,0,0,12,12H180a12,12,0,0,0,12-12V76A12,12,0,0,0,180,64ZM168,204H52V88H168ZM228,40V180a12,12,0,0,1-24,0V52H76a12,12,0,0,1,0-24H216A12,12,0,0,1,228,40Z" />
+                                              </svg>
+                                              Copy Link
+                                            </button>
+
+                                            <Link
+                                              href={`/agents/${agent.id}/chat`}
+                                              onClick={() => setChatMoreMenuOpen(false)}
+                                              className="flex items-center gap-3 text-sm font-medium text-gray-600 transition-all duration-150 px-4 py-2 hover:bg-gray-100 hover:text-gray-900"
+                                            >
+                                              <svg
+                                                aria-hidden="true"
+                                                className="h-4 w-4 shrink-0"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                fill="currentColor"
+                                                viewBox="0 0 256 256"
+                                              >
+                                                <path d="M228,104a12,12,0,0,1-24,0V69l-59.51,59.51a12,12,0,0,1-17-17L187,52H152a12,12,0,0,1,0-24h64a12,12,0,0,1,12,12Zm-44,24a12,12,0,0,0-12,12v64H52V84h64a12,12,0,0,0,0-24H48A20,20,0,0,0,28,80V208a20,20,0,0,0,20,20H176a20,20,0,0,0,20-20V140A12,12,0,0,0,184,128Z" />
+                                              </svg>
+                                              Open as User
+                                            </Link>
+
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const key =
+                                                  activeSelectedCall.sourceDomain ||
+                                                  activeSelectedCall.id;
+                                                const nextBlocked = !isBlockedIp;
+                                                setChatBlockedIps((prev) =>
+                                                  nextBlocked
+                                                    ? [...prev, key]
+                                                    : prev.filter((item) => item !== key)
+                                                );
+                                                setChatMoreMenuOpen(false);
+                                                pushToast({
+                                                  title: nextBlocked
+                                                    ? 'Visitor blocked'
+                                                    : 'Visitor unblocked',
+                                                  variant: 'success',
+                                                });
+                                              }}
+                                              className="flex w-full items-center gap-3 text-sm font-medium text-gray-600 transition-all duration-150 px-4 py-2 text-left hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                              <svg
+                                                aria-hidden="true"
+                                                className="h-4 w-4 shrink-0"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                fill="currentColor"
+                                                viewBox="0 0 256 256"
+                                              >
+                                                <path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm84,108a83.6,83.6,0,0,1-16.75,50.28L77.72,60.75A84,84,0,0,1,212,128ZM44,128A83.6,83.6,0,0,1,60.75,77.72L178.28,195.25A84,84,0,0,1,44,128Z" />
+                                              </svg>
+                                              {isBlockedIp
+                                                ? 'Unblock this IP address'
+                                                : 'Block this IP address'}
+                                            </button>
+                                          </div>
+
+                                          <div className="py-1">
+                                            <button
+                                              type="button"
+                                              onClick={() => void handleDeleteActiveConversation()}
+                                              className="flex w-full items-center gap-3 text-sm font-medium text-red-600 transition-all duration-150 px-4 py-2 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                              <svg
+                                                aria-hidden="true"
+                                                className="h-4 w-4 shrink-0"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                fill="currentColor"
+                                                viewBox="0 0 256 256"
+                                              >
+                                                <path d="M216,48H180V36A28,28,0,0,0,152,8H104A28,28,0,0,0,76,36V48H40a12,12,0,0,0,0,24h4V208a20,20,0,0,0,20,20H192a20,20,0,0,0,20-20V72h4a12,12,0,0,0,0-24ZM100,36a4,4,0,0,1,4-4h48a4,4,0,0,1,4,4V48H100Zm88,168H68V72H188ZM116,104v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Z" />
+                                              </svg>
+                                              <span>Delete Conversation</span>
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                    {!chatMoreMenuOpen && (
+                                      <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 -bottom-10 left-1/2 rounded-md px-3 py-2 group-hover:scale-100">
+                                        More Options
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="h-6 w-px bg-gray-200" />
+
+                                  <button
+                                    type="button"
+                                    onClick={() => setChatDetailsOpen(true)}
+                                    className="items-center justify-center bg-blue-50 text-sm font-semibold text-blue-600 shadow-sm ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-md px-2.5 py-1.5 hover:bg-blue-100 max-lg:hidden lg:inline-flex"
+                                  >
+                                    View Details
+                                  </button>
+
+                                  <div className="group relative z-10 items-center max-lg:flex lg:hidden">
+                                    <button
+                                      type="button"
+                                      onClick={() => setChatDetailsOpen((prev) => !prev)}
+                                      className="inline-flex items-center justify-center text-blue-600 transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600"
+                                    >
+                                      <span className="sr-only">View Details</span>
+                                      <svg
+                                        aria-hidden="true"
+                                        className="h-5 w-5"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="currentColor"
+                                        viewBox="0 0 256 256"
+                                      >
+                                        <path d="M251,123.13c-.37-.81-9.13-20.26-28.48-39.61C196.63,57.67,164,44,128,44S59.37,57.67,33.51,83.52C14.16,102.87,5.4,122.32,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212s68.63-13.66,94.48-39.51c19.36-19.35,28.12-38.79,28.49-39.61A12.08,12.08,0,0,0,251,123.13Zm-46.06,33C183.47,177.27,157.59,188,128,188s-55.47-10.73-76.91-31.88A130.36,130.36,0,0,1,29.52,128,130.45,130.45,0,0,1,51.09,99.89C72.54,78.73,98.41,68,128,68s55.46,10.73,76.91,31.89A130.36,130.36,0,0,1,226.48,128,130.45,130.45,0,0,1,204.91,156.12ZM128,84a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,84Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,148Z" />
+                                      </svg>
+                                    </button>
+                                    <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 -bottom-10 left-1/2 rounded-md px-3 py-2 group-hover:scale-100">
+                                      View Details
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Message Thread + Optional Details Drawer */}
+                              <div className="flex min-h-0 flex-1 overflow-hidden">
+                                {/* Message Thread (Element 2) */}
+                                <div className="flex flex-1 flex-col space-y-6 overflow-y-auto border-t border-gray-200 p-4 sm:p-6">
+                                  {threadEntries.length === 0 ? (
+                                    <div className="flex flex-1 items-center justify-center text-sm text-gray-500">
+                                      No messages recorded for this conversation yet.
+                                    </div>
+                                  ) : (
+                                    threadEntries.map((entry, idx) => {
+                                      const prevEntry = idx > 0 ? threadEntries[idx - 1] : null;
+                                      const currentDay = getDayLabel(entry.createdAtMs);
+                                      const prevDay = prevEntry
+                                        ? getDayLabel(prevEntry.createdAtMs)
+                                        : null;
+                                      const showDayHeader = idx === 0 || currentDay !== prevDay;
+
+                                      let precedingQuestion = 'How can you help me?';
+                                      for (let j = idx - 1; j >= 0; j -= 1) {
+                                        if (threadEntries[j].role === 'visitor') {
+                                          precedingQuestion = threadEntries[j].text;
+                                          break;
+                                        }
+                                      }
+
+                                      const showFooterAction =
+                                        entry.role === 'bot' ||
+                                        Boolean(activeSelectedCall.isEscalated);
+
+                                      const rightAlignedBubble =
+                                        entry.role === 'bot' || entry.role === 'human' ? (
+                                          <div className="flex justify-end">
+                                            <div className="max-w-xs space-y-2 sm:max-w-lg lg:max-w-4xl xl:max-w-6xl">
+                                              <div className="flex items-center gap-1.5">
+                                                <img
+                                                  className="h-6 w-6 shrink-0 object-cover rounded-full"
+                                                  src="https://b-cdn.sitegpt.ai/images/logo.svg"
+                                                  alt=""
+                                                />
+                                                <span className="text-sm font-medium text-gray-900">
+                                                  {entry.senderName}
+                                                </span>
+                                              </div>
+
+                                              <div className="group relative flex text-base font-normal text-white rounded-xl rounded-tr-sm px-4 py-3 bg-blue-600">
+                                                {entry.role === 'bot' && (
+                                                  <div className="absolute hidden bg-yellow-400 text-xs font-bold text-yellow-800 right-0 top-0 mr-2 mt-2 rounded px-1 py-0.5 group-hover:block">
+                                                    {agent.widgetConfig?.gptModel || 'GPT-4.1'}
+                                                  </div>
+                                                )}
+
+                                                {editingMsgId === entry.id ? (
+                                                  <div className="w-full space-y-2">
+                                                    <textarea
+                                                      rows={3}
+                                                      value={editingMsgText}
+                                                      onChange={(e) =>
+                                                        setEditingMsgText(e.target.value)
+                                                      }
+                                                      className="w-full min-w-[260px] rounded-lg border border-blue-300 bg-white px-2.5 py-1.5 text-sm text-gray-900 focus:outline-none"
+                                                    />
+                                                    <div className="flex items-center justify-end gap-2">
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                          setEditingMsgId(null);
+                                                          setEditingMsgText('');
+                                                        }}
+                                                        className="rounded-md bg-white/15 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/25"
+                                                      >
+                                                        Cancel
+                                                      </button>
+                                                      <button
+                                                        type="button"
+                                                        disabled={
+                                                          savingEditedMsg ||
+                                                          !editingMsgText.trim()
+                                                        }
+                                                        onClick={() =>
+                                                          void handleSaveEditedMessage(entry.id)
+                                                        }
+                                                        className="rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                                                      >
+                                                        {savingEditedMsg ? 'Saving...' : 'Save'}
+                                                      </button>
+                                                    </div>
+                                                  </div>
+                                                ) : (
+                                                  <div className="prose prose-sm whitespace-pre-wrap text-base font-normal prose-li:marker:text-current prose-invert text-white">
+                                                    {entry.text}
+                                                  </div>
+                                                )}
+                                              </div>
+
+                                              <div className="flex items-center justify-end gap-2">
+                                                {entry.role === 'bot' ? (
+                                                  <div className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 transition-all duration-150 hover:text-blue-500">
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => {
+                                                        setQnaNewQuestion(precedingQuestion);
+                                                        setQnaNewAnswer(entry.text);
+                                                        setQnaAddModalOpen(true);
+                                                      }}
+                                                      className="flex items-center gap-1 whitespace-nowrap"
+                                                    >
+                                                      <svg
+                                                        aria-hidden="true"
+                                                        className="h-4 w-4"
+                                                        xmlns="http://www.w3.org/2000/svg"
+                                                        fill="currentColor"
+                                                        viewBox="0 0 256 256"
+                                                      >
+                                                        <path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM192,108.68,147.31,64l24-24L216,84.68Z" />
+                                                      </svg>
+                                                      Incorrect? Modify bot&apos;s answer!
+                                                    </button>
+                                                  </div>
+                                                ) : (
+                                                  activeSelectedCall.isEscalated && (
+                                                    <div className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 transition-all duration-150 hover:text-blue-500">
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                          setEditingMsgId(entry.id);
+                                                          setEditingMsgText(entry.text);
+                                                        }}
+                                                        className="flex items-center gap-1 whitespace-nowrap"
+                                                      >
+                                                        <svg
+                                                          aria-hidden="true"
+                                                          className="h-4 w-4"
+                                                          xmlns="http://www.w3.org/2000/svg"
+                                                          fill="currentColor"
+                                                          viewBox="0 0 256 256"
+                                                        >
+                                                          <path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM192,108.68,147.31,64l24-24L216,84.68Z" />
+                                                        </svg>
+                                                        Edit Message
+                                                      </button>
+                                                    </div>
+                                                  )
+                                                )}
+                                                {showFooterAction && (
+                                                  <div className="h-3 w-px bg-gray-300" />
+                                                )}
+                                                <span className="block text-xs font-normal text-gray-500 text-right">
+                                                  <time
+                                                    dateTime={new Date(
+                                                      entry.createdAtMs
+                                                    ).toISOString()}
+                                                    title={new Date(
+                                                      entry.createdAtMs
+                                                    ).toLocaleString('en-US', {
+                                                      weekday: 'long',
+                                                      month: 'long',
+                                                      day: 'numeric',
+                                                      year: 'numeric',
+                                                      hour: 'numeric',
+                                                      minute: '2-digit',
+                                                      second: '2-digit',
+                                                      hour12: true,
+                                                    })}
+                                                    className="tabular-nums"
+                                                  >
+                                                    {formatRelativeOrTime(entry.createdAtMs)}
+                                                  </time>
+                                                </span>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        ) : null;
+
+                                      return (
+                                        <React.Fragment key={entry.id}>
+                                          {showDayHeader && (
+                                            <div className="relative flex items-center justify-center py-1">
+                                              <div className="absolute inset-x-0 border-t border-gray-100" />
+                                              <span className="relative bg-white px-4 text-xs font-medium text-gray-500">
+                                                {currentDay}
+                                              </span>
+                                            </div>
+                                          )}
+
+                                          {entry.role === 'system' ? (
+                                            entry.isEscalationCard ? (
+                                              <div className="py-1.5">
+                                                <div className="flex max-w-md items-start justify-center gap-2.5 bg-gray-50 mx-auto rounded-lg border border-gray-200 px-4 py-3">
+                                                  <svg
+                                                    className="h-4 w-4 shrink-0 text-gray-400 mt-0.5"
+                                                    viewBox="0 0 20 20"
+                                                    fill="currentColor"
+                                                    aria-hidden="true"
+                                                  >
+                                                    <path
+                                                      fillRule="evenodd"
+                                                      d="M10 2a6 6 0 0 0-6 6v1.5a2.5 2.5 0 0 0-2 2.45v1.1A2.95 2.95 0 0 0 4.95 16H5.5A1.5 1.5 0 0 0 7 14.5v-4A1.5 1.5 0 0 0 5.5 9v-.999A4.5 4.5 0 0 1 10 3.5a4.5 4.5 0 0 1 4.5 4.5V9A1.5 1.5 0 0 0 13 10.5v4a1.5 1.5 0 0 0 1.5 1.5h.55c.31 0 .607-.049.885-.14A2.5 2.5 0 0 1 13.5 18H11a1 1 0 1 0 0 1.5h2.5a4 4 0 0 0 3.98-3.6A2.95 2.95 0 0 0 18 13.05v-1.1a2.5 2.5 0 0 0-2-2.45V8a6 6 0 0 0-6-6Z"
+                                                      clipRule="evenodd"
+                                                    />
+                                                  </svg>
+                                                  <p className="whitespace-pre-wrap text-sm text-gray-600 text-center">
+                                                    {entry.text}
+                                                  </p>
+                                                </div>
+                                              </div>
+                                            ) : entry.isEscalationBanner ? (
+                                              <div className="space-y-4">
+                                                <div className="relative flex items-center justify-center py-2">
+                                                  <div className="absolute inset-x-0 border-t border-gray-200" />
+                                                  <span className="relative bg-white px-4 text-center text-xs font-medium text-gray-500">
+                                                    {entry.text}
+                                                  </span>
+                                                </div>
+                                                <div className="py-1.5">
+                                                  <div className="flex max-w-md items-start justify-center gap-2.5 bg-gray-50 mx-auto rounded-lg border border-gray-200 px-4 py-3">
+                                                    <svg
+                                                      className="h-4 w-4 shrink-0 text-gray-400 mt-0.5"
+                                                      viewBox="0 0 20 20"
+                                                      fill="currentColor"
+                                                      aria-hidden="true"
+                                                    >
+                                                      <path
+                                                        fillRule="evenodd"
+                                                        d="M10 2a6 6 0 0 0-6 6v1.5a2.5 2.5 0 0 0-2 2.45v1.1A2.95 2.95 0 0 0 4.95 16H5.5A1.5 1.5 0 0 0 7 14.5v-4A1.5 1.5 0 0 0 5.5 9v-.999A4.5 4.5 0 0 1 10 3.5a4.5 4.5 0 0 1 4.5 4.5V9A1.5 1.5 0 0 0 13 10.5v4a1.5 1.5 0 0 0 1.5 1.5h.55c.31 0 .607-.049.885-.14A2.5 2.5 0 0 1 13.5 18H11a1 1 0 1 0 0 1.5h2.5a4 4 0 0 0 3.98-3.6A2.95 2.95 0 0 0 18 13.05v-1.1a2.5 2.5 0 0 0-2-2.45V8a6 6 0 0 0-6-6Z"
+                                                        clipRule="evenodd"
+                                                      />
+                                                    </svg>
+                                                    <p className="whitespace-pre-wrap text-sm text-gray-600 text-center">
+                                                      Your request has been forwarded to our human support team. They will respond soon.
+                                                    </p>
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            ) : (
+                                              <div className="relative flex items-center justify-center py-1">
+                                                <div className="absolute inset-x-0 border-t border-gray-200" />
+                                                <span className="relative bg-white px-4 text-center text-xs font-medium text-gray-500">
+                                                  {entry.text}
+                                                </span>
+                                              </div>
+                                            )
+                                          ) : entry.role === 'visitor' ? (
+                                            <div className="relative max-w-xs space-y-2 sm:max-w-lg lg:max-w-4xl xl:max-w-6xl">
+                                              <div className="flex items-center gap-1.5">
+                                                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-blue-50 rounded-full">
+                                                  <span className="text-sm font-medium leading-none text-blue-600">
+                                                    {(activeTitle || entry.senderName || 'A')
+                                                      .charAt(0)
+                                                      .toUpperCase()}
+                                                  </span>
+                                                </span>
+                                                <span className="text-sm font-medium text-gray-900">
+                                                  {entry.senderName === 'Anonymous'
+                                                    ? 'User'
+                                                    : entry.senderName}
+                                                </span>
+                                              </div>
+                                              <div className="inline-flex whitespace-pre-wrap bg-gray-100 text-base font-normal text-gray-900 rounded-xl rounded-tl-sm py-3 pl-4 pr-6">
+                                                <span>
+                                                  <span>{entry.text}</span>
+                                                </span>
+                                              </div>
+                                              <span className="block text-xs font-normal text-gray-500">
+                                                <time
+                                                  dateTime={new Date(
+                                                    entry.createdAtMs
+                                                  ).toISOString()}
+                                                  title={new Date(entry.createdAtMs).toLocaleString(
+                                                    'en-US',
+                                                    {
+                                                      weekday: 'long',
+                                                      month: 'long',
+                                                      day: 'numeric',
+                                                      year: 'numeric',
+                                                      hour: 'numeric',
+                                                      minute: '2-digit',
+                                                      second: '2-digit',
+                                                      hour12: true,
+                                                    }
+                                                  )}
+                                                  className="tabular-nums"
+                                                >
+                                                  {formatRelativeOrTime(entry.createdAtMs)}
+                                                </time>
+                                              </span>
+                                            </div>
+                                          ) : (
+                                            rightAlignedBubble
+                                          )}
+                                        </React.Fragment>
+                                      );
+                                    })
+                                  )}
+                                </div>
+
+                                {chatDetailsOpen && (() => {
+                                  const detailsTitle =
+                                    chatTitleOverrides[activeSelectedCall.id] ||
+                                    (activeSelectedCall.callerName &&
+                                    activeSelectedCall.callerName !== 'Anonymous'
+                                      ? activeSelectedCall.callerName
+                                      : '-');
+                                  const totalMessagesCount = threadEntries.filter(
+                                    (e) => e.role !== 'system'
+                                  ).length;
+                                  const positiveCount = 0;
+                                  const negativeCount = 0;
+                                  const totalFeedbackCount = positiveCount + negativeCount;
+                                  const positivePct =
+                                    totalFeedbackCount > 0
+                                      ? Math.round((positiveCount / totalFeedbackCount) * 100)
+                                      : 0;
+                                  const negativePct =
+                                    totalFeedbackCount > 0
+                                      ? Math.round((negativeCount / totalFeedbackCount) * 100)
+                                      : 0;
+                                  const startedMs =
+                                    threadEntries[0]?.createdAtMs ||
+                                    activeSelectedCall.createdAtMs ||
+                                    Date.now();
+                                  const startedDate = new Date(startedMs);
+                                  const startedOnFormatted = `${startedDate.toLocaleDateString(
+                                    'en-US',
+                                    {
+                                      month: 'short',
+                                      day: 'numeric',
+                                      year: 'numeric',
+                                    }
+                                  )}, ${startedDate.toLocaleTimeString('en-US', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    hour12: true,
+                                  })}`;
+                                  const matchedLead = agentLeads.find(
+                                    (lead) =>
+                                      lead.id === activeSelectedCall.id ||
+                                      (activeSelectedCall.callerName &&
+                                        activeSelectedCall.callerName !== 'Anonymous' &&
+                                        lead.visitorName.toLowerCase() ===
+                                          activeSelectedCall.callerName.toLowerCase())
+                                  );
+                                  const rawDomain = (
+                                    activeSelectedCall.sourceDomain || ''
+                                  ).trim();
+                                  const detailsPageUrl =
+                                    matchedLead?.sourcePageUrl ||
+                                    (/^https?:\/\//i.test(rawDomain)
+                                      ? rawDomain
+                                      : rawDomain &&
+                                          !/^website(?:\s+widget)?$/i.test(rawDomain)
+                                        ? `https://${rawDomain}`
+                                        : agent.websiteUrl || '');
+                                  const contactName =
+                                    matchedLead?.visitorName ||
+                                    (activeTitle && activeTitle !== 'Anonymous'
+                                      ? activeTitle
+                                      : '-');
+
+                                  return (
+                                    <div
+                                      className="fixed z-50 bg-gray-700/75 inset-0"
+                                      role="dialog"
+                                      aria-modal="true"
+                                      aria-labelledby="slide-over-title"
+                                      onClick={() => {
+                                        setChatDetailsOpen(false);
+                                        setDetailsTagInputOpen(false);
+                                        setEditingDetailsTitle(false);
+                                      }}
+                                    >
+                                      <div className="pointer-events-none fixed flex max-w-full inset-y-0 right-0 pl-0">
+                                        <div
+                                          className="pointer-events-auto w-screen max-w-xs sm:max-w-sm md:max-w-md"
+                                          onClick={(e) => e.stopPropagation()}
+                                        >
+                                          <div className="conversation-details-sidebar flex h-full flex-col overflow-y-scroll bg-white shadow-xl">
+                                            <div className="px-4 py-3.5 sm:px-6">
+                                              <div className="flex items-center justify-between">
+                                                <h2
+                                                  className="text-base font-semibold leading-6 text-gray-900"
+                                                  id="slide-over-title"
+                                                >
+                                                  Conversation Details
+                                                </h2>
+                                                <div className="flex h-7 items-center ml-3">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                      setChatDetailsOpen(false);
+                                                      setDetailsTagInputOpen(false);
+                                                      setEditingDetailsTitle(false);
+                                                    }}
+                                                    className="bg-white text-gray-400 rounded-md hover:text-gray-500 focus:ring-2 focus:ring-blue-600"
+                                                  >
+                                                    <span className="sr-only">Close</span>
+                                                    <svg
+                                                      aria-hidden="true"
+                                                      className="h-5 w-5"
+                                                      xmlns="http://www.w3.org/2000/svg"
+                                                      fill="currentColor"
+                                                      viewBox="0 0 256 256"
+                                                    >
+                                                      <path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z" />
+                                                    </svg>
+                                                  </button>
+                                                </div>
+                                              </div>
+                                            </div>
+
+                                            <div className="space-y-6 border-t border-gray-200 px-4 py-6 sm:px-6 sm:py-8">
+                                              <div className="space-y-4">
+                                                <p className="text-sm font-medium text-gray-500">
+                                                  Tags
+                                                </p>
+                                                <div className="flex flex-wrap items-center gap-3">
+                                                  {activeTags.map((tag) => (
+                                                    <span
+                                                      key={tag}
+                                                      className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20"
+                                                    >
+                                                      <span>{tag}</span>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                          handleRemoveTagFromActive(tag)
+                                                        }
+                                                        aria-label={`Remove tag ${tag}`}
+                                                        className="text-blue-500 hover:text-blue-800"
+                                                      >
+                                                        <X className="h-3 w-3" />
+                                                      </button>
+                                                    </span>
+                                                  ))}
+
+                                                  {detailsTagInputOpen ? (
+                                                    <form
+                                                      onSubmit={(e) => {
+                                                        handleAddTagToActive(e);
+                                                        setDetailsTagInputOpen(false);
+                                                      }}
+                                                      className="inline-flex items-center gap-1.5"
+                                                    >
+                                                      <input
+                                                        type="text"
+                                                        value={chatNewTag}
+                                                        onChange={(e) =>
+                                                          setChatNewTag(e.target.value)
+                                                        }
+                                                        placeholder="Tag name"
+                                                        autoFocus
+                                                        className="w-28 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-900 focus:border-blue-600 focus:outline-none"
+                                                      />
+                                                      <button
+                                                        type="submit"
+                                                        className="rounded-md bg-blue-600 px-2 py-1 text-xs font-semibold text-white hover:bg-blue-700"
+                                                      >
+                                                        Add
+                                                      </button>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                          setDetailsTagInputOpen(false);
+                                                          setChatNewTag('');
+                                                        }}
+                                                        className="rounded-md px-1.5 py-1 text-xs text-gray-500 hover:bg-gray-100"
+                                                      >
+                                                        Cancel
+                                                      </button>
+                                                    </form>
+                                                  ) : (
+                                                    <button
+                                                      type="button"
+                                                      onClick={() =>
+                                                        setDetailsTagInputOpen(true)
+                                                      }
+                                                      className="inline-flex items-center gap-x-1.5 border-dashed text-xs font-medium text-gray-600 transition-all duration-150 rounded-md border border-gray-300 px-2 py-1 hover:bg-gray-100 hover:text-gray-900"
+                                                    >
+                                                      <svg
+                                                        aria-hidden="true"
+                                                        className="h-4 w-4"
+                                                        xmlns="http://www.w3.org/2000/svg"
+                                                        fill="currentColor"
+                                                        viewBox="0 0 256 256"
+                                                      >
+                                                        <path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z" />
+                                                      </svg>
+                                                      Add tags
+                                                    </button>
+                                                  )}
+                                                </div>
+                                              </div>
+
+                                              <hr className="border-gray-200" />
+
+                                              <div className="space-y-4">
+                                                <p className="text-sm font-medium text-gray-500">
+                                                  Conversation Details
+                                                </p>
+                                                <div className="space-y-4">
+                                                  <div className="flex items-start gap-2">
+                                                    <p className="w-32 shrink-0 text-sm font-normal text-gray-500 pt-0.5">
+                                                      Title
+                                                    </p>
+                                                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                                                      {editingDetailsTitle ? (
+                                                        <input
+                                                          type="text"
+                                                          value={editingChatTitle}
+                                                          onChange={(e) =>
+                                                            setEditingChatTitle(e.target.value)
+                                                          }
+                                                          onBlur={() => {
+                                                            if (editingChatTitle.trim()) {
+                                                              setChatTitleOverrides((prev) => ({
+                                                                ...prev,
+                                                                [activeSelectedCall.id]:
+                                                                  editingChatTitle.trim(),
+                                                              }));
+                                                            }
+                                                            setEditingDetailsTitle(false);
+                                                          }}
+                                                          onKeyDown={(e) => {
+                                                            if (e.key === 'Enter') {
+                                                              if (editingChatTitle.trim()) {
+                                                                setChatTitleOverrides(
+                                                                  (prev) => ({
+                                                                    ...prev,
+                                                                    [activeSelectedCall.id]:
+                                                                      editingChatTitle.trim(),
+                                                                  })
+                                                                );
+                                                              }
+                                                              setEditingDetailsTitle(false);
+                                                            } else if (e.key === 'Escape') {
+                                                              setEditingDetailsTitle(false);
+                                                            }
+                                                          }}
+                                                          autoFocus
+                                                          className="w-full rounded-md border border-blue-500 px-2 py-0.5 text-sm font-medium text-gray-900 outline-none"
+                                                        />
+                                                      ) : (
+                                                        <>
+                                                          <p className="truncate text-sm font-medium text-gray-900">
+                                                            {detailsTitle}
+                                                          </p>
+                                                          <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                              setEditingChatTitle(
+                                                                detailsTitle === '-'
+                                                                  ? ''
+                                                                  : detailsTitle
+                                                              );
+                                                              setEditingDetailsTitle(true);
+                                                            }}
+                                                            className="shrink-0 text-gray-400 hover:text-blue-600"
+                                                            aria-label="Edit title"
+                                                          >
+                                                            <svg
+                                                              className="h-3.5 w-3.5"
+                                                              xmlns="http://www.w3.org/2000/svg"
+                                                              fill="currentColor"
+                                                              viewBox="0 0 256 256"
+                                                            >
+                                                              <path d="M230.14,70.54,185.46,25.85a20,20,0,0,0-28.29,0L33.86,149.17A19.85,19.85,0,0,0,28,163.31V208a20,20,0,0,0,20,20H92.69a19.86,19.86,0,0,0,14.14-5.86L230.14,98.82a20,20,0,0,0,0-28.28ZM91,204H52V165l84-84,39,39ZM192,103,153,64l18.34-18.34,39,39Z" />
+                                                            </svg>
+                                                          </button>
+                                                        </>
+                                                      )}
+                                                    </div>
+                                                  </div>
+
+                                                  <div className="flex items-center gap-2">
+                                                    <p className="w-32 text-sm font-normal text-gray-500">
+                                                      Total Messages
+                                                    </p>
+                                                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900 tabular-nums">
+                                                      {totalMessagesCount}
+                                                    </p>
+                                                  </div>
+
+                                                  <div className="flex items-center gap-2">
+                                                    <p className="w-32 text-sm font-normal text-gray-500">
+                                                      Positive
+                                                    </p>
+                                                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900 tabular-nums">
+                                                      {positiveCount} ({positivePct}%)
+                                                    </p>
+                                                  </div>
+
+                                                  <div className="flex items-center gap-2">
+                                                    <p className="w-32 text-sm font-normal text-gray-500">
+                                                      Negative
+                                                    </p>
+                                                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900 tabular-nums">
+                                                      {negativeCount} ({negativePct}%)
+                                                    </p>
+                                                  </div>
+
+                                                  <div className="flex items-center gap-2">
+                                                    <p className="w-32 text-sm font-normal text-gray-500">
+                                                      ID
+                                                    </p>
+                                                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900 tabular-nums">
+                                                      {activeSelectedCall.id}
+                                                    </p>
+                                                  </div>
+
+                                                  <div className="flex items-center gap-2">
+                                                    <p className="w-32 text-sm font-normal text-gray-500">
+                                                      Started On
+                                                    </p>
+                                                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900 tabular-nums">
+                                                      {startedOnFormatted}
+                                                    </p>
+                                                  </div>
+
+                                                  <div className="flex items-center gap-2">
+                                                    <p className="w-32 text-sm font-normal text-gray-500">
+                                                      Source
+                                                    </p>
+                                                    <p className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-sm font-medium text-gray-900">
+                                                      <svg
+                                                        aria-hidden="true"
+                                                        className="h-4 w-4 shrink-0 text-gray-500"
+                                                        xmlns="http://www.w3.org/2000/svg"
+                                                        fill="currentColor"
+                                                        viewBox="0 0 256 256"
+                                                      >
+                                                        <path d="M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm87.62,96H175.79C174,83.49,159.94,57.67,148.41,42.4A88.19,88.19,0,0,1,215.62,120ZM96.23,136h63.54c-2.31,41.61-22.23,67.11-31.77,77C118.45,203.1,98.54,177.6,96.23,136Zm0-16C98.54,78.39,118.46,52.89,128,43c9.55,9.93,29.46,35.43,31.77,77Zm11.36-77.6C96.06,57.67,82,83.49,80.21,120H40.37A88.19,88.19,0,0,1,107.59,42.4ZM40.37,136H80.21c1.82,36.51,15.85,62.33,27.38,77.6A88.19,88.19,0,0,1,40.37,136Zm108,77.6c11.53-15.27,25.56-41.09,27.38-77.6h39.84A88.19,88.19,0,0,1,148.41,213.6Z" />
+                                                      </svg>
+                                                      Website
+                                                    </p>
+                                                  </div>
+
+                                                  <div className="flex items-center gap-2">
+                                                    <p className="w-32 text-sm font-normal text-gray-500">
+                                                      Escalated
+                                                    </p>
+                                                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">
+                                                      {activeSelectedCall.isEscalated ? 'Yes' : 'No'}
+                                                    </p>
+                                                  </div>
+
+                                                  <div className="flex items-start gap-2">
+                                                    <p className="w-32 shrink-0 text-sm font-normal text-gray-500">
+                                                      Page URL
+                                                    </p>
+                                                    {detailsPageUrl ? (
+                                                      <a
+                                                        href={detailsPageUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="min-w-0 flex-1 break-all text-sm font-medium text-blue-600 hover:underline"
+                                                      >
+                                                        {detailsPageUrl}
+                                                      </a>
+                                                    ) : (
+                                                      <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">
+                                                        -
+                                                      </p>
+                                                    )}
+                                                  </div>
+                                                </div>
+                                              </div>
+
+                                              <hr className="border-gray-200" />
+
+                                              <div className="space-y-4">
+                                                <p className="text-sm font-medium text-gray-500">
+                                                  Contact Details
+                                                </p>
+                                                <div className="space-y-4">
+                                                  <div className="flex items-center gap-2">
+                                                    <p className="w-32 text-sm font-normal text-gray-500">
+                                                      Name
+                                                    </p>
+                                                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">
+                                                      {contactName}
+                                                    </p>
+                                                  </div>
+                                                  <div className="flex items-center gap-2">
+                                                    <p className="w-32 text-sm font-normal text-gray-500">
+                                                      Email
+                                                    </p>
+                                                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">
+                                                      {matchedLead?.visitorEmail || '-'}
+                                                    </p>
+                                                  </div>
+                                                  <div className="flex items-center gap-2">
+                                                    <p className="w-32 text-sm font-normal text-gray-500">
+                                                      Phone
+                                                    </p>
+                                                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900 tabular-nums">
+                                                      {matchedLead?.visitorPhone || '-'}
+                                                    </p>
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
+                              </div>
+
+                              {/* Bottom Reply Form (Element 3) */}
+                              <form
+                                onSubmit={(e) => void handleSendHumanReply(e)}
+                                className="bg-white border-t border-gray-200 px-4 py-3"
+                              >
+                                {activeSelectedCall.escalationStatus === 'closed' && (
+                                  <div className="mb-2 flex items-center justify-between rounded-lg bg-gray-50 px-3 py-1.5 text-xs text-gray-600">
+                                    <span>
+                                      This conversation is resolved. Sending a reply will reopen it.
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleEscalationStatusAction('open')}
+                                      className="font-semibold text-blue-600 hover:underline"
+                                    >
+                                      Reopen
+                                    </button>
+                                  </div>
+                                )}
+
+                                {replyAttachments.length > 0 && (
+                                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                                    {replyAttachments.map((file, fileIdx) => (
+                                      <span
+                                        key={`${file.name}-${fileIdx}`}
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700"
+                                      >
+                                        <Paperclip className="h-3 w-3 text-gray-400" />
+                                        <span className="max-w-[180px] truncate">{file.name}</span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setReplyAttachments((prev) =>
+                                              prev.filter((_, i) => i !== fileIdx)
+                                            )
+                                          }
+                                          aria-label={`Remove ${file.name}`}
+                                          className="text-gray-400 hover:text-gray-700"
+                                        >
+                                          <X className="h-3 w-3" />
+                                        </button>
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+
+                                <div className="relative">
+                                  <label htmlFor="human-reply-input" className="sr-only">
+                                    Reply
+                                  </label>
+                                  <textarea
+                                    id="human-reply-input"
+                                    name="answer"
+                                    value={humanReplyText}
+                                    onChange={(e) => setHumanReplyText(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        void handleSendHumanReply(e);
+                                      }
+                                    }}
+                                    placeholder="Reply as an agent..."
+                                    aria-label="Write message"
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    disabled={sendingHumanReply}
+                                    maxLength={2000}
+                                    style={{ height: '50px' }}
+                                    className="block w-full resize-y appearance-none bg-white text-base text-gray-900 caret-blue-600 rounded-xl border border-gray-300 py-3 pl-3 pr-24 placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-600 focus:border-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                  />
+
+                                  <div className="absolute flex items-center bottom-1 right-1">
+                                    <input
+                                      ref={replyFileInputRef}
+                                      type="file"
+                                      multiple
+                                      className="sr-only"
+                                      tabIndex={-1}
+                                      aria-hidden="true"
+                                      onChange={(e) => {
+                                        const files = e.target.files
+                                          ? Array.from(e.target.files)
+                                          : [];
+                                        if (files.length > 0) {
+                                          setReplyAttachments((prev) => [...prev, ...files]);
+                                        }
+                                        e.target.value = '';
+                                      }}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => replyFileInputRef.current?.click()}
+                                      aria-label="Attach files"
+                                      title="Attach files"
+                                      disabled={sendingHumanReply}
+                                      className="inline-flex items-center justify-center text-gray-500 transition-all duration-150 rounded-md p-2 hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      <svg
+                                        aria-hidden="true"
+                                        className="h-5 w-5"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="1.8"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      >
+                                        <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                                      </svg>
+                                    </button>
+                                    <button
+                                      type="submit"
+                                      disabled={
+                                        sendingHumanReply ||
+                                        (!humanReplyText.trim() && replyAttachments.length === 0)
+                                      }
+                                      aria-label="Send message"
+                                      className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-blue-600 shadow-sm transition-all duration-150 rounded-md border border-transparent p-2 hover:bg-blue-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      <svg
+                                        className="h-5 w-5"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        viewBox="0 0 24 24"
+                                        fill="currentColor"
+                                      >
+                                        <path d="m21.426 11.095-17-8A1 1 0 0 0 3.03 4.242l1.212 4.849L12 12l-7.758 2.909-1.212 4.849a.998.998 0 0 0 1.396 1.147l17-8a1 1 0 0 0 0-1.81z" />
+                                      </svg>
+                                    </button>
+                                  </div>
+                                </div>
+                              </form>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </>
+                  );
+                })()}
 
                 {activeTab === 'analytics' && (
-                  <div className="space-y-5">
-                    <div>
-                      <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-neutral-950">
-                        Analytics
-                      </h1>
-                      <p className="mt-1 text-sm text-neutral-500">
-                        Performance metrics scoped specifically to {agent.name}.
-                      </p>
+                  <div className="space-y-8">
+                    {/* Header Row */}
+                    <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+                      <div>
+                        <div className="inline-flex items-center gap-3">
+                          <h1 className="text-3xl font-bold text-gray-900">
+                            Analytics
+                          </h1>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 self-start">
+                        <button
+                          type="button"
+                          onClick={handleExportAnalyticsCsv}
+                          className="bg-white text-sm font-semibold text-gray-600 shadow-xs rounded-lg border border-gray-200 px-3 py-1.5 hover:text-gray-900"
+                        >
+                          Export CSV
+                        </button>
+                        <div className="inline-flex bg-white shadow-xs rounded-lg border border-gray-200 p-0.5">
+                          {(
+                            [
+                              { days: 7, label: 'Last 7 days' },
+                              { days: 30, label: 'Last 30 days' },
+                              { days: 90, label: 'Last 90 days' },
+                            ] as const
+                          ).map((opt) => {
+                            const active = analyticsRange === opt.days;
+                            return (
+                              <button
+                                key={opt.days}
+                                type="button"
+                                onClick={() => {
+                                  setAnalyticsRange(opt.days);
+                                  setHoveredAnalyticsBarIdx(null);
+                                }}
+                                className={
+                                  active
+                                    ? 'rounded-md px-3 py-1.5 text-sm font-semibold transition-colors duration-150 hover:text-gray-900 bg-gray-50 text-gray-900 shadow-xs ring-1 ring-inset ring-gray-200'
+                                    : 'rounded-md px-3 py-1.5 text-sm font-semibold text-gray-500 transition-colors duration-150 hover:text-gray-900'
+                                }
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                      <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
-                        <p className="text-xs font-medium text-neutral-500">
-                          Total Chats
+                    {/* 6 Metric Cards (no "New" badges) */}
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3">
+                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
+                        <p className="text-sm font-semibold text-gray-700">
+                          Conversations
                         </p>
-                        <p className="mt-2 text-2xl font-bold text-neutral-900 tabular-nums">
-                          {agentCalls.length}
-                        </p>
+                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
+                          <p className="text-3xl font-bold text-gray-900">
+                            {analyticsData.totalConversations}
+                          </p>
+                        </div>
                       </div>
-                      <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
-                        <p className="text-xs font-medium text-neutral-500">
-                          Leads Captured
+                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
+                        <p className="text-sm font-semibold text-gray-700">
+                          AI replies
                         </p>
-                        <p className="mt-2 text-2xl font-bold text-neutral-900 tabular-nums">
-                          {agentLeads.length}
-                        </p>
+                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
+                          <p className="text-3xl font-bold text-gray-900">
+                            {analyticsData.totalAiReplies}
+                          </p>
+                        </div>
                       </div>
-                      <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
-                        <p className="text-xs font-medium text-neutral-500">
-                          Avg Chat Duration
+                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
+                        <p
+                          className="text-sm font-semibold text-gray-700"
+                          title="Sum of each day's unique visitors. A returning visitor counts once per active day."
+                        >
+                          Visitors
                         </p>
-                        <p className="mt-2 text-2xl font-bold text-neutral-900 tabular-nums">
-                          {formatDuration(avgDurationSec)}
-                        </p>
+                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
+                          <p className="text-3xl font-bold text-gray-900">
+                            {analyticsData.totalVisitors}
+                          </p>
+                        </div>
                       </div>
-                      <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
-                        <p className="text-xs font-medium text-neutral-500">
-                          Knowledge Sources
+                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
+                        <p className="text-sm font-semibold text-gray-700">
+                          Leads
                         </p>
-                        <p className="mt-2 text-2xl font-bold text-neutral-900 tabular-nums">
-                          {agentKnowledge.length}
+                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
+                          <p className="text-3xl font-bold text-gray-900">
+                            {analyticsData.totalLeads}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
+                        <p className="text-sm font-semibold text-gray-700">
+                          Escalations
                         </p>
+                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
+                          <p className="text-3xl font-bold text-gray-900">
+                            {analyticsData.totalEscalations}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
+                        <p className="text-sm font-semibold text-gray-700">
+                          Positive feedback
+                        </p>
+                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
+                          <p className="text-sm font-medium text-gray-400">
+                            No ratings yet
+                          </p>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
-                      <h2 className="text-sm font-semibold text-neutral-900">
-                        Training Breakdown
-                      </h2>
-                      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
-                          <p className="text-xs text-neutral-500">Website Links</p>
-                          <p className="mt-1 text-xl font-bold text-neutral-900 tabular-nums">
-                            {linksCount}
+                    {/* Daily Chart Card */}
+                    {(() => {
+                      const metricOptions = [
+                        {
+                          key: 'widgetOpens' as const,
+                          label: 'Widget opens',
+                          heading: 'Daily widget opens',
+                        },
+                        {
+                          key: 'conversations' as const,
+                          label: 'Conversations',
+                          heading: 'Daily conversations',
+                        },
+                        {
+                          key: 'aiReplies' as const,
+                          label: 'AI replies',
+                          heading: 'Daily AI replies',
+                        },
+                        {
+                          key: 'visitors' as const,
+                          label: 'Visitors',
+                          heading: 'Daily visitors',
+                        },
+                        {
+                          key: 'leads' as const,
+                          label: 'Leads',
+                          heading: 'Daily leads',
+                        },
+                        {
+                          key: 'escalations' as const,
+                          label: 'Escalations',
+                          heading: 'Daily escalations',
+                        },
+                        {
+                          key: 'unanswered' as const,
+                          label: 'Unanswered',
+                          heading: 'Daily unanswered',
+                        },
+                      ];
+                      const activeOption =
+                        metricOptions.find(
+                          (m) => m.key === analyticsChartMetric
+                        ) || metricOptions[1];
+                      const labelStep =
+                        analyticsRange === 7
+                          ? 1
+                          : analyticsRange === 30
+                            ? 3
+                            : 10;
+
+                      return (
+                        <div className="bg-white shadow-sm rounded-xl border border-gray-200">
+                          <div className="flex flex-col gap-4 border-b border-gray-200 p-6 sm:flex-row sm:items-center sm:justify-between">
+                            <h2 className="text-lg font-semibold text-gray-900">
+                              {activeOption.heading}
+                            </h2>
+                            <div className="flex flex-wrap gap-1">
+                              {metricOptions.map((opt) => {
+                                const isActive =
+                                  analyticsChartMetric === opt.key;
+                                return (
+                                  <button
+                                    key={opt.key}
+                                    type="button"
+                                    onClick={() =>
+                                      setAnalyticsChartMetric(opt.key)
+                                    }
+                                    className={
+                                      isActive
+                                        ? 'rounded-md px-2.5 py-1 text-sm font-medium transition-colors duration-150 hover:text-gray-900 bg-blue-50 text-blue-700'
+                                        : 'rounded-md px-2.5 py-1 text-sm font-medium text-gray-500 transition-colors duration-150 hover:text-gray-900'
+                                    }
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="relative p-6 pt-4">
+                            <div
+                              className="relative flex h-[320px] flex-col pt-6"
+                              onMouseLeave={() =>
+                                setHoveredAnalyticsBarIdx(null)
+                              }
+                            >
+                              <div className="flex min-h-0 flex-1 gap-3">
+                                {/* Y-Axis */}
+                                <div className="flex w-7 shrink-0 flex-col justify-between pb-6 text-right text-xs text-[#667085] tabular-nums">
+                                  <span>{analyticsData.maxMetricValue}</span>
+                                  <span>0</span>
+                                </div>
+
+                                {/* Plot Area */}
+                                <div className="relative flex min-w-0 flex-1 flex-col">
+                                  <div className="relative flex flex-1 items-end border-t border-b border-[#f2f4f7]">
+                                    <div
+                                      className="grid h-full w-full items-end gap-1 px-1"
+                                      style={{
+                                        gridTemplateColumns: `repeat(${analyticsData.days.length}, minmax(0, 1fr))`,
+                                      }}
+                                    >
+                                      {analyticsData.days.map((day, idx) => {
+                                        const val = day[analyticsChartMetric];
+                                        const pct = Math.max(
+                                          0,
+                                          Math.min(
+                                            100,
+                                            (val /
+                                              analyticsData.maxMetricValue) *
+                                              100
+                                          )
+                                        );
+                                        const isHovered =
+                                          hoveredAnalyticsBarIdx === idx;
+                                        return (
+                                          <div
+                                            key={day.dayStart}
+                                            onMouseEnter={() =>
+                                              setHoveredAnalyticsBarIdx(idx)
+                                            }
+                                            className="relative flex h-full items-end justify-center group"
+                                          >
+                                            {isHovered && (
+                                              <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs shadow-md">
+                                                <p className="font-semibold text-gray-900">
+                                                  {day.fullDate}
+                                                </p>
+                                                <p className="mt-0.5 flex items-center gap-1.5 text-gray-600">
+                                                  <span className="inline-block h-2 w-2 rounded-full bg-[#155dee]" />
+                                                  {activeOption.label}:{' '}
+                                                  <span className="font-semibold text-gray-900 tabular-nums">
+                                                    {val}
+                                                  </span>
+                                                </p>
+                                              </div>
+                                            )}
+                                            {isHovered && (
+                                              <div className="pointer-events-none absolute inset-y-0 w-3/4 bg-slate-200/35" />
+                                            )}
+                                            <div
+                                              className={`relative z-10 w-3/4 max-w-[14px] rounded-t-[3px] transition-all duration-200 ${
+                                                val > 0
+                                                  ? isHovered
+                                                    ? 'bg-[#155dee]'
+                                                    : 'bg-[#155dee]/85'
+                                                  : 'bg-transparent'
+                                              }`}
+                                              style={{
+                                                height:
+                                                  val > 0 ? `${pct}%` : '0%',
+                                              }}
+                                            />
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  {/* X-Axis */}
+                                  <div
+                                    className="grid h-6 items-center gap-1 px-1 pt-1.5 text-center text-xs text-[#667085]"
+                                    style={{
+                                      gridTemplateColumns: `repeat(${analyticsData.days.length}, minmax(0, 1fr))`,
+                                    }}
+                                  >
+                                    {analyticsData.days.map((day, idx) => (
+                                      <span
+                                        key={day.dayStart}
+                                        className="truncate"
+                                        title={day.label}
+                                      >
+                                        {idx % labelStep === 0 ? day.label : ''}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Middle 2-Column Grid */}
+                    <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-2">
+                      {/* Top Topics */}
+                      <div className="bg-white shadow-sm rounded-xl border border-gray-200">
+                        <div className="border-b border-gray-200 p-6">
+                          <h2 className="text-lg font-semibold text-gray-900">
+                            Top topics
+                          </h2>
+                          <p className="text-sm text-gray-500 mt-1">
+                            What visitors asked about in this period.
                           </p>
                         </div>
-                        <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
-                          <p className="text-xs text-neutral-500">Uploaded Files</p>
-                          <p className="mt-1 text-xl font-bold text-neutral-900 tabular-nums">
-                            {filesCount}
+
+                        {analyticsData.topicCounts.length === 0 ? (
+                          <p className="text-sm font-medium text-gray-400 p-6">
+                            No classified conversations in this period yet.
+                            Topics appear shortly after conversations end.
+                          </p>
+                        ) : (
+                          <div className="divide-y divide-gray-100 p-6 space-y-3">
+                            {analyticsData.topicCounts.map((item) => (
+                              <div
+                                key={item.topic}
+                                className="flex items-center justify-between pt-2 first:pt-0 text-sm"
+                              >
+                                <span className="font-medium text-gray-900">
+                                  {item.topic}
+                                </span>
+                                <span className="text-gray-500 tabular-nums">
+                                  {item.count}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="border-t border-gray-200 p-6">
+                          <div className="space-y-4">
+                            <div>
+                              <h3 className="text-sm font-semibold text-gray-900">
+                                Topic list
+                              </h3>
+                              <p className="max-w-2xl text-sm text-gray-500 mt-1">
+                                Name the categories that matter to your
+                                business. New conversations are filed against
+                                this list as they are classified.
+                              </p>
+                            </div>
+
+                            {analyticsTopics.length > 0 && (
+                              <div className="flex flex-wrap gap-2">
+                                {analyticsTopics.map((topic) => (
+                                  <span
+                                    key={topic}
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700"
+                                  >
+                                    {topic}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setAnalyticsTopics((prev) =>
+                                          prev.filter((t) => t !== topic)
+                                        );
+                                        setAnalyticsTopicsDirty(true);
+                                      }}
+                                      aria-label={`Remove ${topic}`}
+                                      className="text-gray-400 hover:text-gray-700"
+                                    >
+                                      <X
+                                        className="h-3.5 w-3.5"
+                                        aria-hidden="true"
+                                      />
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-3">
+                              <input
+                                type="text"
+                                placeholder="Add a topic, e.g. billing"
+                                value={analyticsTopicInput}
+                                onChange={(e) =>
+                                  setAnalyticsTopicInput(e.target.value)
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key !== 'Enter') return;
+                                  e.preventDefault();
+                                  const trimmed = analyticsTopicInput.trim();
+                                  if (
+                                    !trimmed ||
+                                    analyticsTopics.some(
+                                      (t) =>
+                                        t.toLowerCase() ===
+                                        trimmed.toLowerCase()
+                                    )
+                                  ) {
+                                    return;
+                                  }
+                                  setAnalyticsTopics((prev) => [
+                                    ...prev,
+                                    trimmed,
+                                  ]);
+                                  setAnalyticsTopicInput('');
+                                  setAnalyticsTopicsDirty(true);
+                                }}
+                                className="w-56 text-sm shadow-xs rounded-lg border border-gray-200 px-3 py-1.5 focus:outline-none focus:border-blue-600"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const trimmed = analyticsTopicInput.trim();
+                                  if (
+                                    !trimmed ||
+                                    analyticsTopics.some(
+                                      (t) =>
+                                        t.toLowerCase() ===
+                                        trimmed.toLowerCase()
+                                    )
+                                  ) {
+                                    return;
+                                  }
+                                  setAnalyticsTopics((prev) => [
+                                    ...prev,
+                                    trimmed,
+                                  ]);
+                                  setAnalyticsTopicInput('');
+                                  setAnalyticsTopicsDirty(true);
+                                }}
+                                className="bg-blue-600 text-sm font-semibold text-white rounded-lg px-3 py-1.5 hover:bg-blue-700"
+                              >
+                                Add
+                              </button>
+                            </div>
+
+                            <fieldset className="space-y-2">
+                              <legend className="sr-only">Topic mode</legend>
+                              <label
+                                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
+                                  analyticsTopicMode === 'auto'
+                                    ? 'border-blue-600 bg-blue-50/50'
+                                    : 'border-gray-200'
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="topic-mode"
+                                  checked={analyticsTopicMode === 'auto'}
+                                  onChange={() => {
+                                    setAnalyticsTopicMode('auto');
+                                    setAnalyticsTopicsDirty(true);
+                                  }}
+                                  className="size-4 text-blue-600 mt-0.5 border-gray-300 focus:ring-blue-600"
+                                />
+                                <span>
+                                  <span className="block text-sm font-medium text-gray-900">
+                                    Discover new topics automatically
+                                  </span>
+                                  <span className="block text-sm text-gray-500 mt-0.5">
+                                    The AI prefers your labels whenever one fits
+                                    a conversation, and can add topics it
+                                    discovers on its own.
+                                  </span>
+                                </span>
+                              </label>
+                              <label
+                                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
+                                  analyticsTopicMode === 'list'
+                                    ? 'border-blue-600 bg-blue-50/50'
+                                    : 'border-gray-200'
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="topic-mode"
+                                  checked={analyticsTopicMode === 'list'}
+                                  onChange={() => {
+                                    setAnalyticsTopicMode('list');
+                                    setAnalyticsTopicsDirty(true);
+                                  }}
+                                  className="size-4 text-blue-600 mt-0.5 border-gray-300 focus:ring-blue-600"
+                                />
+                                <span>
+                                  <span className="block text-sm font-medium text-gray-900">
+                                    Only use my topic list
+                                  </span>
+                                  <span className="block text-sm text-gray-500 mt-0.5">
+                                    Every conversation is filed under one of
+                                    your labels, or &quot;other&quot;. Trends
+                                    stay stable; nothing new appears.
+                                  </span>
+                                </span>
+                              </label>
+                            </fieldset>
+
+                            <div className="border-t border-gray-100 pt-4">
+                              <div className="flex flex-wrap items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAnalyticsAnalyzedAt(
+                                      analyticsNowDayStart + 1
+                                    );
+                                    setAnalyticsTopicsDirty(false);
+                                    pushToast({
+                                      title:
+                                        analyticsData.totalConversations > 0
+                                          ? 'Conversations re-analyzed'
+                                          : 'No conversations in this period to classify',
+                                      variant:
+                                        analyticsData.totalConversations > 0
+                                          ? 'success'
+                                          : 'default',
+                                    });
+                                  }}
+                                  className="bg-white text-sm font-semibold text-gray-600 shadow-xs rounded-lg border border-gray-200 px-3 py-1.5 hover:text-gray-900"
+                                >
+                                  Re-analyze conversations
+                                </button>
+                                <p className="text-sm text-gray-500">
+                                  {analyticsTopicsDirty || !analyticsAnalyzedAt
+                                    ? 'Topic list changed - re-analyze to re-file past conversations under it.'
+                                    : 'Past conversations are up to date with your topic settings.'}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Right Stack: Conversation Outcomes + Engagement Funnel */}
+                      <div className="flex flex-col gap-4 sm:gap-6">
+                        <div className="bg-white shadow-sm rounded-xl border border-gray-200">
+                          <div className="border-b border-gray-200 p-6">
+                            <h2 className="text-lg font-semibold text-gray-900">
+                              Conversation outcomes
+                            </h2>
+                            <p className="text-sm text-gray-500 mt-1">
+                              Share of classified conversations in this period.
+                            </p>
+                          </div>
+                          <dl className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-3">
+                            <div>
+                              <dt className="text-sm font-semibold text-gray-700">
+                                Resolved by AI
+                              </dt>
+                              <dd className="text-3xl font-bold text-gray-900 mt-2">
+                                {analyticsData.resolvedPct !== null
+                                  ? `${analyticsData.resolvedPct}%`
+                                  : '—'}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-sm font-semibold text-gray-700">
+                                Handed off
+                              </dt>
+                              <dd className="text-3xl font-bold text-gray-900 mt-2">
+                                {analyticsData.handedOffPct !== null
+                                  ? `${analyticsData.handedOffPct}%`
+                                  : '—'}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-sm font-semibold text-gray-700">
+                                Negative sentiment
+                              </dt>
+                              <dd className="text-3xl font-bold text-gray-900 mt-2">
+                                {analyticsData.negativePct !== null
+                                  ? `${analyticsData.negativePct}%`
+                                  : '—'}
+                              </dd>
+                            </div>
+                          </dl>
+                          <p className="text-xs text-gray-400 border-t border-gray-100 px-6 py-3">
+                            Based on {analyticsData.classifiedCount} classified
+                            conversations. Conversations are classified about 30
+                            minutes after they go quiet.
                           </p>
                         </div>
-                        <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
-                          <p className="text-xs text-neutral-500">Custom Responses</p>
-                          <p className="mt-1 text-xl font-bold text-neutral-900 tabular-nums">
-                            {customResponsesCount}
+
+                        <div className="bg-white shadow-sm rounded-xl border border-gray-200">
+                          <div className="border-b border-gray-200 p-6">
+                            <h2 className="text-lg font-semibold text-gray-900">
+                              Engagement funnel
+                            </h2>
+                            <p className="text-sm text-gray-500 mt-1">
+                              From opening the widget to starting a conversation
+                              to leaving contact details.
+                            </p>
+                          </div>
+                          <ol className="space-y-4 p-6">
+                            <li>
+                              <div className="flex items-baseline justify-between gap-4">
+                                <p className="text-sm font-semibold text-gray-700">
+                                  Widget opens
+                                </p>
+                                <p className="text-sm tabular-nums text-gray-500">
+                                  {analyticsData.totalWidgetOpens}
+                                </p>
+                              </div>
+                              <div className="h-3 bg-gray-100 mt-1.5 rounded-full">
+                                <div
+                                  className="h-3 bg-blue-600 transition-all rounded-full"
+                                  style={{
+                                    width: `${
+                                      analyticsData.totalWidgetOpens > 0
+                                        ? 100
+                                        : 0
+                                    }%`,
+                                  }}
+                                />
+                              </div>
+                            </li>
+                            <li>
+                              <div className="flex items-baseline justify-between gap-4">
+                                <p className="text-sm font-semibold text-gray-700">
+                                  Conversations
+                                </p>
+                                <p className="text-sm tabular-nums text-gray-500">
+                                  {analyticsData.totalConversations}
+                                  <span className="text-gray-400">
+                                    {' '}
+                                    · {analyticsData.convVsPrevPct}% of previous
+                                  </span>
+                                </p>
+                              </div>
+                              <div className="h-3 bg-gray-100 mt-1.5 rounded-full">
+                                <div
+                                  className="h-3 bg-blue-600 transition-all rounded-full"
+                                  style={{
+                                    width: `${
+                                      analyticsData.totalWidgetOpens > 0
+                                        ? Math.min(
+                                            100,
+                                            Math.round(
+                                              (analyticsData.totalConversations /
+                                                analyticsData.totalWidgetOpens) *
+                                                100
+                                            )
+                                          )
+                                        : 0
+                                    }%`,
+                                  }}
+                                />
+                              </div>
+                            </li>
+                            <li>
+                              <div className="flex items-baseline justify-between gap-4">
+                                <p className="text-sm font-semibold text-gray-700">
+                                  Leads
+                                </p>
+                                <p className="text-sm tabular-nums text-gray-500">
+                                  {analyticsData.totalLeads}
+                                  <span className="text-gray-400">
+                                    {' '}
+                                    · {analyticsData.leadsVsPrevPct}% of
+                                    previous
+                                  </span>
+                                </p>
+                              </div>
+                              <div className="h-3 bg-gray-100 mt-1.5 rounded-full">
+                                <div
+                                  className="h-3 bg-blue-600 transition-all rounded-full"
+                                  style={{
+                                    width: `${
+                                      analyticsData.totalConversations > 0
+                                        ? Math.min(
+                                            100,
+                                            Math.round(
+                                              (analyticsData.totalLeads /
+                                                analyticsData.totalConversations) *
+                                                100
+                                            )
+                                          )
+                                        : 0
+                                    }%`,
+                                  }}
+                                />
+                              </div>
+                            </li>
+                          </ol>
+                          <p className="text-xs text-gray-400 border-t border-gray-100 px-6 py-3">
+                            Widget opens count visits where the widget was
+                            opened (reopening in the same visit counts once);
+                            conversations require at least one message.
                           </p>
                         </div>
                       </div>
+
+                      {/* Frequently Asked Questions */}
+                      <div className="xl:col-span-2">
+                        <div className="bg-white shadow-sm rounded-xl border border-gray-200">
+                          <div className="border-b border-gray-200 p-6">
+                            <h2 className="text-lg font-semibold text-gray-900">
+                              Frequently asked questions
+                            </h2>
+                            <p className="text-sm text-gray-500 mt-1">
+                              The exact questions visitors keep asking, grouped
+                              by meaning and ranked by how often they came up in
+                              this period.
+                            </p>
+                          </div>
+                          {analyticsData.faqGroups.length === 0 ? (
+                            <p className="text-sm font-medium text-gray-400 p-6">
+                              No question groups in this period yet. They appear
+                              as conversations are classified.
+                            </p>
+                          ) : (
+                            <ul className="divide-y divide-gray-100 p-6">
+                              {analyticsData.faqGroups.map((faq) => (
+                                <li
+                                  key={faq.question}
+                                  className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0 text-sm"
+                                >
+                                  <span className="text-gray-900">
+                                    {faq.question}
+                                  </span>
+                                  <span className="shrink-0 font-medium text-gray-500 tabular-nums">
+                                    {faq.count}x
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Unanswered Questions */}
+                    <div className="bg-white shadow-sm rounded-xl border border-gray-200">
+                      <div className="border-b border-gray-200 p-6">
+                        <h2 className="text-lg font-semibold text-gray-900">
+                          Unanswered questions
+                        </h2>
+                        <p className="text-sm text-gray-500 mt-1">
+                          Questions your chatbot could not answer from its
+                          knowledge base. Add answers to close the gaps.
+                        </p>
+                      </div>
+                      {analyticsData.unansweredQuestions.length === 0 ? (
+                        <p className="text-sm font-medium text-gray-400 p-6">
+                          No unanswered questions here. Your knowledge base is
+                          keeping up.
+                        </p>
+                      ) : (
+                        <ul className="divide-y divide-gray-100 p-6">
+                          {analyticsData.unansweredQuestions.map((item) => (
+                            <li
+                              key={item.id}
+                              className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0 text-sm"
+                            >
+                              <span className="text-gray-900">
+                                {item.question}
+                              </span>
+                              <span className="shrink-0 text-xs text-gray-400">
+                                {item.timestamp}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   </div>
                 )}
 
-                {activeTab === 'leads' && (
-                  <div className="space-y-4">
-                    <div>
-                      <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-neutral-950">
-                        Leads
-                      </h1>
-                      <p className="mt-1 text-sm text-neutral-500">
-                        Visitors who shared their contact details inside {agent.name}.
-                      </p>
-                    </div>
-
-                    {agentLeads.length === 0 ? (
-                      <EmptyState
-                        icon={UserPlus}
-                        title="No leads captured yet"
-                        description="When visitors leave their name, email, or phone inside this chatbot widget, they appear here."
-                        actionLabel="Open Installation"
-                        onAction={() => handleSelectTab('embed')}
-                      />
-                    ) : (
-                      <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-left text-sm">
-                            <thead>
-                              <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-medium text-neutral-500">
-                                <th className="px-4 py-3">Visitor</th>
-                                <th className="px-4 py-3">Summary</th>
-                                <th className="px-4 py-3">Status</th>
-                                <th className="px-4 py-3 text-right">Captured</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-neutral-200">
-                              {agentLeads.map((lead) => (
-                                <tr key={lead.id}>
-                                  <td className="px-4 py-3">
-                                    <p className="font-medium text-neutral-900">
-                                      {lead.visitorName}
-                                    </p>
-                                    <p className="text-xs text-neutral-500">
-                                      {lead.visitorEmail}
-                                      {lead.visitorPhone ? ` · ${lead.visitorPhone}` : ''}
-                                    </p>
-                                  </td>
-                                  <td className="px-4 py-3 text-xs text-neutral-600">
-                                    {lead.inquirySummary || lead.sourcePageUrl || '—'}
-                                  </td>
-                                  <td className="px-4 py-3">
-                                    <select
-                                      value={lead.status}
-                                      onChange={(e) =>
-                                        updateLeadStatus(
-                                          lead.id,
-                                          e.target.value as LeadStatus
-                                        )
-                                      }
-                                      className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-neutral-800 focus:border-blue-500 focus:outline-none"
-                                    >
-                                      <option value="New">New</option>
-                                      <option value="Contacted">Contacted</option>
-                                      <option value="Qualified">Qualified</option>
-                                    </select>
-                                  </td>
-                                  <td className="px-4 py-3 text-right text-xs text-neutral-500">
-                                    {lead.createdAt}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                {(activeTab === 'leads' || activeTab === 'human-support') && (
+                  <div className="space-y-8">
+                    {activeTab === 'human-support' ? (
+                      <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+                        <div>
+                          <div className="inline-flex items-center gap-3">
+                            <h1 className="text-3xl font-bold text-gray-900">
+                              Human Support
+                            </h1>
+                          </div>
                         </div>
                       </div>
+                    ) : (
+                      <>
+                        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+                          <div>
+                            <div className="inline-flex items-center gap-3">
+                              <h1 className="text-3xl font-bold text-gray-900">Leads</h1>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="border-b border-gray-200">
+                          <nav
+                            className="flex w-full overflow-x-auto -mb-px space-x-6"
+                            aria-label="Tabs"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setLeadsSubTab('overview')}
+                              aria-current={leadsSubTab === 'overview' ? 'page' : undefined}
+                              className={`whitespace-nowrap text-sm font-medium border-b-2 px-1 py-4 ${
+                                leadsSubTab === 'overview'
+                                  ? 'text-blue-600 border-blue-600'
+                                  : 'text-gray-500 border-transparent hover:text-gray-700 hover:border-gray-300'
+                              }`}
+                            >
+                              Overview
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setLeadsSubTab('settings')}
+                              aria-current={leadsSubTab === 'settings' ? 'page' : undefined}
+                              className={`whitespace-nowrap text-sm font-medium border-b-2 px-1 py-4 ${
+                                leadsSubTab === 'settings'
+                                  ? 'text-blue-600 border-blue-600'
+                                  : 'text-gray-500 border-transparent hover:text-gray-700 hover:border-gray-300'
+                              }`}
+                            >
+                              Settings
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setLeadsSubTab('human-support')}
+                              aria-current={
+                                leadsSubTab === 'human-support' ? 'page' : undefined
+                              }
+                              className={`whitespace-nowrap text-sm font-medium border-b-2 px-1 py-4 ${
+                                leadsSubTab === 'human-support'
+                                  ? 'text-blue-600 border-blue-600'
+                                  : 'text-gray-500 border-transparent hover:text-gray-700 hover:border-gray-300'
+                              }`}
+                            >
+                              Human Support
+                            </button>
+                          </nav>
+                        </div>
+                      </>
                     )}
+
+                    <div className={activeTab === 'human-support' ? '' : 'mt-6'}>
+                      {activeTab === 'leads' && leadsSubTab === 'overview' && (
+                        <div className="flex-1 overflow-y-auto">
+                          <div className="sticky z-[10] bg-white top-0 px-4 py-6 sm:px-6 sm:py-8">
+                            <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+                              <div className="flex items-center gap-3">
+                                <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
+                                  Leads ({filteredLeads.length})
+                                </h1>
+                              </div>
+                              <div className="flex items-center justify-end gap-3">
+                                <label htmlFor="leads-search" className="sr-only">
+                                  Search leads
+                                </label>
+                                <div className="relative">
+                                  <div className="pointer-events-none absolute flex items-center inset-y-0 left-0 pl-3">
+                                    <svg
+                                      aria-hidden="true"
+                                      className="h-5 w-5 text-gray-400"
+                                      xmlns="http://www.w3.org/2000/svg"
+                                      fill="currentColor"
+                                      viewBox="0 0 256 256"
+                                    >
+                                      <path d="M232.49,215.51,185,168a92.12,92.12,0,1,0-17,17l47.53,47.54a12,12,0,0,0,17-17ZM44,112a68,68,0,1,1,68,68A68.07,68.07,0,0,1,44,112Z" />
+                                    </svg>
+                                  </div>
+                                  <input
+                                    id="leads-search"
+                                    type="search"
+                                    placeholder="Search leads..."
+                                    value={leadsSearch}
+                                    onChange={(e) => setLeadsSearch(e.target.value)}
+                                    className="block w-full appearance-none bg-white text-sm text-gray-900 caret-blue-600 rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-600 focus:border-blue-600"
+                                    aria-label="Search"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {filteredLeads.length === 0 ? (
+                            <div className="flex items-center justify-center py-16 lg:p-24">
+                              <div className="w-full max-w-xs text-center">
+                                <Image
+                                  className="h-auto w-64 mx-auto"
+                                  src="https://b-cdn.sitegpt.ai/images/illustration-no-contacts.svg"
+                                  alt=""
+                                  width={256}
+                                  height={256}
+                                  referrerPolicy="no-referrer"
+                                />
+                                <p className="text-lg font-semibold text-gray-900 mt-4">
+                                  {agentLeads.length === 0
+                                    ? 'There are no leads yet!'
+                                    : 'No matching leads found'}
+                                </p>
+                                <p className="text-sm font-normal text-gray-600 mt-1">
+                                  {agentLeads.length === 0
+                                    ? 'Your registered users list will be displayed here.'
+                                    : 'Try adjusting your search query.'}
+                                </p>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-left text-sm">
+                                  <thead>
+                                    <tr className="border-b border-gray-200 bg-gray-50 text-xs font-medium text-gray-500">
+                                      <th className="px-4 py-3">Visitor</th>
+                                      <th className="px-4 py-3">Summary</th>
+                                      <th className="px-4 py-3">Status</th>
+                                      <th className="px-4 py-3 text-right">
+                                        Captured
+                                      </th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-gray-200">
+                                    {filteredLeads.map((lead) => (
+                                      <tr key={lead.id}>
+                                        <td className="px-4 py-3">
+                                          <p className="font-medium text-gray-900">
+                                            {lead.visitorName}
+                                          </p>
+                                          <p className="text-xs text-gray-500">
+                                            {lead.visitorEmail}
+                                            {lead.visitorPhone
+                                              ? ` · ${lead.visitorPhone}`
+                                              : ''}
+                                          </p>
+                                        </td>
+                                        <td className="px-4 py-3 text-xs text-gray-600">
+                                          {lead.inquirySummary ||
+                                            lead.sourcePageUrl ||
+                                            '—'}
+                                        </td>
+                                        <td className="px-4 py-3">
+                                          <select
+                                            value={lead.status}
+                                            onChange={(e) =>
+                                              updateLeadStatus(
+                                                lead.id,
+                                                e.target.value as LeadStatus
+                                              )
+                                            }
+                                            className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-800 focus:border-blue-500 focus:outline-none"
+                                          >
+                                            <option value="New">New</option>
+                                            <option value="Contacted">
+                                              Contacted
+                                            </option>
+                                            <option value="Qualified">
+                                              Qualified
+                                            </option>
+                                          </select>
+                                        </td>
+                                        <td className="px-4 py-3 text-right text-xs text-gray-500">
+                                          {lead.createdAt}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {activeTab === 'leads' && leadsSubTab === 'settings' && (
+                        <form id="settings-form" onSubmit={handleSaveLeadsSettings}>
+                          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 mb-6 rounded-lg border border-blue-200 p-4">
+                            <div className="flex items-start space-x-3">
+                              <div className="shrink-0">
+                                <div className="flex h-8 w-8 items-center justify-center bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg">
+                                  <svg
+                                    className="h-4 w-4 text-white"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke="currentColor"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+                                    />
+                                  </svg>
+                                </div>
+                              </div>
+                              <div className="flex-1">
+                                <h1 className="text-lg font-semibold text-gray-900 mb-1">
+                                  Lead Collection Settings
+                                </h1>
+                                <p className="text-sm text-gray-600">
+                                  Configure how your chatbot collects visitor information and generates leads for your business.
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Lead Collection Options */}
+                          <div className="bg-white shadow-sm transition-shadow duration-200 mb-6 rounded-xl border border-gray-200 p-6 hover:shadow-md">
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">🔧</span>Lead Collection Options
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Toggle to enable or disable lead collection functionality
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <div className="flex items-start justify-between gap-6">
+                                <label
+                                  htmlFor="enableLeadCollection"
+                                  className="min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <p className="text-base font-medium text-gray-900">
+                                    Enable Lead Collection
+                                  </p>
+                                  <p className="text-sm font-normal text-gray-600 mt-1">
+                                    Allow the AI to collect visitor contact information when appropriate
+                                  </p>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="enableLeadCollection"
+                                    type="checkbox"
+                                    name="enableLeadCollection"
+                                    checked={effectiveLeadSettings.enabled}
+                                    onChange={(e) =>
+                                      setLeadSettingsDraft({
+                                        ...effectiveLeadSettings,
+                                        enabled: e.target.checked,
+                                      })
+                                    }
+                                    className="peer sr-only opacity-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                    aria-label="Enable Lead Collection"
+                                  />
+                                  <label
+                                    htmlFor="enableLeadCollection"
+                                    className="relative flex h-5 w-9 cursor-pointer items-center bg-gray-400 outline-gray-400 transition-colors rounded-full px-0.5 before:h-4 before:w-4 before:bg-white before:shadow before:transition-transform before:duration-300 before:rounded-full peer-checked:bg-green-500 peer-checked:before:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gray-400 peer-checked:peer-focus-visible:outline-green-500"
+                                  >
+                                    <span className="sr-only">
+                                      Enable Lead Collection
+                                    </span>
+                                  </label>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Contact Fields */}
+                          <div
+                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
+                              effectiveLeadSettings.enabled
+                                ? 'hover:shadow-md'
+                                : 'pointer-events-none opacity-50'
+                            }`}
+                          >
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">📋</span>Contact Fields
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Choose what the lead form asks visitors for.
+                              </p>
+                            </div>
+                            <div className="divide-gray-100 divide-y">
+                              {(
+                                [
+                                  {
+                                    key: 'nameField',
+                                    name: 'leadField-name',
+                                    labelId: 'leadField-name-label',
+                                    title: 'Name',
+                                    desc: 'So replies can greet the visitor by name.',
+                                  },
+                                  {
+                                    key: 'emailField',
+                                    name: 'leadField-email',
+                                    labelId: 'leadField-email-label',
+                                    title: 'Email',
+                                    desc: 'To reply by email.',
+                                  },
+                                  {
+                                    key: 'phoneField',
+                                    name: 'leadField-phone',
+                                    labelId: 'leadField-phone-label',
+                                    title: 'Phone number',
+                                    desc: 'With the country code, to call or message the visitor.',
+                                  },
+                                ] as const
+                              ).map((field) => (
+                                <div
+                                  key={field.key}
+                                  className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                                >
+                                  <div className="text-sm">
+                                    <p
+                                      id={field.labelId}
+                                      className="font-medium text-gray-900"
+                                    >
+                                      {field.title}
+                                    </p>
+                                    <p className="text-gray-500">{field.desc}</p>
+                                  </div>
+                                  <div
+                                    role="radiogroup"
+                                    aria-labelledby={field.labelId}
+                                    className="inline-flex shrink-0 self-start bg-gray-100 rounded-lg p-0.5 sm:self-auto"
+                                  >
+                                    {(['required', 'optional', 'off'] as const).map(
+                                      (opt) => {
+                                        const isSelected =
+                                          effectiveLeadSettings[field.key] === opt;
+                                        return (
+                                          <label
+                                            key={opt}
+                                            className={`cursor-pointer select-none rounded-md px-3 py-1.5 text-sm font-medium transition-colors hover:text-gray-900 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-600 ${
+                                              isSelected
+                                                ? 'bg-white text-gray-900 shadow-sm'
+                                                : 'text-gray-600'
+                                            }`}
+                                          >
+                                            <input
+                                              type="radio"
+                                              className="sr-only"
+                                              name={field.name}
+                                              disabled={!effectiveLeadSettings.enabled}
+                                              value={opt}
+                                              checked={isSelected}
+                                              onChange={() =>
+                                                setLeadSettingsDraft({
+                                                  ...effectiveLeadSettings,
+                                                  [field.key]: opt,
+                                                })
+                                              }
+                                            />
+                                            {opt === 'required'
+                                              ? 'Required'
+                                              : opt === 'optional'
+                                                ? 'Optional'
+                                                : 'Off'}
+                                          </label>
+                                        );
+                                      }
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Pre-Chat User Details */}
+                          <div className="bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 hover:shadow-md">
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">🪪</span>Pre-Chat User Details
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Ask visitors for their details before the conversation starts. Works independently of AI lead collection.
+                              </p>
+                            </div>
+                            <fieldset>
+                              <legend className="sr-only">Collect user details</legend>
+                              <div className="space-y-5">
+                                {(
+                                  [
+                                    {
+                                      id: 'preChat-MANDATORY',
+                                      value: 'MANDATORY',
+                                      title: 'Required',
+                                      desc: 'Visitors must enter their details before they can start the conversation.',
+                                    },
+                                    {
+                                      id: 'preChat-OPTIONAL',
+                                      value: 'OPTIONAL',
+                                      title: 'Optional',
+                                      desc: 'The form is shown before the conversation, but visitors can skip it.',
+                                    },
+                                    {
+                                      id: 'preChat-DO_NOT_COLLECT',
+                                      value: 'DO_NOT_COLLECT',
+                                      title: 'Off',
+                                      desc: 'No pre-chat form. Details can still be collected by the AI or on escalation.',
+                                    },
+                                  ] as const
+                                ).map((opt) => (
+                                  <div
+                                    key={opt.value}
+                                    className="relative flex items-start"
+                                  >
+                                    <div className="flex h-6 items-center">
+                                      <input
+                                        type="radio"
+                                        id={opt.id}
+                                        name="collectUserDetailsChoice"
+                                        checked={
+                                          effectiveLeadSettings.preChatCollect ===
+                                          opt.value
+                                        }
+                                        onChange={() =>
+                                          setLeadSettingsDraft({
+                                            ...effectiveLeadSettings,
+                                            preChatCollect: opt.value,
+                                          })
+                                        }
+                                        className="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-600"
+                                        aria-label={opt.title}
+                                      />
+                                    </div>
+                                    <div className="text-sm leading-6 ml-3">
+                                      <label
+                                        htmlFor={opt.id}
+                                        className="font-medium text-gray-900 cursor-pointer"
+                                      >
+                                        {opt.title}
+                                      </label>
+                                      <p className="text-gray-500">{opt.desc}</p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </fieldset>
+                          </div>
+
+                          {/* Industry Template */}
+                          <div
+                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
+                              effectiveLeadSettings.enabled
+                                ? 'hover:shadow-md'
+                                : 'pointer-events-none opacity-50'
+                            }`}
+                          >
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">🏭</span>Industry Template
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Choose a template optimized for your industry, or select Custom to configure manually
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <div>
+                                <label
+                                  htmlFor="industryTemplate"
+                                  className="block text-sm font-medium text-gray-700"
+                                >
+                                  Template Selection
+                                </label>
+                                <select
+                                  id="industryTemplate"
+                                  value={effectiveLeadSettings.industryTemplate}
+                                  disabled={!effectiveLeadSettings.enabled}
+                                  onChange={(e) =>
+                                    setLeadSettingsDraft({
+                                      ...effectiveLeadSettings,
+                                      industryTemplate: e.target.value,
+                                    })
+                                  }
+                                  className="block w-full bg-white shadow-sm mt-2 rounded-lg border border-gray-300 px-3 py-2 text-gray-900 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                                  aria-label="Industry Template"
+                                >
+                                  <option value="custom">
+                                    Custom - Configure your own lead collection settings
+                                  </option>
+                                  <option value="dental">
+                                    Dental Clinic - Optimized for dental practices and patient scheduling
+                                  </option>
+                                  <option value="hvac">
+                                    HVAC Services - For heating, cooling, and air conditioning services
+                                  </option>
+                                  <option value="legal">
+                                    Legal Services - For law firms and legal consultations
+                                  </option>
+                                  <option value="real_estate">
+                                    Real Estate - For realtors and property services
+                                  </option>
+                                  <option value="automotive">
+                                    Automotive - For auto repair, dealerships, and car services
+                                  </option>
+                                  <option value="healthcare">
+                                    Healthcare - For medical practices and health services
+                                  </option>
+                                  <option value="saas">
+                                    SaaS/Software - For software companies and SaaS products
+                                  </option>
+                                  <option value="ecommerce">
+                                    E-commerce - For online stores and retail businesses
+                                  </option>
+                                  <option value="consulting">
+                                    Consulting - For consultants and professional services
+                                  </option>
+                                </select>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Collection Triggers */}
+                          <div
+                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
+                              effectiveLeadSettings.enabled
+                                ? 'hover:shadow-md'
+                                : 'pointer-events-none opacity-50'
+                            }`}
+                          >
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">⏰</span>Collection Triggers
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Choose when the AI should attempt to collect visitor contact information
+                              </p>
+                              <p className="text-xs text-gray-500 mt-1">
+                                Lead forms appear in the website widget and on WhatsApp. &quot;After X messages&quot; shows the widget&apos;s static form and sends the WhatsApp lead form after that many messages. Other chat channels do not show lead forms.
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <fieldset>
+                                <legend className="text-sm font-medium text-gray-900">
+                                  When to collect leads
+                                </legend>
+                                <div className="mt-4 space-y-3">
+                                  <div className="flex items-center">
+                                    <input
+                                      id="trigger-intent"
+                                      name="leadCollectionTrigger"
+                                      type="radio"
+                                      disabled={!effectiveLeadSettings.enabled}
+                                      checked={
+                                        effectiveLeadSettings.trigger === 'intent'
+                                      }
+                                      onChange={() =>
+                                        setLeadSettingsDraft({
+                                          ...effectiveLeadSettings,
+                                          trigger: 'intent',
+                                        })
+                                      }
+                                      className="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-600"
+                                      aria-label="When user shows interest"
+                                      value="intent"
+                                    />
+                                    <label
+                                      htmlFor="trigger-intent"
+                                      className="block text-sm font-medium text-gray-700 ml-3 cursor-pointer"
+                                    >
+                                      When user shows interest (Recommended)
+                                    </label>
+                                  </div>
+                                  <div className="flex items-center">
+                                    <input
+                                      id="trigger-unable"
+                                      name="leadCollectionTrigger"
+                                      type="radio"
+                                      disabled={!effectiveLeadSettings.enabled}
+                                      checked={
+                                        effectiveLeadSettings.trigger ===
+                                        'unable_to_answer'
+                                      }
+                                      onChange={() =>
+                                        setLeadSettingsDraft({
+                                          ...effectiveLeadSettings,
+                                          trigger: 'unable_to_answer',
+                                        })
+                                      }
+                                      className="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-600"
+                                      aria-label="When unable to answer"
+                                      value="unable_to_answer"
+                                    />
+                                    <label
+                                      htmlFor="trigger-unable"
+                                      className="block text-sm font-medium text-gray-700 ml-3 cursor-pointer"
+                                    >
+                                      When unable to answer
+                                    </label>
+                                  </div>
+                                  <div className="flex items-center">
+                                    <input
+                                      id="trigger-messages"
+                                      name="leadCollectionTrigger"
+                                      type="radio"
+                                      disabled={!effectiveLeadSettings.enabled}
+                                      checked={
+                                        effectiveLeadSettings.trigger ===
+                                        'after_x_messages'
+                                      }
+                                      onChange={() =>
+                                        setLeadSettingsDraft({
+                                          ...effectiveLeadSettings,
+                                          trigger: 'after_x_messages',
+                                        })
+                                      }
+                                      className="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-600"
+                                      aria-label="After X messages"
+                                      value="after_x_messages"
+                                    />
+                                    <label
+                                      htmlFor="trigger-messages"
+                                      className="block text-sm font-medium text-gray-700 ml-3 cursor-pointer"
+                                    >
+                                      After{' '}
+                                      <input
+                                        type="number"
+                                        name="messageCountTrigger"
+                                        min={1}
+                                        max={20}
+                                        disabled={!effectiveLeadSettings.enabled}
+                                        value={
+                                          effectiveLeadSettings.messageCountTrigger
+                                        }
+                                        onChange={(e) =>
+                                          setLeadSettingsDraft({
+                                            ...effectiveLeadSettings,
+                                            messageCountTrigger: Math.min(
+                                              20,
+                                              Math.max(
+                                                1,
+                                                Number(e.target.value) || 1
+                                              )
+                                            ),
+                                          })
+                                        }
+                                        className="w-16 text-sm mx-1 rounded border border-gray-300 px-2 py-1 text-center focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                                        aria-label="Number of messages"
+                                      />{' '}
+                                      messages (static form)
+                                    </label>
+                                  </div>
+                                </div>
+                              </fieldset>
+                            </div>
+                          </div>
+
+                          {/* Custom Trigger Keywords */}
+                          <div
+                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
+                              effectiveLeadSettings.enabled
+                                ? 'hover:shadow-md'
+                                : 'pointer-events-none opacity-50'
+                            }`}
+                          >
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">🔤</span>Custom Trigger Keywords
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Define specific keywords that trigger lead collection
+                                <span className="block font-medium text-amber-600 mt-1">
+                                  💡 Not used with &quot;After X messages&quot; - form shows automatically
+                                </span>
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <div>
+                                <div className="flex justify-between">
+                                  <label
+                                    htmlFor="customTriggerKeywords"
+                                    className="block text-sm font-medium leading-6 text-gray-900"
+                                  >
+                                    Keywords (Optional)
+                                  </label>
+                                </div>
+                                <div className="mt-2">
+                                  <textarea
+                                    className="block w-full resize-y text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600"
+                                    name="customTriggerKeywords"
+                                    id="customTriggerKeywords"
+                                    aria-label="Keywords (Optional)"
+                                    rows={4}
+                                    disabled={!effectiveLeadSettings.enabled}
+                                    value={effectiveLeadSettings.customTriggerKeywords}
+                                    onChange={(e) =>
+                                      setLeadSettingsDraft({
+                                        ...effectiveLeadSettings,
+                                        customTriggerKeywords: e.target.value,
+                                      })
+                                    }
+                                    placeholder="pricing, demo, consultation, quote, appointment, contact, schedule, buy, purchase"
+                                  />
+                                </div>
+                                <p className="text-sm leading-6 text-gray-600 mt-3">
+                                  Enter keywords separated by commas. When visitors mention these words, the AI will attempt to collect their contact information.
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Custom Form Fields */}
+                          <div
+                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
+                              effectiveLeadSettings.enabled
+                                ? 'hover:shadow-md'
+                                : 'pointer-events-none opacity-50'
+                            }`}
+                          >
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">⚙️</span>Custom Form Fields
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Design your lead collection form with custom fields
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <div className="flex items-center justify-between gap-4">
+                                <p className="text-sm text-gray-700">
+                                  <span className="font-medium">Default fields:</span> Email and name are automatically collected. Add additional fields below to gather more specific information.
+                                </p>
+                                <button
+                                  type="button"
+                                  disabled={!effectiveLeadSettings.enabled}
+                                  onClick={() =>
+                                    setShowAddCustomFieldForm((prev) => !prev)
+                                  }
+                                  className="inline-flex shrink-0 items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-sm font-medium text-white shadow-sm transition-all duration-200 rounded-lg px-4 py-2 hover:from-blue-700 hover:to-indigo-700 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                                >
+                                  <svg
+                                    className="h-4 w-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M12 4v16m8-8H4"
+                                    />
+                                  </svg>
+                                  Add Field
+                                </button>
+                              </div>
+
+                              <div className="bg-blue-50 mb-4 rounded-lg border border-blue-200 p-3">
+                                <p className="text-sm text-blue-800">
+                                  <span className="font-medium">Default fields:</span> Email and name are automatically collected. Add additional fields below to gather more specific information.
+                                </p>
+                              </div>
+
+                              {showAddCustomFieldForm &&
+                                effectiveLeadSettings.enabled && (
+                                  <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                      <input
+                                        type="text"
+                                        placeholder="Field label (e.g. Company Name)"
+                                        value={newCustomFieldLabel}
+                                        onChange={(e) =>
+                                          setNewCustomFieldLabel(e.target.value)
+                                        }
+                                        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-600 sm:col-span-2"
+                                      />
+                                      <select
+                                        value={newCustomFieldType}
+                                        onChange={(e) =>
+                                          setNewCustomFieldType(
+                                            e.target.value as
+                                              | 'text'
+                                              | 'email'
+                                              | 'phone'
+                                              | 'textarea'
+                                          )
+                                        }
+                                        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-600"
+                                      >
+                                        <option value="text">Text</option>
+                                        <option value="email">Email</option>
+                                        <option value="phone">Phone</option>
+                                        <option value="textarea">Long Text</option>
+                                      </select>
+                                    </div>
+                                    <div className="flex items-center justify-between">
+                                      <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                                        <input
+                                          type="checkbox"
+                                          checked={newCustomFieldRequired}
+                                          onChange={(e) =>
+                                            setNewCustomFieldRequired(
+                                              e.target.checked
+                                            )
+                                          }
+                                          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600"
+                                        />
+                                        Required field
+                                      </label>
+                                      <div className="flex items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setShowAddCustomFieldForm(false)
+                                          }
+                                          className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                        >
+                                          Cancel
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const label = newCustomFieldLabel.trim();
+                                            if (!label) return;
+                                            setLeadSettingsDraft({
+                                              ...effectiveLeadSettings,
+                                              customFields: [
+                                                ...effectiveLeadSettings.customFields,
+                                                {
+                                                  id: `cf_${Date.now()}`,
+                                                  label,
+                                                  type: newCustomFieldType,
+                                                  required: newCustomFieldRequired,
+                                                },
+                                              ],
+                                            });
+                                            setNewCustomFieldLabel('');
+                                            setNewCustomFieldType('text');
+                                            setNewCustomFieldRequired(false);
+                                            setShowAddCustomFieldForm(false);
+                                          }}
+                                          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+                                        >
+                                          Add
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+
+                              <div className="space-y-8">
+                                {effectiveLeadSettings.customFields.length === 0 ? (
+                                  <div className="border-dashed bg-gray-50 rounded-xl border-2 border-gray-300 py-12 text-center">
+                                    <div className="flex flex-col items-center space-y-3">
+                                      <div className="flex h-12 w-12 items-center justify-center bg-gray-200 rounded-lg">
+                                        <svg
+                                          className="h-6 w-6 text-gray-400"
+                                          fill="none"
+                                          viewBox="0 0 24 24"
+                                          stroke="currentColor"
+                                        >
+                                          <path
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            strokeWidth={2}
+                                            d="M12 6v6m0 0v6m0-6h6m-6 0H6"
+                                          />
+                                        </svg>
+                                      </div>
+                                      <div>
+                                        <p className="text-sm font-medium text-gray-900">
+                                          No custom fields yet
+                                        </p>
+                                        <p className="text-xs text-gray-500 mt-1">
+                                          Click &quot;Add Field&quot; above to create your first custom field
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
+                                    {effectiveLeadSettings.customFields.map(
+                                      (cf) => (
+                                        <div
+                                          key={cf.id}
+                                          className="flex items-center justify-between px-4 py-3 text-sm"
+                                        >
+                                          <div>
+                                            <p className="font-medium text-gray-900">
+                                              {cf.label}
+                                              {cf.required && (
+                                                <span className="ml-1.5 text-xs font-normal text-red-600">
+                                                  *Required
+                                                </span>
+                                              )}
+                                            </p>
+                                            <p className="text-xs text-gray-500 capitalize">
+                                              {cf.type}
+                                            </p>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setLeadSettingsDraft({
+                                                ...effectiveLeadSettings,
+                                                customFields:
+                                                  effectiveLeadSettings.customFields.filter(
+                                                    (item) => item.id !== cf.id
+                                                  ),
+                                              })
+                                            }
+                                            className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                                            aria-label={`Remove ${cf.label}`}
+                                          >
+                                            <Trash2 className="h-4 w-4" />
+                                          </button>
+                                        </div>
+                                      )
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="bg-gradient-to-r from-yellow-50 to-orange-50 mt-6 rounded-lg border border-yellow-200 p-4">
+                                <div className="flex items-start space-x-3">
+                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-yellow-100 rounded-lg">
+                                    <svg
+                                      className="h-5 w-5 text-yellow-600"
+                                      viewBox="0 0 20 20"
+                                      fill="currentColor"
+                                    >
+                                      <path
+                                        fillRule="evenodd"
+                                        d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                                        clipRule="evenodd"
+                                      />
+                                    </svg>
+                                  </div>
+                                  <div>
+                                    <h4 className="font-semibold text-yellow-800 mb-1">
+                                      💡 Consider Industry Templates
+                                    </h4>
+                                    <p className="text-sm text-yellow-700">
+                                      Our industry-specific templates include pre-configured fields optimized for different business types and are much quicker to set up than custom forms.
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Optional Booking Integration */}
+                          <div
+                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
+                              effectiveLeadSettings.enabled
+                                ? 'hover:shadow-md'
+                                : 'pointer-events-none opacity-50'
+                            }`}
+                          >
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">📅</span>Optional Booking Integration
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Connect a scheduling system for appointment booking
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <div className="rounded-lg border border-gray-200 p-4">
+                                <div className="flex items-start justify-between gap-6">
+                                  <label
+                                    htmlFor="bookingEnabledSwitch"
+                                    className="min-w-0 flex-1 cursor-pointer"
+                                  >
+                                    <p className="text-base font-medium text-gray-900">
+                                      Enable booking integration
+                                    </p>
+                                    <p className="text-sm font-normal text-gray-600 mt-1">
+                                      Allow visitors to schedule appointments directly through the chat
+                                    </p>
+                                  </label>
+                                  <div className="relative">
+                                    <input
+                                      id="bookingEnabledSwitch"
+                                      type="checkbox"
+                                      name="bookingEnabledSwitch"
+                                      disabled={!effectiveLeadSettings.enabled}
+                                      checked={effectiveLeadSettings.bookingEnabled}
+                                      onChange={(e) =>
+                                        setLeadSettingsDraft({
+                                          ...effectiveLeadSettings,
+                                          bookingEnabled: e.target.checked,
+                                        })
+                                      }
+                                      className="peer sr-only opacity-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                      aria-label="Enable booking integration"
+                                    />
+                                    <label
+                                      htmlFor="bookingEnabledSwitch"
+                                      className="relative flex h-5 w-9 cursor-pointer items-center bg-gray-400 outline-gray-400 transition-colors rounded-full px-0.5 before:h-4 before:w-4 before:bg-white before:shadow before:transition-transform before:duration-300 before:rounded-full peer-checked:bg-green-500 peer-checked:before:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gray-400 peer-checked:peer-focus-visible:outline-green-500"
+                                    >
+                                      <span className="sr-only">
+                                        Enable booking integration
+                                      </span>
+                                    </label>
+                                  </div>
+                                </div>
+                              </div>
+                              <div>
+                                <div className="flex justify-between">
+                                  <label
+                                    htmlFor="bookingLink"
+                                    className="block text-sm font-medium leading-6 text-gray-900"
+                                  >
+                                    Booking System URL
+                                  </label>
+                                </div>
+                                <div className="mt-2">
+                                  <input
+                                    className="disabled:cursor-not-allowed disabled:opacity-50 block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600"
+                                    name="bookingLink"
+                                    id="bookingLink"
+                                    aria-label="Booking System URL"
+                                    type="url"
+                                    disabled={!effectiveLeadSettings.enabled}
+                                    value={effectiveLeadSettings.bookingLink}
+                                    onChange={(e) =>
+                                      setLeadSettingsDraft({
+                                        ...effectiveLeadSettings,
+                                        bookingLink: e.target.value,
+                                      })
+                                    }
+                                    placeholder="https://calendly.com/your-username"
+                                  />
+                                </div>
+                                <p className="text-sm leading-6 text-gray-600 mt-2">
+                                  Optional: Add your Calendly, Acuity, or other booking system URL. The AI will include this link when collecting leads. On WhatsApp, the booking link is sent as a message after the visitor completes the lead form.
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Lead Capture Email Notifications */}
+                          <div
+                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
+                              effectiveLeadSettings.enabled
+                                ? 'hover:shadow-md'
+                                : 'pointer-events-none opacity-50'
+                            }`}
+                          >
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">📬</span>Lead Capture Email Notifications
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Configure who gets notified when new leads are captured
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <div className="flex items-start justify-between gap-6">
+                                <label
+                                  htmlFor="enableLeadNotifications"
+                                  className="min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <p className="text-base font-medium text-gray-900">
+                                    Enable Lead Notifications
+                                  </p>
+                                  <p className="text-sm font-normal text-gray-600 mt-1">
+                                    Send email notifications when new leads are captured
+                                  </p>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="enableLeadNotifications"
+                                    type="checkbox"
+                                    name="enableLeadNotifications"
+                                    disabled={!effectiveLeadSettings.enabled}
+                                    checked={
+                                      effectiveLeadSettings.notificationsEnabled
+                                    }
+                                    onChange={(e) =>
+                                      setLeadSettingsDraft({
+                                        ...effectiveLeadSettings,
+                                        notificationsEnabled: e.target.checked,
+                                      })
+                                    }
+                                    className="peer sr-only opacity-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                    aria-label="Enable Lead Notifications"
+                                  />
+                                  <label
+                                    htmlFor="enableLeadNotifications"
+                                    className="relative flex h-5 w-9 cursor-pointer items-center bg-gray-400 outline-gray-400 transition-colors rounded-full px-0.5 before:h-4 before:w-4 before:bg-white before:shadow before:transition-transform before:duration-300 before:rounded-full peer-checked:bg-green-500 peer-checked:before:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gray-400 peer-checked:peer-focus-visible:outline-green-500"
+                                  >
+                                    <span className="sr-only">
+                                      Enable Lead Notifications
+                                    </span>
+                                  </label>
+                                </div>
+                              </div>
+
+                              <div className="flex items-start justify-between gap-6">
+                                <label
+                                  htmlFor="notifyEverySubmission"
+                                  className="min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <p className="text-base font-medium text-gray-900">
+                                    Email for every form submission
+                                  </p>
+                                  <p className="text-sm font-normal text-gray-600 mt-1">
+                                    Also send an email when a returning visitor fills out the lead form again.
+                                  </p>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="notifyEverySubmission"
+                                    type="checkbox"
+                                    name="notifyEverySubmission"
+                                    disabled={!effectiveLeadSettings.enabled}
+                                    checked={
+                                      effectiveLeadSettings.notifyEverySubmission
+                                    }
+                                    onChange={(e) =>
+                                      setLeadSettingsDraft({
+                                        ...effectiveLeadSettings,
+                                        notifyEverySubmission: e.target.checked,
+                                      })
+                                    }
+                                    className="peer sr-only opacity-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                    aria-label="Email for every form submission"
+                                  />
+                                  <label
+                                    htmlFor="notifyEverySubmission"
+                                    className="relative flex h-5 w-9 cursor-pointer items-center bg-gray-400 outline-gray-400 transition-colors rounded-full px-0.5 before:h-4 before:w-4 before:bg-white before:shadow before:transition-transform before:duration-300 before:rounded-full peer-checked:bg-green-500 peer-checked:before:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gray-400 peer-checked:peer-focus-visible:outline-green-500"
+                                  >
+                                    <span className="sr-only">
+                                      Email for every form submission
+                                    </span>
+                                  </label>
+                                </div>
+                              </div>
+
+                              <div
+                                className={
+                                  effectiveLeadSettings.enabled &&
+                                  effectiveLeadSettings.notificationsEnabled
+                                    ? ''
+                                    : 'pointer-events-none opacity-50'
+                                }
+                              >
+                                <div className="space-y-4">
+                                  <div>
+                                    <div className="block text-sm font-medium text-gray-700 mb-2">
+                                      Email Recipients
+                                    </div>
+                                    <p className="text-sm text-gray-500 mb-3">
+                                      List of email addresses to notify when new leads are captured. If no emails are provided, notifications will be sent to default recipients.
+                                    </p>
+                                    <div className="flex flex-wrap gap-2 mb-3">
+                                      {effectiveLeadSettings.notificationEmails.map(
+                                        (email) => (
+                                          <div
+                                            key={email}
+                                            className="inline-flex items-center gap-1 bg-blue-100 text-sm text-blue-800 rounded-md px-2 py-1"
+                                          >
+                                            {email}
+                                            <button
+                                              type="button"
+                                              disabled={
+                                                !effectiveLeadSettings.enabled
+                                              }
+                                              onClick={() =>
+                                                setLeadSettingsDraft({
+                                                  ...effectiveLeadSettings,
+                                                  notificationEmails:
+                                                    effectiveLeadSettings.notificationEmails.filter(
+                                                      (e) => e !== email
+                                                    ),
+                                                })
+                                              }
+                                              className="text-blue-600 hover:text-blue-800"
+                                              aria-label={`Remove ${email}`}
+                                            >
+                                              <svg
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                fill="none"
+                                                viewBox="0 0 24 24"
+                                                strokeWidth={1.5}
+                                                stroke="currentColor"
+                                                aria-hidden="true"
+                                                className="h-3 w-3"
+                                              >
+                                                <path
+                                                  strokeLinecap="round"
+                                                  strokeLinejoin="round"
+                                                  d="M6 18L18 6M6 6l12 12"
+                                                />
+                                              </svg>
+                                            </button>
+                                          </div>
+                                        )
+                                      )}
+                                    </div>
+                                    <div className="flex gap-2">
+                                      <span className="sr-only">
+                                        Enter email address for lead notifications
+                                      </span>
+                                      <input
+                                        type="email"
+                                        placeholder="Enter email address"
+                                        aria-label="Enter email address for lead notifications"
+                                        disabled={!effectiveLeadSettings.enabled}
+                                        value={newNotificationEmail}
+                                        onChange={(e) =>
+                                          setNewNotificationEmail(e.target.value)
+                                        }
+                                        className="max-w-80 flex-1 text-sm rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                      />
+                                      <button
+                                        type="button"
+                                        disabled={!effectiveLeadSettings.enabled}
+                                        onClick={() => {
+                                          const trimmed = newNotificationEmail
+                                            .trim()
+                                            .toLowerCase();
+                                          if (
+                                            !trimmed ||
+                                            !trimmed.includes('@') ||
+                                            effectiveLeadSettings.notificationEmails.includes(
+                                              trimmed
+                                            )
+                                          ) {
+                                            return;
+                                          }
+                                          setLeadSettingsDraft({
+                                            ...effectiveLeadSettings,
+                                            notificationEmails: [
+                                              ...effectiveLeadSettings.notificationEmails,
+                                              trimmed,
+                                            ],
+                                          });
+                                          setNewNotificationEmail('');
+                                        }}
+                                        className="inline-flex items-center gap-1 bg-blue-600 text-sm text-white rounded-md px-3 py-2 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                      >
+                                        <svg
+                                          xmlns="http://www.w3.org/2000/svg"
+                                          fill="none"
+                                          viewBox="0 0 24 24"
+                                          strokeWidth={1.5}
+                                          stroke="currentColor"
+                                          aria-hidden="true"
+                                          className="h-4 w-4"
+                                        >
+                                          <path
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            d="M12 4.5v15m7.5-7.5h-15"
+                                          />
+                                        </svg>
+                                        Add
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Auto-Escalation */}
+                          <div
+                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
+                              effectiveLeadSettings.enabled
+                                ? 'hover:shadow-md'
+                                : 'pointer-events-none opacity-50'
+                            }`}
+                          >
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">🔀</span>Auto-Escalation
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Automatically hand off conversations to a human agent when a lead is captured
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <div className="flex items-start justify-between gap-6">
+                                <label
+                                  htmlFor="escalateOnLeadCollection"
+                                  className="min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <p className="text-base font-medium text-gray-900">
+                                    Auto-escalate on lead capture
+                                  </p>
+                                  <p className="text-sm font-normal text-gray-600 mt-1">
+                                    When enabled, the conversation will automatically be escalated to a human agent after a lead submits their contact information
+                                  </p>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="escalateOnLeadCollection"
+                                    type="checkbox"
+                                    name="escalateOnLeadCollection"
+                                    disabled={!effectiveLeadSettings.enabled}
+                                    checked={effectiveLeadSettings.autoEscalate}
+                                    onChange={(e) =>
+                                      setLeadSettingsDraft({
+                                        ...effectiveLeadSettings,
+                                        autoEscalate: e.target.checked,
+                                      })
+                                    }
+                                    className="peer sr-only opacity-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                    aria-label="Auto-escalate on lead capture"
+                                  />
+                                  <label
+                                    htmlFor="escalateOnLeadCollection"
+                                    className="relative flex h-5 w-9 cursor-pointer items-center bg-gray-400 outline-gray-400 transition-colors rounded-full px-0.5 before:h-4 before:w-4 before:bg-white before:shadow before:transition-transform before:duration-300 before:rounded-full peer-checked:bg-green-500 peer-checked:before:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gray-400 peer-checked:peer-focus-visible:outline-green-500"
+                                  >
+                                    <span className="sr-only">
+                                      Auto-escalate on lead capture
+                                    </span>
+                                  </label>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex justify-end">
+                            <button
+                              type="submit"
+                              disabled={savingLeadsConfig}
+                              className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-500 disabled:opacity-50"
+                            >
+                              {savingLeadsConfig ? 'Saving...' : 'Save Changes'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      {(activeTab === 'human-support' ||
+                        (activeTab === 'leads' && leadsSubTab === 'human-support')) && (
+                        <form
+                          id="human-support-form"
+                          onSubmit={handleSaveHumanSupportSettings}
+                        >
+                          {/* Human Support Options */}
+                          <div className="bg-white shadow-sm transition-shadow duration-200 mb-6 rounded-xl border border-gray-200 p-6 hover:shadow-md">
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">🔧</span>
+                                Human Support Options
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Toggle to enable or disable human support
+                                functionality
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <div className="flex items-start justify-between gap-6">
+                                <label
+                                  htmlFor="enableHumanSupport"
+                                  className="min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <p className="text-base font-medium text-gray-900">
+                                    Enable Human Support
+                                  </p>
+                                  <p className="text-sm font-normal text-gray-600 mt-1">
+                                    Allow users to request human assistance
+                                    during conversations
+                                  </p>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="enableHumanSupport"
+                                    type="checkbox"
+                                    name="enableHumanSupport"
+                                    checked={effectiveHumanSupport.enabled}
+                                    onChange={(e) =>
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        enabled: e.target.checked,
+                                      })
+                                    }
+                                    className="peer sr-only opacity-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                    aria-label="Enable human support"
+                                  />
+                                  <label
+                                    htmlFor="enableHumanSupport"
+                                    className="relative flex h-5 w-9 cursor-pointer items-center bg-gray-400 outline-gray-400 transition-colors rounded-full px-0.5 before:h-4 before:w-4 before:bg-white before:shadow before:transition-transform before:duration-300 before:rounded-full peer-checked:bg-green-500 peer-checked:before:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gray-400 peer-checked:peer-focus-visible:outline-green-500"
+                                  >
+                                    <span className="sr-only">
+                                      Enable human support
+                                    </span>
+                                  </label>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Escalation Button Settings */}
+                          <div
+                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
+                              effectiveHumanSupport.enabled
+                                ? 'hover:shadow-md'
+                                : 'pointer-events-none opacity-50'
+                            }`}
+                          >
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">💬</span>
+                                Escalation Button Settings
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Configure escalation buttons and messages shown
+                                to users
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <div className="flex items-start justify-between gap-6">
+                                <label
+                                  htmlFor="showEscalationButtons"
+                                  className="min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <p className="text-base font-medium text-gray-900">
+                                    Show escalation buttons after responses
+                                  </p>
+                                  <p className="text-sm font-normal text-gray-600 mt-1">
+                                    Display escalation buttons after each
+                                    chatbot response. When disabled, users can
+                                    only request human support through
+                                    conversation.
+                                  </p>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="showEscalationButtons"
+                                    type="checkbox"
+                                    name="showEscalationButtons"
+                                    disabled={!effectiveHumanSupport.enabled}
+                                    checked={
+                                      effectiveHumanSupport.showEscalationButtons
+                                    }
+                                    onChange={(e) =>
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        showEscalationButtons: e.target.checked,
+                                      })
+                                    }
+                                    className="peer sr-only opacity-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                    aria-label="Show escalation buttons after responses"
+                                  />
+                                  <label
+                                    htmlFor="showEscalationButtons"
+                                    className="relative flex h-5 w-9 cursor-pointer items-center bg-gray-400 outline-gray-400 transition-colors rounded-full px-0.5 before:h-4 before:w-4 before:bg-white before:shadow before:transition-transform before:duration-300 before:rounded-full peer-checked:bg-green-500 peer-checked:before:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gray-400 peer-checked:peer-focus-visible:outline-green-500"
+                                  >
+                                    <span className="sr-only">
+                                      Show escalation buttons after responses
+                                    </span>
+                                  </label>
+                                </div>
+                              </div>
+
+                              <div className="flex items-start justify-between gap-6">
+                                <label
+                                  htmlFor="replaceOtherSuggestions"
+                                  className="min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <p className="text-base font-medium text-gray-900">
+                                    Show only the escalation buttons after an
+                                    answer
+                                  </p>
+                                  <p className="text-sm font-normal text-gray-600 mt-1">
+                                    When on, the escalation buttons replace the
+                                    suggested follow-up questions and your fixed
+                                    follow-ups after each answer. When off, they
+                                    show together. A button with an empty label
+                                    never shows.
+                                  </p>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="replaceOtherSuggestions"
+                                    type="checkbox"
+                                    name="replaceOtherSuggestions"
+                                    disabled={!effectiveHumanSupport.enabled}
+                                    checked={
+                                      effectiveHumanSupport.replaceOtherSuggestions
+                                    }
+                                    onChange={(e) =>
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        replaceOtherSuggestions:
+                                          e.target.checked,
+                                      })
+                                    }
+                                    className="peer sr-only opacity-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                    aria-label="Show only the escalation buttons after an answer"
+                                  />
+                                  <label
+                                    htmlFor="replaceOtherSuggestions"
+                                    className="relative flex h-5 w-9 cursor-pointer items-center bg-gray-400 outline-gray-400 transition-colors rounded-full px-0.5 before:h-4 before:w-4 before:bg-white before:shadow before:transition-transform before:duration-300 before:rounded-full peer-checked:bg-green-500 peer-checked:before:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gray-400 peer-checked:peer-focus-visible:outline-green-500"
+                                  >
+                                    <span className="sr-only">
+                                      Show only the escalation buttons after an
+                                      answer
+                                    </span>
+                                  </label>
+                                </div>
+                              </div>
+
+                              <div
+                                className={`space-y-6 transition-opacity duration-200 ${
+                                  effectiveHumanSupport.showEscalationButtons
+                                    ? ''
+                                    : 'pointer-events-none opacity-50'
+                                }`}
+                              >
+                                <div>
+                                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                    <label
+                                      htmlFor="positiveFeedbackPrompt"
+                                      className="block text-sm font-medium text-gray-900"
+                                    >
+                                      Positive Feedback Prompt
+                                    </label>
+                                    <span className="text-xs text-gray-500">
+                                      Text shown to users after receiving a
+                                      helpful response
+                                    </span>
+                                  </div>
+                                  <input
+                                    id="positiveFeedbackPrompt"
+                                    type="text"
+                                    name="positiveFeedbackPrompt"
+                                    disabled={
+                                      !effectiveHumanSupport.enabled ||
+                                      !effectiveHumanSupport.showEscalationButtons
+                                    }
+                                    value={
+                                      effectiveHumanSupport.positiveFeedbackPrompt
+                                    }
+                                    onChange={(e) =>
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        positiveFeedbackPrompt: e.target.value,
+                                      })
+                                    }
+                                    placeholder="That answered my question 👍"
+                                    className="block w-full rounded-xl border-0 px-3 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600"
+                                  />
+                                </div>
+
+                                <div>
+                                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                    <label
+                                      htmlFor="requestHumanSupportPrompt"
+                                      className="block text-sm font-medium text-gray-900"
+                                    >
+                                      Request Human Support Prompt
+                                    </label>
+                                    <span className="text-xs text-gray-500">
+                                      Text shown to users to request human
+                                      assistance
+                                    </span>
+                                  </div>
+                                  <input
+                                    id="requestHumanSupportPrompt"
+                                    type="text"
+                                    name="requestHumanSupportPrompt"
+                                    disabled={
+                                      !effectiveHumanSupport.enabled ||
+                                      !effectiveHumanSupport.showEscalationButtons
+                                    }
+                                    value={
+                                      effectiveHumanSupport.requestHumanSupportPrompt
+                                    }
+                                    onChange={(e) =>
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        requestHumanSupportPrompt:
+                                          e.target.value,
+                                      })
+                                    }
+                                    placeholder="Connect to an agent 👤"
+                                    className="block w-full rounded-xl border-0 px-3 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600"
+                                  />
+                                </div>
+
+                                <div>
+                                  <label
+                                    htmlFor="humanSupportConfirmationMessage"
+                                    className="block text-sm font-medium text-gray-900 mb-2"
+                                  >
+                                    Human Support Confirmation Message
+                                  </label>
+                                  <textarea
+                                    id="humanSupportConfirmationMessage"
+                                    name="humanSupportConfirmationMessage"
+                                    rows={3}
+                                    disabled={
+                                      !effectiveHumanSupport.enabled ||
+                                      !effectiveHumanSupport.showEscalationButtons
+                                    }
+                                    value={
+                                      effectiveHumanSupport.humanSupportConfirmationMessage
+                                    }
+                                    onChange={(e) =>
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        humanSupportConfirmationMessage:
+                                          e.target.value,
+                                      })
+                                    }
+                                    placeholder="Your request has been forwarded to our human support team. They will respond soon."
+                                    className="block w-full rounded-xl border-0 px-3 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600"
+                                  />
+                                  <p className="text-xs text-gray-500 mt-1.5">
+                                    Message shown to users after they request
+                                    human support
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Escalation Policy */}
+                          <div
+                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
+                              effectiveHumanSupport.enabled
+                                ? 'hover:shadow-md'
+                                : 'pointer-events-none opacity-50'
+                            }`}
+                          >
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">🎯</span>
+                                Escalation Policy
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Define when the AI should hand off the
+                                conversation to a human agent
+                              </p>
+                            </div>
+                            <div>
+                              <label
+                                htmlFor="escalationPolicy"
+                                className="block text-sm font-medium text-gray-900 mb-2"
+                              >
+                                When should the AI escalate?
+                              </label>
+                              <textarea
+                                id="escalationPolicy"
+                                name="escalationPolicy"
+                                rows={4}
+                                maxLength={2000}
+                                disabled={!effectiveHumanSupport.enabled}
+                                value={effectiveHumanSupport.escalationPolicy}
+                                onChange={(e) =>
+                                  setHumanSupportDraft({
+                                    ...effectiveHumanSupport,
+                                    escalationPolicy: e.target.value,
+                                  })
+                                }
+                                placeholder="Example: Escalate only when the visitor explicitly asks to speak with a human, or asks about pricing, demos, quotes, or appointments. In all other cases, answer the question."
+                                className="block w-full rounded-xl border-0 px-3 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600"
+                              />
+                              <p className="text-xs text-gray-500 mt-2">
+                                Write the conditions in plain language. Leave
+                                blank to use the defaults: the visitor
+                                explicitly asks for a human, the situation is
+                                urgent, or the visitor is frustrated after a
+                                failed answer.
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Escalation Notifications */}
+                          <div
+                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
+                              effectiveHumanSupport.enabled
+                                ? 'hover:shadow-md'
+                                : 'pointer-events-none opacity-50'
+                            }`}
+                          >
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">📧</span>
+                                Escalation Notifications
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Configure email notifications when human support
+                                is requested
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <div className="flex items-start justify-between gap-6">
+                                <label
+                                  htmlFor="escalationNotificationsEnabled"
+                                  className="min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <p className="text-base font-medium text-gray-900">
+                                    Enable Escalation Notifications
+                                  </p>
+                                  <p className="text-sm font-normal text-gray-600 mt-1">
+                                    Send email notifications when users request
+                                    human support escalation
+                                  </p>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="escalationNotificationsEnabled"
+                                    type="checkbox"
+                                    name="escalationNotificationsEnabled"
+                                    disabled={!effectiveHumanSupport.enabled}
+                                    checked={
+                                      effectiveHumanSupport.escalationNotificationsEnabled
+                                    }
+                                    onChange={(e) =>
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        escalationNotificationsEnabled:
+                                          e.target.checked,
+                                      })
+                                    }
+                                    className="peer sr-only opacity-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                    aria-label="Enable escalation notifications"
+                                  />
+                                  <label
+                                    htmlFor="escalationNotificationsEnabled"
+                                    className="relative flex h-5 w-9 cursor-pointer items-center bg-gray-400 outline-gray-400 transition-colors rounded-full px-0.5 before:h-4 before:w-4 before:bg-white before:shadow before:transition-transform before:duration-300 before:rounded-full peer-checked:bg-green-500 peer-checked:before:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gray-400 peer-checked:peer-focus-visible:outline-green-500"
+                                  >
+                                    <span className="sr-only">
+                                      Enable escalation notifications
+                                    </span>
+                                  </label>
+                                </div>
+                              </div>
+
+                              <div
+                                className={`transition-opacity duration-200 ${
+                                  effectiveHumanSupport.escalationNotificationsEnabled
+                                    ? ''
+                                    : 'pointer-events-none opacity-50'
+                                }`}
+                              >
+                                <p className="text-sm font-medium text-gray-900 mb-2">
+                                  Email Recipients
+                                </p>
+                                {effectiveHumanSupport.escalationEmails.length >
+                                  0 && (
+                                  <div className="flex flex-wrap gap-2 mb-3">
+                                    {effectiveHumanSupport.escalationEmails.map(
+                                      (email) => (
+                                        <span
+                                          key={email}
+                                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-200"
+                                        >
+                                          {email}
+                                          <button
+                                            type="button"
+                                            disabled={
+                                              !effectiveHumanSupport.enabled ||
+                                              !effectiveHumanSupport.escalationNotificationsEnabled
+                                            }
+                                            onClick={() =>
+                                              setHumanSupportDraft({
+                                                ...effectiveHumanSupport,
+                                                escalationEmails:
+                                                  effectiveHumanSupport.escalationEmails.filter(
+                                                    (item) => item !== email
+                                                  ),
+                                              })
+                                            }
+                                            aria-label={`Remove ${email}`}
+                                            className="rounded p-0.5 text-blue-600 hover:bg-blue-100 hover:text-blue-800"
+                                          >
+                                            <X
+                                              className="h-3.5 w-3.5"
+                                              aria-hidden="true"
+                                            />
+                                          </button>
+                                        </span>
+                                      )
+                                    )}
+                                  </div>
+                                )}
+                                <div className="flex gap-2">
+                                  <label
+                                    htmlFor="escalation-email-input"
+                                    className="sr-only"
+                                  >
+                                    Enter email address for escalation
+                                    notifications
+                                  </label>
+                                  <input
+                                    id="escalation-email-input"
+                                    type="email"
+                                    placeholder="Enter email address"
+                                    disabled={
+                                      !effectiveHumanSupport.enabled ||
+                                      !effectiveHumanSupport.escalationNotificationsEnabled
+                                    }
+                                    value={newEscalationEmail}
+                                    onChange={(e) =>
+                                      setNewEscalationEmail(e.target.value)
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key !== 'Enter') return;
+                                      e.preventDefault();
+                                      const trimmed = newEscalationEmail
+                                        .trim()
+                                        .toLowerCase();
+                                      if (
+                                        !trimmed ||
+                                        !trimmed.includes('@') ||
+                                        effectiveHumanSupport.escalationEmails.includes(
+                                          trimmed
+                                        )
+                                      ) {
+                                        return;
+                                      }
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        escalationEmails: [
+                                          ...effectiveHumanSupport.escalationEmails,
+                                          trimmed,
+                                        ],
+                                      });
+                                      setNewEscalationEmail('');
+                                    }}
+                                    className="max-w-80 flex-1 text-sm rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      !effectiveHumanSupport.enabled ||
+                                      !effectiveHumanSupport.escalationNotificationsEnabled
+                                    }
+                                    onClick={() => {
+                                      const trimmed = newEscalationEmail
+                                        .trim()
+                                        .toLowerCase();
+                                      if (
+                                        !trimmed ||
+                                        !trimmed.includes('@') ||
+                                        effectiveHumanSupport.escalationEmails.includes(
+                                          trimmed
+                                        )
+                                      ) {
+                                        return;
+                                      }
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        escalationEmails: [
+                                          ...effectiveHumanSupport.escalationEmails,
+                                          trimmed,
+                                        ],
+                                      });
+                                      setNewEscalationEmail('');
+                                    }}
+                                    className="inline-flex items-center gap-1 bg-blue-600 text-sm text-white rounded-md px-3 py-2 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    <Plus
+                                      className="h-4 w-4"
+                                      aria-hidden="true"
+                                    />
+                                    Add
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* New Conversation Notifications */}
+                          <div className="bg-white shadow-sm transition-shadow duration-200 mb-6 rounded-xl border border-gray-200 p-6 hover:shadow-md">
+                            <div className="mb-6">
+                              <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
+                                <span className="text-2xl">💬</span>
+                                New Conversation Notifications
+                              </h2>
+                              <p className="text-sm text-gray-600 mt-2">
+                                Receive an alert whenever a visitor starts a new
+                                chat
+                              </p>
+                            </div>
+                            <div className="space-y-6">
+                              <div className="flex items-start justify-between gap-6">
+                                <label
+                                  htmlFor="newConversationNotificationsEnabled"
+                                  className="min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <p className="text-base font-medium text-gray-900">
+                                    Enable New Conversation Notifications
+                                  </p>
+                                  <p className="text-sm font-normal text-gray-600 mt-1">
+                                    Send an email with a link to each new
+                                    conversation. The email does not include
+                                    what the visitor wrote.
+                                  </p>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="newConversationNotificationsEnabled"
+                                    type="checkbox"
+                                    name="newConversationNotificationsEnabled"
+                                    checked={
+                                      effectiveHumanSupport.newConversationNotificationsEnabled
+                                    }
+                                    onChange={(e) =>
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        newConversationNotificationsEnabled:
+                                          e.target.checked,
+                                      })
+                                    }
+                                    className="peer sr-only opacity-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                    aria-label="Enable new conversation notifications"
+                                  />
+                                  <label
+                                    htmlFor="newConversationNotificationsEnabled"
+                                    className="relative flex h-5 w-9 cursor-pointer items-center bg-gray-400 outline-gray-400 transition-colors rounded-full px-0.5 before:h-4 before:w-4 before:bg-white before:shadow before:transition-transform before:duration-300 before:rounded-full peer-checked:bg-green-500 peer-checked:before:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gray-400 peer-checked:peer-focus-visible:outline-green-500"
+                                  >
+                                    <span className="sr-only">
+                                      Enable new conversation notifications
+                                    </span>
+                                  </label>
+                                </div>
+                              </div>
+
+                              <div
+                                className={`transition-opacity duration-200 ${
+                                  effectiveHumanSupport.newConversationNotificationsEnabled
+                                    ? ''
+                                    : 'pointer-events-none opacity-50'
+                                }`}
+                              >
+                                <p className="text-sm font-medium text-gray-900 mb-2">
+                                  Email Recipients
+                                </p>
+                                {effectiveHumanSupport
+                                  .newConversationNotificationEmails.length >
+                                  0 && (
+                                  <div className="flex flex-wrap gap-2 mb-3">
+                                    {effectiveHumanSupport.newConversationNotificationEmails.map(
+                                      (email) => (
+                                        <span
+                                          key={email}
+                                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-200"
+                                        >
+                                          {email}
+                                          <button
+                                            type="button"
+                                            disabled={
+                                              !effectiveHumanSupport.newConversationNotificationsEnabled
+                                            }
+                                            onClick={() =>
+                                              setHumanSupportDraft({
+                                                ...effectiveHumanSupport,
+                                                newConversationNotificationEmails:
+                                                  effectiveHumanSupport.newConversationNotificationEmails.filter(
+                                                    (item) => item !== email
+                                                  ),
+                                              })
+                                            }
+                                            aria-label={`Remove ${email}`}
+                                            className="rounded p-0.5 text-blue-600 hover:bg-blue-100 hover:text-blue-800"
+                                          >
+                                            <X
+                                              className="h-3.5 w-3.5"
+                                              aria-hidden="true"
+                                            />
+                                          </button>
+                                        </span>
+                                      )
+                                    )}
+                                  </div>
+                                )}
+                                <div className="flex gap-2">
+                                  <label
+                                    htmlFor="new-conversation-email-input"
+                                    className="sr-only"
+                                  >
+                                    Enter email address for new conversation
+                                    notifications
+                                  </label>
+                                  <input
+                                    id="new-conversation-email-input"
+                                    type="email"
+                                    placeholder="Enter email address"
+                                    disabled={
+                                      !effectiveHumanSupport.newConversationNotificationsEnabled
+                                    }
+                                    value={newConvNotificationEmail}
+                                    onChange={(e) =>
+                                      setNewConvNotificationEmail(
+                                        e.target.value
+                                      )
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key !== 'Enter') return;
+                                      e.preventDefault();
+                                      const trimmed = newConvNotificationEmail
+                                        .trim()
+                                        .toLowerCase();
+                                      if (
+                                        !trimmed ||
+                                        !trimmed.includes('@') ||
+                                        effectiveHumanSupport.newConversationNotificationEmails.includes(
+                                          trimmed
+                                        )
+                                      ) {
+                                        return;
+                                      }
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        newConversationNotificationEmails: [
+                                          ...effectiveHumanSupport.newConversationNotificationEmails,
+                                          trimmed,
+                                        ],
+                                      });
+                                      setNewConvNotificationEmail('');
+                                    }}
+                                    className="max-w-80 flex-1 text-sm rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      !effectiveHumanSupport.newConversationNotificationsEnabled
+                                    }
+                                    onClick={() => {
+                                      const trimmed = newConvNotificationEmail
+                                        .trim()
+                                        .toLowerCase();
+                                      if (
+                                        !trimmed ||
+                                        !trimmed.includes('@') ||
+                                        effectiveHumanSupport.newConversationNotificationEmails.includes(
+                                          trimmed
+                                        )
+                                      ) {
+                                        return;
+                                      }
+                                      setHumanSupportDraft({
+                                        ...effectiveHumanSupport,
+                                        newConversationNotificationEmails: [
+                                          ...effectiveHumanSupport.newConversationNotificationEmails,
+                                          trimmed,
+                                        ],
+                                      });
+                                      setNewConvNotificationEmail('');
+                                    }}
+                                    className="inline-flex items-center gap-1 bg-blue-600 text-sm text-white rounded-md px-3 py-2 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    <Plus
+                                      className="h-4 w-4"
+                                      aria-hidden="true"
+                                    />
+                                    Add
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex justify-end">
+                            <button
+                              type="submit"
+                              disabled={savingLeadsConfig}
+                              className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-500 disabled:opacity-50"
+                            >
+                              {savingLeadsConfig ? 'Saving...' : 'Save Changes'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -1683,34 +8592,81 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                   <ChatbotIntegrationsView agent={agent} />
                 )}
 
+                {activeTab === 'appearance' && (
+                  <ChatbotSettingsView
+                    key={`${agent.id}-appearance`}
+                    agent={agent}
+                    onRequestDelete={() => setConfirmDeleteOpen(true)}
+                    forcedSubTab="appearance"
+                  />
+                )}
+
+                {activeTab === 'localization' && (
+                  <ChatbotSettingsView
+                    key={`${agent.id}-localization`}
+                    agent={agent}
+                    onRequestDelete={() => setConfirmDeleteOpen(true)}
+                    forcedSubTab="localization"
+                  />
+                )}
+
+                {activeTab === 'personas' && (
+                  <ChatbotSettingsView
+                    key={`${agent.id}-personas`}
+                    agent={agent}
+                    onRequestDelete={() => setConfirmDeleteOpen(true)}
+                    forcedSubTab="personas"
+                  />
+                )}
+
+                {activeTab === 'prompts' && (
+                  <ChatbotSettingsView
+                    key={`${agent.id}-prompts`}
+                    agent={agent}
+                    onRequestDelete={() => setConfirmDeleteOpen(true)}
+                    forcedSubTab="instructions"
+                  />
+                )}
+
+                {activeTab === 'followup-prompts' && (
+                  <ChatbotPromptsView
+                    key={`${agent.id}-followup`}
+                    agent={agent}
+                    mode="followup"
+                  />
+                )}
+
+                {activeTab === 'quick-prompts' && (
+                  <ChatbotPromptsView
+                    key={`${agent.id}-starters`}
+                    agent={agent}
+                    mode="starters"
+                  />
+                )}
+
+                {activeTab === 'members' && <ChatbotMembersView />}
+
                 {activeTab === 'settings' && (
-                  <div className="space-y-4">
-                    <div>
-                      <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-neutral-950">
-                        Settings
-                      </h1>
-                      <p className="mt-1 text-sm text-neutral-500">
-                        Customize {agent.name}&apos;s identity, instructions, status, and voice profile.
-                      </p>
-                    </div>
-                    <ChatbotSettingsForm
-                      key={agent.id}
-                      agent={agent}
-                      onRequestDelete={() => setConfirmDeleteOpen(true)}
-                    />
-                  </div>
+                  <ChatbotSettingsView
+                    key={agent.id}
+                    agent={agent}
+                    onRequestDelete={() => setConfirmDeleteOpen(true)}
+                  />
                 )}
               </>
             )}
           </div>
         </main>
+        )}
       </div>
 
       {/* Floating Bottom-Right Interactive Chatbot Launcher */}
-      {agent && <FloatingChatbotLauncher key={agent.id} agent={agent} />}
+      {agent && activeTab !== 'logs' && (
+        <FloatingChatbotLauncher key={agent.id} agent={agent} />
+      )}
 
-      {/* Transcript Slide-over Drawer */}
-      {selectedCall && (
+      {/* Transcript Slide-over Drawer (for Dashboard quick links) */}
+      {selectedCall && activeTab !== 'logs' && (
         <div
           className="fixed inset-0 z-50 flex justify-end bg-neutral-950/35"
           role="dialog"
@@ -1723,7 +8679,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                   {selectedCall.callerName}
                 </h3>
                 <p className="text-xs text-neutral-500 tabular-nums">
-                  {selectedCall.phoneNumber} · {selectedCall.timestamp}
+                  {selectedCall.sourceDomain || 'Website Widget'} · {selectedCall.timestamp}
                 </p>
               </div>
               <button
@@ -1779,782 +8735,244 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
         onConfirm={handleDeleteChatbot}
         onCancel={() => setConfirmDeleteOpen(false)}
       />
-    </div>
-  );
-}
 
-function ChatbotSettingsForm({
-  agent,
-  onRequestDelete,
-}: {
-  agent: VoiceAgent;
-  onRequestDelete: () => void;
-}) {
-  const { updateAgent, pushToast } = useApp();
-  const initialCfg = agent.widgetConfig;
-
-  const [name, setName] = useState(agent.name);
-  const [businessName, setBusinessName] = useState(agent.businessName);
-  const [websiteUrl, setWebsiteUrl] = useState(agent.websiteUrl || '');
-  const [description, setDescription] = useState(agent.description);
-  const [welcomeMessage, setWelcomeMessage] = useState(agent.welcomeMessage || '');
-  const [status, setStatus] = useState<AgentStatus>(agent.status);
-  const [personality, setPersonality] = useState<AgentPersonality>(agent.personality);
-  const [customInstructions, setCustomInstructions] = useState(
-    agent.customInstructions
-  );
-  const [voiceId, setVoiceId] = useState(agent.voiceId);
-  const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
-
-  // Widget & Chat Interface Settings (synced with Create Chatbot)
-  const [tooltip, setTooltip] = useState(initialCfg?.tooltip || '');
-  const [placeholderText, setPlaceholderText] = useState(
-    initialCfg?.placeholderText || ''
-  );
-  const [brandColor, setBrandColor] = useState(
-    initialCfg?.brandColor || agent.accentColor || '#000000'
-  );
-  const [brandTextColor, setBrandTextColor] = useState(
-    initialCfg?.brandTextColor || '#FFFFFF'
-  );
-  const [iconBackgroundColor, setIconBackgroundColor] = useState(
-    initialCfg?.iconBackgroundColor || ''
-  );
-  const [iconBackgroundTransparent, setIconBackgroundTransparent] = useState(
-    Boolean(initialCfg?.iconBackgroundTransparent)
-  );
-  const [linkColor, setLinkColor] = useState(initialCfg?.linkColor || '');
-  const [fontSize, setFontSize] = useState(
-    initialCfg?.fontSize ? String(initialCfg.fontSize) : '16'
-  );
-  const [height, setHeight] = useState(
-    initialCfg?.height ? String(initialCfg.height) : '85'
-  );
-  const [externalLinkUrl, setExternalLinkUrl] = useState(
-    initialCfg?.externalLinkUrl || ''
-  );
-  const [disclaimerText, setDisclaimerText] = useState(
-    initialCfg?.disclaimerText || ''
-  );
-  const [enableDarkMode, setEnableDarkMode] = useState(
-    Boolean(initialCfg?.enableDarkMode || agent.widgetTheme === 'dark')
-  );
-  const [hideSources, setHideSources] = useState(Boolean(initialCfg?.hideSources));
-  const [hideTooltip, setHideTooltip] = useState(Boolean(initialCfg?.hideTooltip));
-  const [hideFeedbackButtons, setHideFeedbackButtons] = useState(
-    Boolean(initialCfg?.hideFeedbackButtons)
-  );
-  const [hideBottomNavigation, setHideBottomNavigation] = useState(
-    Boolean(initialCfg?.hideBottomNavigation)
-  );
-  const [showMessagesTabForAnonymous, setShowMessagesTabForAnonymous] = useState(
-    Boolean(initialCfg?.showMessagesTabForAnonymous)
-  );
-  const [hideRefreshButton, setHideRefreshButton] = useState(
-    Boolean(initialCfg?.hideRefreshButton)
-  );
-  const [hideExpandButton, setHideExpandButton] = useState(
-    Boolean(initialCfg?.hideExpandButton)
-  );
-  const [hideHomePage, setHideHomePage] = useState(Boolean(initialCfg?.hideHomePage));
-  const [rtl, setRtl] = useState(Boolean(initialCfg?.rtl));
-  const [stayOnHomeIfNoThread, setStayOnHomeIfNoThread] = useState(
-    Boolean(initialCfg?.stayOnHomeIfNoThread)
-  );
-  const [requireTermsAcceptance, setRequireTermsAcceptance] = useState(
-    Boolean(initialCfg?.requireTermsAcceptance)
-  );
-  const [autoOpenChatWindowInDesktop, setAutoOpenChatWindowInDesktop] =
-    useState<AutoOpenMode>(initialCfg?.autoOpenChatWindowInDesktop || 'DONT_OPEN');
-  const [autoOpenChatWindowDelayInDesktop, setAutoOpenChatWindowDelayInDesktop] =
-    useState(
-      initialCfg?.autoOpenChatWindowDelayInDesktop !== undefined
-        ? String(initialCfg.autoOpenChatWindowDelayInDesktop)
-        : '5'
-    );
-  const [autoOpenChatWindowInMobile, setAutoOpenChatWindowInMobile] =
-    useState<AutoOpenMode>(initialCfg?.autoOpenChatWindowInMobile || 'DONT_OPEN');
-  const [autoOpenChatWindowDelayInMobile, setAutoOpenChatWindowDelayInMobile] =
-    useState(
-      initialCfg?.autoOpenChatWindowDelayInMobile !== undefined
-        ? String(initialCfg.autoOpenChatWindowDelayInMobile)
-        : '5'
-    );
-  const [distanceFromBottom, setDistanceFromBottom] = useState(
-    initialCfg?.distanceFromBottom !== undefined
-      ? String(initialCfg.distanceFromBottom)
-      : '16'
-  );
-  const [horizontalDistance, setHorizontalDistance] = useState(
-    initialCfg?.horizontalDistance !== undefined
-      ? String(initialCfg.horizontalDistance)
-      : '16'
-  );
-  const [iconSize, setIconSize] = useState<IconSizeOption>(
-    initialCfg?.iconSize || 'SMALL'
-  );
-  const [iconPosition, setIconPosition] = useState<IconPositionOption>(
-    initialCfg?.iconPosition ||
-      (agent.widgetPosition === 'bottom-left' ? 'LEFT' : 'RIGHT')
-  );
-  const [iconShape, setIconShape] = useState<IconShapeOption>(
-    initialCfg?.iconShape || 'CIRCLE'
-  );
-
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!previewingVoiceId) return;
-    const timer = window.setTimeout(() => {
-      setPreviewingVoiceId(null);
-    }, 3500);
-    return () => window.clearTimeout(timer);
-  }, [previewingVoiceId]);
-
-  const toggleVoicePreview = (voice: VoiceOption) => {
-    if (previewingVoiceId === voice.id) {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      setPreviewingVoiceId(null);
-      return;
-    }
-    setPreviewingVoiceId(voice.id);
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.resume();
-      const utterance = new SpeechSynthesisUtterance(voice.sampleLine);
-      utterance.rate = 1.0;
-      utterance.pitch =
-        voice.gender === 'Female' ? 1.2 : voice.gender === 'Male' ? 0.8 : 1.0;
-      const voices = window.speechSynthesis.getVoices();
-      const match = voices.find((v) => v.lang.includes('en')) || voices[0];
-      if (match) utterance.voice = match;
-      utterance.onend = () => setPreviewingVoiceId(null);
-      utterance.onerror = () => setPreviewingVoiceId(null);
-      window.speechSynthesis.speak(utterance);
-    }
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !businessName.trim() || saving) return;
-
-    const selectedVoice =
-      VOICE_OPTIONS.find((v) => v.id === voiceId) || VOICE_OPTIONS[0];
-    const voiceLabel = `${selectedVoice.name} · ${selectedVoice.gender} · ${selectedVoice.language}`;
-    const updatedWidgetConfig: ChatbotWidgetConfig = {
-      ...initialCfg,
-      tooltip: tooltip.trim() || undefined,
-      placeholderText: placeholderText.trim() || undefined,
-      brandColor: brandColor.trim() || '#000000',
-      brandTextColor: brandTextColor.trim() || '#FFFFFF',
-      iconBackgroundColor: iconBackgroundColor.trim() || undefined,
-      iconBackgroundTransparent,
-      linkColor: linkColor.trim() || undefined,
-      fontSize: Number(fontSize) || 16,
-      height: Number(height) || 85,
-      externalLinkUrl: externalLinkUrl.trim() || undefined,
-      disclaimerText: disclaimerText.trim() || undefined,
-      enableDarkMode,
-      hideSources,
-      hideTooltip,
-      hideFeedbackButtons,
-      hideBottomNavigation,
-      showMessagesTabForAnonymous,
-      hideRefreshButton,
-      hideExpandButton,
-      hideHomePage,
-      rtl,
-      stayOnHomeIfNoThread,
-      requireTermsAcceptance,
-      autoOpenChatWindowInDesktop,
-      autoOpenChatWindowDelayInDesktop: Number(autoOpenChatWindowDelayInDesktop) || 5,
-      autoOpenChatWindowInMobile,
-      autoOpenChatWindowDelayInMobile: Number(autoOpenChatWindowDelayInMobile) || 5,
-      distanceFromBottom: Number(distanceFromBottom) || 16,
-      horizontalDistance: Number(horizontalDistance) || 16,
-      iconSize,
-      iconPosition,
-      iconShape,
-    };
-
-    setSaving(true);
-    try {
-      await updateAgent(agent.id, {
-        name: name.trim(),
-        businessName: businessName.trim(),
-        websiteUrl: websiteUrl.trim(),
-        description: description.trim(),
-        welcomeMessage:
-          welcomeMessage.trim() ||
-          `Hi! Ask me anything about ${businessName.trim()}.`,
-        status,
-        personality,
-        customInstructions: customInstructions.trim(),
-        voiceId: selectedVoice.id,
-        voiceLabel,
-        language: selectedVoice.language,
-        accentColor: (brandColor.trim() || '#000000').slice(0, 20),
-        widgetPosition: iconPosition === 'LEFT' ? 'bottom-left' : 'bottom-right',
-        widgetTheme: enableDarkMode ? 'dark' : 'light',
-        widgetConfig: updatedWidgetConfig,
-      });
-      pushToast({
-        title: 'Chatbot settings saved',
-        description: `${name.trim()} updated in Firestore and live widget.`,
-        variant: 'success',
-      });
-    } catch (err) {
-      pushToast({
-        title: 'Save failed',
-        description: err instanceof Error ? err.message : 'Unable to save settings.',
-        variant: 'error',
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="max-w-3xl space-y-6">
-      <form
-        onSubmit={handleSave}
-        className="space-y-6 rounded-xl border border-neutral-200 bg-white p-6 shadow-xs"
-      >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-sm font-medium text-neutral-800">
-              Chatbot name
-            </label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-neutral-800">
-              Business name
-            </label>
-            <input
-              type="text"
-              required
-              value={businessName}
-              onChange={(e) => setBusinessName(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-sm font-medium text-neutral-800">
-              Website URL
-            </label>
-            <div className="relative mt-1.5">
-              <Globe className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-              <input
-                type="url"
-                value={websiteUrl}
-                onChange={(e) => setWebsiteUrl(e.target.value)}
-                placeholder="https://yourwebsite.com"
-                className="w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-3.5 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <span className="block text-sm font-medium text-neutral-800">
-              Status
-            </span>
-            <div className="mt-1.5 grid grid-cols-3 gap-2">
-              {(['Active', 'Draft', 'Inactive'] as AgentStatus[]).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setStatus(option)}
-                  className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
-                    status === option
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
-                  }`}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-neutral-800">
-            Description
-          </label>
-          <textarea
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-neutral-800">
-            Widget Greeting Message
-          </label>
-          <input
-            type="text"
-            value={welcomeMessage}
-            onChange={(e) => setWelcomeMessage(e.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <span className="block text-sm font-medium text-neutral-800">
-            Personality
-          </span>
-          <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            {PERSONALITIES.map((item) => {
-              const active = personality === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setPersonality(item.id)}
-                  className={`rounded-xl border p-3.5 text-left transition-colors ${
-                    active
-                      ? 'border-blue-600 bg-blue-50/70'
-                      : 'border-neutral-200 bg-white hover:border-neutral-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-neutral-900">
-                      {item.title}
-                    </span>
-                    {active && <Check className="h-4 w-4 text-blue-600" />}
-                  </div>
-                  <p className="mt-1 text-xs text-neutral-500">{item.summary}</p>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-neutral-800">
-            Custom Instructions
-          </label>
-          <textarea
-            rows={4}
-            value={customInstructions}
-            onChange={(e) => setCustomInstructions(e.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm leading-relaxed text-neutral-900 focus:border-blue-500 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <span className="block text-sm font-medium text-neutral-800">
-            Voice Profile
-          </span>
-          <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {VOICE_OPTIONS.map((voice) => {
-              const selected = voice.id === voiceId;
-              const isPreviewing = previewingVoiceId === voice.id;
-              return (
-                <div
-                  key={voice.id}
-                  onClick={() => setVoiceId(voice.id)}
-                  role="radio"
-                  aria-checked={selected}
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setVoiceId(voice.id);
-                    }
-                  }}
-                  className={`cursor-pointer rounded-xl border p-3.5 transition-colors ${
-                    selected
-                      ? 'border-blue-600 bg-blue-50/60'
-                      : 'border-neutral-200 bg-white hover:border-neutral-300'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-neutral-900">
-                        {voice.name}
-                      </p>
-                      <p className="mt-0.5 text-xs text-neutral-500">
-                        {voice.gender} · {voice.language}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleVoicePreview(voice);
-                      }}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
-                        isPreviewing
-                          ? 'border-blue-600 bg-blue-600 text-white'
-                          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
-                      }`}
-                    >
-                      {isPreviewing ? (
-                        <>
-                          <Pause className="h-3 w-3" />
-                          Playing
-                        </>
-                      ) : (
-                        <>
-                          <Play className="h-3 w-3" />
-                          Preview
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  {isPreviewing && (
-                    <div className="mt-2 flex items-center gap-2 rounded-lg bg-neutral-100 px-2.5 py-1.5 text-xs text-neutral-700">
-                      <Volume2 className="h-3.5 w-3.5 shrink-0 text-blue-600" />
-                      <span className="truncate italic">&ldquo;{voice.sampleLine}&rdquo;</span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="border-t border-neutral-200 pt-6">
-          <h3 className="text-sm font-semibold text-neutral-900">
-            Chat Interface &amp; Widget Appearance
-          </h3>
-          <p className="mt-0.5 text-xs text-neutral-500">
-            Changes update the live chatbot launcher and chat window immediately.
-          </p>
-
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Primary Color
-              </label>
-              <input
-                type="text"
-                value={brandColor}
-                onChange={(e) => setBrandColor(e.target.value)}
-                placeholder="#000000"
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Text Color
-              </label>
-              <input
-                type="text"
-                value={brandTextColor}
-                onChange={(e) => setBrandTextColor(e.target.value)}
-                placeholder="#FFFFFF"
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Icon Background Color
-              </label>
-              <input
-                type="text"
-                value={iconBackgroundColor}
-                onChange={(e) => setIconBackgroundColor(e.target.value)}
-                placeholder="Leave empty to use primary color"
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Link Color
-              </label>
-              <input
-                type="text"
-                value={linkColor}
-                onChange={(e) => setLinkColor(e.target.value)}
-                placeholder="Leave empty to use primary color"
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Tooltip
-              </label>
-              <input
-                type="text"
-                value={tooltip}
-                onChange={(e) => setTooltip(e.target.value)}
-                placeholder="Hello! How can I assist you today?"
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Input Placeholder Text
-              </label>
-              <input
-                type="text"
-                value={placeholderText}
-                onChange={(e) => setPlaceholderText(e.target.value)}
-                placeholder="Ask me anything..."
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Font Size (in px)
-              </label>
-              <input
-                type="number"
-                value={fontSize}
-                onChange={(e) => setFontSize(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Chat Height (in %)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={100}
-                value={height}
-                onChange={(e) => setHeight(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                External Link URL
-              </label>
-              <input
-                type="url"
-                value={externalLinkUrl}
-                onChange={(e) => setExternalLinkUrl(e.target.value)}
-                placeholder="https://mywebsite.com"
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Disclaimer Text
-              </label>
-              <input
-                type="text"
-                value={disclaimerText}
-                onChange={(e) => setDisclaimerText(e.target.value)}
-                placeholder="This AI is continuously learning..."
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Chat Icon Size
-              </label>
-              <select
-                value={iconSize}
-                onChange={(e) => setIconSize(e.target.value as IconSizeOption)}
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              >
-                <option value="SMALL">Small (48x48 px)</option>
-                <option value="MEDIUM">Medium (56x56 px)</option>
-                <option value="LARGE">Large (64x64 px)</option>
-                <option value="XL">XL (72x72 px)</option>
-                <option value="2XL">2XL (80x80 px)</option>
-                <option value="3XL">3XL (96x96 px)</option>
-                <option value="4XL">4XL (128x128 px)</option>
-                <option value="5XL">5XL (156x156 px)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Position
-              </label>
-              <select
-                value={iconPosition}
-                onChange={(e) => setIconPosition(e.target.value as IconPositionOption)}
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              >
-                <option value="RIGHT">Bottom - Right</option>
-                <option value="LEFT">Bottom - Left</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Icon Shape
-              </label>
-              <select
-                value={iconShape}
-                onChange={(e) => setIconShape(e.target.value as IconShapeOption)}
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-              >
-                <option value="CIRCLE">Circle</option>
-                <option value="SQUARE">Square</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Distance from Bottom / Horizontal (px)
-              </label>
-              <div className="mt-1.5 grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  value={distanceFromBottom}
-                  onChange={(e) => setDistanceFromBottom(e.target.value)}
-                  placeholder="Bottom (16)"
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-                />
-                <input
-                  type="number"
-                  value={horizontalDistance}
-                  onChange={(e) => setHorizontalDistance(e.target.value)}
-                  placeholder="Side (16)"
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Auto Open (Desktop)
-              </label>
-              <div className="mt-1.5 flex gap-2">
-                <select
-                  value={autoOpenChatWindowInDesktop}
-                  onChange={(e) =>
-                    setAutoOpenChatWindowInDesktop(e.target.value as AutoOpenMode)
-                  }
-                  className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-                >
-                  <option value="DONT_OPEN">Don&apos;t open</option>
-                  <option value="ALWAYS_OPEN_WITH_DELAY">After delay</option>
-                </select>
-                <input
-                  type="number"
-                  min={0}
-                  disabled={autoOpenChatWindowInDesktop === 'DONT_OPEN'}
-                  value={autoOpenChatWindowDelayInDesktop}
-                  onChange={(e) => setAutoOpenChatWindowDelayInDesktop(e.target.value)}
-                  className="w-20 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 disabled:opacity-50 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-800">
-                Auto Open (Mobile)
-              </label>
-              <div className="mt-1.5 flex gap-2">
-                <select
-                  value={autoOpenChatWindowInMobile}
-                  onChange={(e) =>
-                    setAutoOpenChatWindowInMobile(e.target.value as AutoOpenMode)
-                  }
-                  className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-blue-500 focus:outline-none"
-                >
-                  <option value="DONT_OPEN">Don&apos;t open</option>
-                  <option value="ALWAYS_OPEN_WITH_DELAY">After delay</option>
-                </select>
-                <input
-                  type="number"
-                  min={0}
-                  disabled={autoOpenChatWindowInMobile === 'DONT_OPEN'}
-                  value={autoOpenChatWindowDelayInMobile}
-                  onChange={(e) => setAutoOpenChatWindowDelayInMobile(e.target.value)}
-                  className="w-20 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 disabled:opacity-50 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {(
-              [
-                ['Transparent Icon Background', iconBackgroundTransparent, setIconBackgroundTransparent],
-                ['Enable Dark Mode', enableDarkMode, setEnableDarkMode],
-                ['Hide Sources', hideSources, setHideSources],
-                ['Hide Tooltip', hideTooltip, setHideTooltip],
-                ['Hide Feedback Buttons', hideFeedbackButtons, setHideFeedbackButtons],
-                ['Hide Bottom Navigation', hideBottomNavigation, setHideBottomNavigation],
-                ['Anonymous History Tab', showMessagesTabForAnonymous, setShowMessagesTabForAnonymous],
-                ['Hide Refresh Button', hideRefreshButton, setHideRefreshButton],
-                ['Hide Expand Button', hideExpandButton, setHideExpandButton],
-                ['Hide Home Page', hideHomePage, setHideHomePage],
-                ['RTL Mode', rtl, setRtl],
-                ['Stay on Home Page', stayOnHomeIfNoThread, setStayOnHomeIfNoThread],
-                ['Require Terms Acceptance', requireTermsAcceptance, setRequireTermsAcceptance],
-              ] as [string, boolean, React.Dispatch<React.SetStateAction<boolean>>][]
-            ).map(([label, val, setter]) => (
-              <label
-                key={label}
-                className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-neutral-200 px-3 py-2.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50"
-              >
-                <span>{label}</span>
-                <input
-                  type="checkbox"
-                  checked={val}
-                  onChange={(e) => setter(e.target.checked)}
-                  className="h-4 w-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
-                />
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex justify-end border-t border-neutral-200 pt-4">
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-          >
-            <Save className="h-4 w-4" />
-            {saving ? 'Saving...' : 'Save Chatbot Settings'}
-          </button>
-        </div>
-      </form>
-
-      {/* Danger Zone */}
-      <div className="flex flex-col justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50/40 p-5 sm:flex-row sm:items-center">
-        <div>
-          <h3 className="text-sm font-semibold text-rose-900">
-            Delete this chatbot
-          </h3>
-          <p className="mt-0.5 text-xs text-rose-700">
-            Permanently remove {agent.name} and disconnect its embed widget from websites.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onRequestDelete}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3.5 py-2 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 whitespace-nowrap shrink-0"
+      {textTutorialOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="text-tutorial-title"
+          onClick={() => setTextTutorialOpen(false)}
         >
-          <Trash2 className="h-3.5 w-3.5" />
-          Delete Chatbot
-        </button>
-      </div>
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-gray-200 px-6 py-4">
+              <div>
+                <h3
+                  id="text-tutorial-title"
+                  className="text-base font-semibold text-gray-950"
+                >
+                  How to Add Text Snippets
+                </h3>
+                <p className="mt-0.5 text-sm text-gray-600">
+                  Best practices for training your chatbot with plain text
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTextTutorialOpen(false)}
+                aria-label="Close tutorial"
+                className="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-4 px-6 py-5 text-sm leading-6 text-gray-600">
+              <p>
+                Use <strong>Text</strong> for quick factual reference content—such as pricing tiers, hours of operation, return policies, or common FAQs—that isn&apos;t already covered by your website links or uploaded files.
+              </p>
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-xs leading-relaxed text-gray-700">
+                <p className="font-semibold text-gray-900">Recommended format</p>
+                <p className="mt-1">
+                  Write short question-and-answer blocks or clear paragraphs separated by blank lines. Keep content up to 10,000 characters, and place tone or behavior rules under <strong>Settings</strong> instead of here.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end border-t border-gray-200 bg-gray-50 px-6 py-3.5">
+              <button
+                type="button"
+                onClick={() => setTextTutorialOpen(false)}
+                className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-500"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {qnaAddModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="qna-add-title"
+          onClick={() => !savingQna && setQnaAddModalOpen(false)}
+        >
+          <div
+            className="relative w-full overflow-hidden bg-white shadow-xl mx-auto rounded-xl lg:max-w-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="absolute right-0 top-0 pr-5 pt-5">
+              <button
+                type="button"
+                onClick={() => !savingQna && setQnaAddModalOpen(false)}
+                className="bg-white text-gray-400 rounded-lg hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+              >
+                <span className="sr-only">Close</span>
+                <X aria-hidden="true" className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddCustomResponse}>
+              <div className="max-h-[84vh] overflow-y-auto space-y-8 p-6 sm:p-8 lg:max-h-[90vh]">
+                <div>
+                  <p id="qna-add-title" className="text-lg font-bold text-gray-900">
+                    Add Custom Response
+                  </p>
+                  <Link
+                    href="/docs/guides/knowledge-sync"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Add custom responses"
+                    className="group inline-flex items-center gap-2.5 text-sm font-medium text-gray-500 transition-all duration-150 hover:text-gray-900 mt-1"
+                  >
+                    <BookOpen aria-hidden="true" className="h-5 w-5 shrink-0" />
+                    <span className="inline-flex items-center gap-1">
+                      Read the guide
+                      <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+                      <span className="sr-only">: Add custom responses (opens in a new tab)</span>
+                    </span>
+                  </Link>
+                </div>
+
+                <div className="space-y-6">
+                  <div>
+                    <label
+                      htmlFor="question"
+                      className="block text-sm font-medium leading-6 text-gray-900"
+                    >
+                      Question
+                    </label>
+                    <div className="mt-2">
+                      <textarea
+                        name="question"
+                        id="question"
+                        aria-label="Question"
+                        rows={3}
+                        required
+                        value={qnaNewQuestion}
+                        onChange={(e) => setQnaNewQuestion(e.target.value)}
+                        disabled={savingQna}
+                        placeholder="What is the pricing?"
+                        className="block w-full resize-y px-3 text-gray-900 caret-blue-600 shadow-sm ring-1 ring-inset ring-gray-300 rounded-xl border-0 py-2 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6"
+                        spellCheck={false}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="answer"
+                      className="block text-sm font-medium leading-6 text-gray-900"
+                    >
+                      Answer
+                    </label>
+                    <div className="mt-2">
+                      <textarea
+                        name="answer"
+                        id="answer"
+                        aria-label="Answer"
+                        rows={6}
+                        required
+                        value={qnaNewAnswer}
+                        onChange={(e) => setQnaNewAnswer(e.target.value)}
+                        disabled={savingQna}
+                        placeholder={
+                          'Pricing depends on what plans and what frequency you choose.\nThere are currently 4 pricing plans which would cost $19/month, $49/month, $99/month, and $999/month. There are also yearly plans which you can take to get 2 months discount.'
+                        }
+                        className="block w-full resize-y px-3 text-gray-900 caret-blue-600 shadow-sm ring-1 ring-inset ring-gray-300 rounded-xl border-0 py-2 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6"
+                        spellCheck={false}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-end">
+                  <button
+                    type="submit"
+                    disabled={savingQna}
+                    className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50 sm:order-2 sm:w-auto"
+                  >
+                    <span>{savingQna ? 'Adding...' : 'Add Custom Response'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (savingQna) return;
+                      setQnaNewQuestion('');
+                      setQnaNewAnswer('');
+                      setQnaAddModalOpen(false);
+                    }}
+                    disabled={savingQna}
+                    className="inline-flex w-full items-center justify-center gap-2 bg-white text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl px-3 py-2.5 hover:bg-gray-50 disabled:opacity-50 sm:order-1 sm:w-auto"
+                  >
+                    Discard
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {qnaTutorialOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="qna-tutorial-title"
+          onClick={() => setQnaTutorialOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-gray-200 px-6 py-4">
+              <div>
+                <h3
+                  id="qna-tutorial-title"
+                  className="text-base font-semibold text-gray-950"
+                >
+                  How Custom Responses Work
+                </h3>
+                <p className="mt-0.5 text-sm text-gray-600">
+                  Fine-tune specific Q&amp;A answers for your chatbot
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQnaTutorialOpen(false)}
+                aria-label="Close tutorial"
+                className="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-4 px-6 py-5 text-sm leading-6 text-gray-600">
+              <p>
+                <strong>Custom Responses</strong> let you define exact answers to high-priority questions—or correct answers flagged from downvoted chats and conversation history.
+              </p>
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-xs leading-relaxed text-gray-700">
+                <p className="font-semibold text-gray-900">Tips for great Q&amp;A entries</p>
+                <p className="mt-1">
+                  Write the question naturally as a visitor would ask it, then provide a complete, self-contained answer. Saved responses are immediately indexed into your chatbot&apos;s knowledge base.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end border-t border-gray-200 bg-gray-50 px-6 py-3.5">
+              <button
+                type="button"
+                onClick={() => setQnaTutorialOpen(false)}
+                className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-500"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

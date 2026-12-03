@@ -14,6 +14,7 @@ export async function POST(req: NextRequest) {
       conversationHistory,
       agentConfig,
       knowledgeItems,
+      followUpCount,
     } = await req.json();
 
     if (!agentId || !userMessage || typeof userMessage !== 'string') {
@@ -46,18 +47,30 @@ export async function POST(req: NextRequest) {
       ? knowledgeItems
       : await fetchPublicWidgetKnowledge(String(agentId));
 
+    const resolvedFollowUpCount =
+      typeof followUpCount === 'number' && Number.isFinite(followUpCount)
+        ? Math.max(0, Math.min(5, Math.round(followUpCount)))
+        : publicWidget?.widgetConfig?.disableSmartFollowUpPrompts
+          ? 0
+          : Math.max(
+              1,
+              Math.min(5, publicWidget?.widgetConfig?.smartFollowUpPromptsCount ?? 3)
+            );
+
     const topSnippets = retrieveTopSnippets(items, userMessage, 5);
     const result = await generateGroundedVoiceReply({
       agent,
       snippets: topSnippets,
       userMessage,
       conversationHistory,
+      followUpCount: resolvedFollowUpCount,
     });
 
     return NextResponse.json({
       success: true,
       responseText: result.responseText,
       sourcesUsed: result.sourcesUsed,
+      followUpQuestions: result.followUpQuestions,
     });
   } catch (err) {
     console.error('Voice interact error:', err);

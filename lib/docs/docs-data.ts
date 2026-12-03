@@ -49,7 +49,7 @@ export interface DocsPageEntry {
 
 export interface DocsSidebarGroup {
   group: string;
-  icon: 'clock' | 'calendar' | 'book' | 'rocket' | 'terminal' | 'code';
+  icon: 'clock' | 'calendar' | 'book' | 'rocket' | 'terminal' | 'code' | 'lock';
   pages: Array<{
     slug: string;
     title: string;
@@ -989,6 +989,60 @@ const DOCUMENTATION_PAGES: DocsPageEntry[] = [
     ],
     markdown: `# Website Widget & SDK\n\nProgrammatically open, close, and listen to events from the embedded Cadence widget.`,
   },
+  {
+    slug: 'legal/privacy',
+    tab: 'documentation',
+    eyebrow: 'Legal',
+    sidebarGroup: 'Legal',
+    title: 'Privacy Policy',
+    description:
+      'Learn how Cadence handles workspace data, voice and chat conversations, and embedded website widgets.',
+    icon: 'lock',
+    intro:
+      'Cadence Platform · Last updated November 2026 — This Privacy Policy explains how Cadence collects, processes, and protects information across our dashboard, APIs, and embeddable voice chatbots.',
+    sections: [
+      {
+        id: 'information-we-collect',
+        heading: '01. Information We Collect',
+        paragraphs: [
+          'When you create a Cadence account, we collect your name, email address, workspace details, and optional profile avatar to authenticate you and organize your voice chatbots.',
+          'When visitors interact with an embedded Cadence voice or chat widget, the messages, transcripts, and optional lead capture fields (such as name, email, phone number, or company) submitted by the visitor are stored on behalf of that workspace owner.',
+        ],
+      },
+      {
+        id: 'voice-and-chat-processing',
+        heading: '02. How Voice & Chat Conversations Are Processed',
+        paragraphs: [
+          'Customer queries sent through the Voice Chat Test console or embedded widgets are grounded against the website pages, documents, and text sources configured for that chatbot.',
+          'Browser microphone audio is used only after explicit user interaction and permission, and is processed solely to transcribe your query and deliver a spoken or text response.',
+        ],
+      },
+      {
+        id: 'cookies-and-preferences',
+        heading: '03. Cookies & Preferences',
+        paragraphs: [
+          'Cadence uses essential session cookies to keep your authentication active, along with optional preference cookies to remember your active workspace and theme settings.',
+          'You can update or decline non-essential cookie preferences at any time from the homepage cookie banner.',
+        ],
+      },
+      {
+        id: 'third-party-infrastructure',
+        heading: '04. Third-Party Infrastructure',
+        paragraphs: [
+          'We rely on trusted cloud infrastructure providers for authentication, encrypted database storage, website crawling, and AI response generation. Data is shared with these subprocessors strictly as required to operate the service.',
+          'Workspace owners control which domains are permitted to embed their widgets and can delete chatbots, knowledge sources, leads, or conversation records at any time.',
+        ],
+      },
+      {
+        id: 'contact-and-data-requests',
+        heading: '05. Contact & Data Requests',
+        paragraphs: [
+          'If you have questions about privacy, data retention, or would like to request deletion or export of your account data, reach out to our team at support@cadence.ai.',
+        ],
+      },
+    ],
+    markdown: `# Privacy Policy\n\nCadence Platform · Last updated November 2026\n\nThis Privacy Policy explains how Cadence collects, processes, and protects information across our dashboard, APIs, and embeddable voice chatbots.\n\n## 01. Information We Collect\nWhen you create a Cadence account, we collect your name, email address, workspace details, and optional profile avatar to authenticate you and organize your voice chatbots.\n\nWhen visitors interact with an embedded Cadence voice or chat widget, the messages, transcripts, and optional lead capture fields (such as name, email, phone number, or company) submitted by the visitor are stored on behalf of that workspace owner.\n\n## 02. How Voice & Chat Conversations Are Processed\nCustomer queries sent through the Voice Chat Test console or embedded widgets are grounded against the website pages, documents, and text sources configured for that chatbot.\n\nBrowser microphone audio is used only after explicit user interaction and permission, and is processed solely to transcribe your query and deliver a spoken or text response.\n\n## 03. Cookies & Preferences\nCadence uses essential session cookies to keep your authentication active, along with optional preference cookies to remember your active workspace and theme settings.\n\nYou can update or decline non-essential cookie preferences at any time from the homepage cookie banner.\n\n## 04. Third-Party Infrastructure\nWe rely on trusted cloud infrastructure providers for authentication, encrypted database storage, website crawling, and AI response generation. Data is shared with these subprocessors strictly as required to operate the service.\n\nWorkspace owners control which domains are permitted to embed their widgets and can delete chatbots, knowledge sources, leads, or conversation records at any time.\n\n## 05. Contact & Data Requests\nIf you have questions about privacy, data retention, or would like to request deletion or export of your account data, reach out to our team at support@cadence.ai.`,
+  },
 ];
 
 const CLI_PAGES: DocsPageEntry[] = [
@@ -1044,6 +1098,69 @@ const CLI_PAGES: DocsPageEntry[] = [
       },
     ],
     markdown: `# Syncing Knowledge & CI\n\nTrigger automated doc re-indexing whenever your repository merges to main.`,
+  },
+  {
+    slug: 'cli/use-with-ai-agents',
+    tab: 'cli',
+    eyebrow: 'CLI',
+    sidebarGroup: 'Cadence CLI',
+    title: 'Use with AI Agents',
+    description:
+      'Give Claude, Codex, Cursor, or any CLI-capable AI assistant a scoped profile and skill file.',
+    icon: 'bot',
+    intro:
+      'Pair a least-privilege API token with the Cadence CLI skill file so personal coding agents can inspect chatbots, sync docs, and export leads safely.',
+    sections: [
+      {
+        id: 'scoped-profile',
+        heading: '1. Create a scoped profile',
+        paragraphs: [
+          'Generate an API token with Standard or Custom permissions from the Agents dashboard, then bind it to a local CLI profile:',
+        ],
+        codeBlock: {
+          language: 'bash',
+          code: `npm install -g @cadence-ai/cli\ncadence auth login --profile agent-readonly --token cdnc_live_xxxx\ncadence chatbots list --profile agent-readonly --json`,
+        },
+      },
+      {
+        id: 'skill-file',
+        heading: '2. Share the Cadence skill file',
+        paragraphs: [
+          'Download or reference /cadence-cli-skill.md in your assistant workspace so your agent knows safe JSON flags, pagination, and chatbot-scoped workflows.',
+        ],
+        codeBlock: {
+          language: 'bash',
+          code: `curl -fsSL https://cadence.ai/cadence-cli-skill.md -o AGENTS.md`,
+        },
+      },
+    ],
+    markdown: `# Use Cadence CLI with AI Agents\n\nPair a least-privilege API token with the Cadence skill file (\`/cadence-cli-skill.md\`).`,
+  },
+  {
+    slug: 'cli/mcp-server',
+    tab: 'cli',
+    eyebrow: 'CLI',
+    sidebarGroup: 'Cadence CLI',
+    title: 'MCP Server',
+    description:
+      'Connect Claude Desktop, Cursor, and MCP-compatible assistants directly to your Cadence workspace.',
+    icon: 'layers',
+    intro:
+      'The Cadence Model Context Protocol (MCP) server exposes tools for querying chatbots, managing knowledge sources, and inspecting conversations without leaving your AI app.',
+    sections: [
+      {
+        id: 'claude-desktop-config',
+        heading: 'Claude Desktop configuration',
+        paragraphs: [
+          'Add the Cadence MCP server entry to your claude_desktop_config.json file using a scoped API token from the Agents page:',
+        ],
+        codeBlock: {
+          language: 'json',
+          code: `{\n  "mcpServers": {\n    "cadence": {\n      "command": "npx",\n      "args": ["-y", "@cadence-ai/mcp-server"],\n      "env": {\n        "CADENCE_API_TOKEN": "cdnc_live_your_scoped_token"\n      }\n    }\n  }\n}`,
+        },
+      },
+    ],
+    markdown: `# MCP Server\n\nConnect Claude Desktop, Cursor, and other MCP apps to your Cadence chatbots.`,
   },
 ];
 
@@ -1223,6 +1340,15 @@ export const DOCS_TABS: DocsTabConfig[] = [
         group: 'Guides',
         icon: 'book',
         pages: DOCUMENTATION_PAGES.filter((p) => p.sidebarGroup === 'Guides').map((p) => ({
+          slug: p.slug,
+          title: p.sidebarTitle || p.title,
+          icon: p.icon,
+        })),
+      },
+      {
+        group: 'Legal',
+        icon: 'lock',
+        pages: DOCUMENTATION_PAGES.filter((p) => p.sidebarGroup === 'Legal').map((p) => ({
           slug: p.slug,
           title: p.sidebarTitle || p.title,
           icon: p.icon,

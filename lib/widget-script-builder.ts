@@ -44,10 +44,11 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
 
   function buildCloseSvg() {
     return (
-      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;flex-shrink:0;">' +
-      '<line x1="18" y1="6" x2="6" y2="18"></line>' +
-      '<line x1="6" y1="6" x2="18" y2="18"></line>' +
-      '</svg>'
+      '<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;z-index:2147483646;border-radius:9999px;background-color:transparent;margin:0px;">' +
+      '<svg id="closeIcon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;flex-shrink:0;">' +
+      '<path d="M19.5 8.25l-7.5 7.5-7.5-7.5"></path>' +
+      '</svg>' +
+      '</div>'
     );
   }
 
@@ -116,64 +117,99 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     if (!hideTooltip && tooltipText) {
       tooltipWrap = document.createElement('div');
       tooltipWrap.id = 'cadence-widget-tooltip-' + agentId;
+      tooltipWrap.className = 'sitegpt-tooltip tooltip-wrapper' + (isDark ? ' dark' : '');
       tooltipWrap.style.position = 'fixed';
       tooltipWrap.style.zIndex = '2147483000';
-      tooltipWrap.style.maxWidth = '260px';
-      tooltipWrap.style.display = 'flex';
-      tooltipWrap.style.alignItems = 'center';
-      tooltipWrap.style.gap = '8px';
-      tooltipWrap.style.borderRadius = '12px';
-      tooltipWrap.style.padding = '8px 14px';
-      tooltipWrap.style.fontSize = '12px';
-      tooltipWrap.style.fontWeight = '500';
-      tooltipWrap.style.lineHeight = '1.35';
-      tooltipWrap.style.border = isDark ? '1px solid #374151' : '1px solid #e5e7eb';
-      tooltipWrap.style.background = isDark ? '#1f2937' : '#ffffff';
-      tooltipWrap.style.color = isDark ? '#f3f4f6' : '#1f2937';
-      tooltipWrap.style.boxShadow = '0 10px 25px -5px rgba(0, 0, 0, 0.14), 0 4px 10px -4px rgba(0, 0, 0, 0.08)';
+      tooltipWrap.style.display = 'block';
+      tooltipWrap.style.cursor = 'pointer';
       tooltipWrap.style.fontFamily = root.style.fontFamily;
 
-      var tooltipBtn = document.createElement('button');
-      tooltipBtn.type = 'button';
+      var tooltipGroup = document.createElement('div');
+      tooltipGroup.className = 'group';
+      tooltipGroup.style.position = 'relative';
+
+      var tooltipBtn = document.createElement('span');
+      tooltipBtn.className = 'tooltip-text';
+      tooltipBtn.setAttribute('role', 'button');
+      tooltipBtn.setAttribute('tabindex', '0');
       tooltipBtn.textContent = tooltipText;
-      tooltipBtn.style.border = 'none';
-      tooltipBtn.style.background = 'transparent';
-      tooltipBtn.style.padding = '0';
-      tooltipBtn.style.margin = '0';
-      tooltipBtn.style.color = 'inherit';
-      tooltipBtn.style.font = 'inherit';
-      tooltipBtn.style.textAlign = 'left';
+      tooltipBtn.style.display = 'block';
+      tooltipBtn.style.borderRadius = '8px';
+      tooltipBtn.style.background = primaryColor;
+      tooltipBtn.style.color = textColor;
+      tooltipBtn.style.padding = '8px 12px';
+      tooltipBtn.style.fontSize = '14px';
+      tooltipBtn.style.lineHeight = '20px';
+      tooltipBtn.style.fontWeight = '500';
+      tooltipBtn.style.whiteSpace = 'pre-wrap';
+      tooltipBtn.style.wordBreak = 'break-word';
       tooltipBtn.style.cursor = 'pointer';
-      tooltipBtn.style.overflow = 'hidden';
-      tooltipBtn.style.textOverflow = 'ellipsis';
-      tooltipBtn.style.whiteSpace = 'nowrap';
-      tooltipBtn.style.minWidth = '0';
+      tooltipBtn.style.boxShadow = isDark
+        ? '0 0 0 1px rgba(255, 255, 255, 0.1), 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -4px rgba(0, 0, 0, 0.3)'
+        : '0 0 0 1px rgb(228, 228, 231), 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)';
       tooltipBtn.addEventListener('click', function () {
         userInteracted = true;
         openPanel();
       });
+      tooltipBtn.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          userInteracted = true;
+          openPanel();
+        }
+      });
 
       var tooltipCloseBtn = document.createElement('button');
       tooltipCloseBtn.type = 'button';
-      tooltipCloseBtn.setAttribute('aria-label', 'Dismiss tooltip');
+      tooltipCloseBtn.className = 'tooltip-close-btn';
+      tooltipCloseBtn.setAttribute('aria-label', 'Close tooltip');
       tooltipCloseBtn.innerHTML =
-        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+        '<svg aria-hidden="true" class="close-icon" width="12" height="12" viewBox="0 0 20 20" fill="currentColor" style="width:12px;height:12px;display:block;">' +
+        '<path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>' +
+        '</svg>';
+      tooltipCloseBtn.style.position = 'absolute';
+      tooltipCloseBtn.style.right = '-6px';
+      tooltipCloseBtn.style.top = '-6px';
+      tooltipCloseBtn.style.display = 'inline-flex';
+      tooltipCloseBtn.style.width = '20px';
+      tooltipCloseBtn.style.height = '20px';
+      tooltipCloseBtn.style.alignItems = 'center';
+      tooltipCloseBtn.style.justifyContent = 'center';
+      tooltipCloseBtn.style.borderRadius = '9999px';
       tooltipCloseBtn.style.border = 'none';
-      tooltipCloseBtn.style.background = 'transparent';
-      tooltipCloseBtn.style.padding = '2px';
-      tooltipCloseBtn.style.margin = '0';
-      tooltipCloseBtn.style.color = isDark ? '#9ca3af' : '#9ca3af';
+      tooltipCloseBtn.style.padding = '0';
+      tooltipCloseBtn.style.background = 'rgb(239, 68, 68)';
+      tooltipCloseBtn.style.color = '#ffffff';
+      tooltipCloseBtn.style.opacity = '0';
+      tooltipCloseBtn.style.pointerEvents = 'none';
+      tooltipCloseBtn.style.transition = 'all 100ms';
       tooltipCloseBtn.style.cursor = 'pointer';
-      tooltipCloseBtn.style.flexShrink = '0';
-      tooltipCloseBtn.style.borderRadius = '4px';
       tooltipCloseBtn.addEventListener('click', function (e) {
         e.stopPropagation();
         tooltipDismissed = true;
         syncTooltipVisibility();
       });
 
-      tooltipWrap.appendChild(tooltipBtn);
-      tooltipWrap.appendChild(tooltipCloseBtn);
+      tooltipGroup.addEventListener('mouseenter', function () {
+        tooltipCloseBtn.style.opacity = '1';
+        tooltipCloseBtn.style.pointerEvents = 'auto';
+      });
+      tooltipGroup.addEventListener('mouseleave', function () {
+        tooltipCloseBtn.style.opacity = '0';
+        tooltipCloseBtn.style.pointerEvents = 'none';
+      });
+      tooltipGroup.addEventListener('focusin', function () {
+        tooltipCloseBtn.style.opacity = '1';
+        tooltipCloseBtn.style.pointerEvents = 'auto';
+      });
+      tooltipGroup.addEventListener('focusout', function () {
+        tooltipCloseBtn.style.opacity = '0';
+        tooltipCloseBtn.style.pointerEvents = 'none';
+      });
+
+      tooltipGroup.appendChild(tooltipBtn);
+      tooltipGroup.appendChild(tooltipCloseBtn);
+      tooltipWrap.appendChild(tooltipGroup);
     }
 
     // Launcher Button (Matches FloatingChatbotLauncher)
@@ -232,7 +268,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
 
     function syncTooltipVisibility() {
       if (!tooltipWrap) return;
-      tooltipWrap.style.display = !isOpen && !tooltipDismissed ? 'flex' : 'none';
+      tooltipWrap.style.display = !isOpen && !tooltipDismissed ? 'block' : 'none';
     }
 
     function syncLayout() {
@@ -241,6 +277,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       var clearSideProp = isLeft ? 'right' : 'left';
       var windowBottomOffset = vp.bottomOffset + vp.renderedIconPx + 14;
 
+      button.style.display = isOpen && vp.isMobile ? 'none' : 'flex';
       button.style.bottom = vp.bottomOffset + 'px';
       button.style[sideProp] = vp.horizontalOffset + 'px';
       button.style[clearSideProp] = 'auto';
@@ -249,27 +286,37 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       syncButtonAppearance(vp.renderedIconPx);
 
       if (tooltipWrap) {
-        tooltipWrap.style.bottom = vp.bottomOffset + vp.renderedIconPx + 10 + 'px';
+        tooltipWrap.style.bottom = vp.bottomOffset + vp.renderedIconPx + 6 + 'px';
         tooltipWrap.style[sideProp] = vp.horizontalOffset + 'px';
         tooltipWrap.style[clearSideProp] = 'auto';
+        tooltipWrap.style.maxWidth = 'min(384px, calc(100vw - ' + (vp.horizontalOffset * 2) + 'px))';
         syncTooltipVisibility();
       }
 
-      popup.style.bottom = windowBottomOffset + 'px';
-      popup.style[sideProp] = vp.horizontalOffset + 'px';
-      popup.style[clearSideProp] = 'auto';
-
       if (vp.isMobile) {
-        popup.style.width = 'calc(100vw - ' + Math.max(32, vp.horizontalOffset * 2) + 'px)';
+        popup.style.top = '0';
+        popup.style.bottom = '0';
+        popup.style.left = '0';
+        popup.style.right = '0';
+        popup.style.width = '100%';
+        popup.style.height = '100dvh';
+        popup.style.maxHeight = '100dvh';
+        popup.style.borderRadius = '0';
+        popup.style.border = 'none';
       } else {
+        popup.style.top = 'auto';
+        popup.style.bottom = windowBottomOffset + 'px';
+        popup.style[sideProp] = vp.horizontalOffset + 'px';
+        popup.style[clearSideProp] = 'auto';
         var targetWidth = isExpanded ? 520 : 395;
         popup.style.width = Math.min(targetWidth, Math.max(280, window.innerWidth - vp.horizontalOffset * 2)) + 'px';
+        popup.style.maxHeight = 'calc(100dvh - ' + (windowBottomOffset + 20) + 'px)';
+        popup.style.height = isExpanded
+          ? 'calc(100dvh - ' + (windowBottomOffset + 24) + 'px)'
+          : heightPercent + 'dvh';
+        popup.style.borderRadius = '16px';
+        popup.style.border = isDark ? '1px solid #1f2937' : '1px solid #e5e7eb';
       }
-
-      popup.style.maxHeight = 'calc(100vh - ' + (windowBottomOffset + 20) + 'px)';
-      popup.style.height = isExpanded
-        ? 'calc(100vh - ' + (windowBottomOffset + 24) + 'px)'
-        : heightPercent + 'vh';
     }
 
     function openPanel() {

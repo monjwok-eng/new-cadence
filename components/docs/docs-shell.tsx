@@ -749,6 +749,12 @@ function DocsShellInner({ page }: { page: DocsPageEntry }) {
                   >
                     API Reference
                   </Link>
+                  <Link
+                    href="/docs/legal/privacy"
+                    className="text-xs font-medium text-gray-500 hover:text-gray-800"
+                  >
+                    Privacy Policy
+                  </Link>
                 </div>
 
                 <div className="flex items-center gap-1.5 text-sm text-gray-400">

@@ -32,6 +32,7 @@ import {
   PiGaugeDuotone,
   PiRobotDuotone,
   PiScrollDuotone,
+  PiTagDuotone,
   PiUserCircleDuotone,
 } from 'react-icons/pi';
 import { useApp } from '@/components/providers/app-provider';
@@ -66,7 +67,7 @@ const HUB_NAV_ITEMS: HubNavItem[] = [
   { type: 'link', href: '/dashboard', label: 'Chatbots', icon: PiCpuDuotone },
   { type: 'link', href: '/agents', label: 'Agents', icon: PiRobotDuotone },
   { type: 'link', href: '/pricing', label: 'Billing', icon: PiCreditCardDuotone },
-  { type: 'link', href: '/analytics', label: 'Usage', icon: PiGaugeDuotone },
+  { type: 'link', href: '/analytics', label: 'Plans', icon: PiScrollDuotone },
   { type: 'link', href: '/profile', label: 'Profile', icon: PiUserCircleDuotone },
   { type: 'link', href: '/docs', label: 'Docs', icon: PiScrollDuotone },
   { type: 'action', action: 'support', label: 'Support', icon: PiChatCenteredTextFill },
@@ -82,6 +83,7 @@ const PUBLIC_ROUTES = [
   '/embed/widget',
   '/pricing',
   '/docs',
+  '/privacy-policy',
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -152,7 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router,
   ]);
 
-  if (isPublicRoute) {
+  if (isPublicRoute && (!firebaseUser || pathname !== '/pricing')) {
     return <ErrorBoundary>{children}</ErrorBoundary>;
   }
 
@@ -173,7 +175,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <p className="mt-1.5 text-sm text-neutral-600">
             We sent a verification link to{' '}
             <span className="font-medium text-neutral-900">
-              {firebaseUser.email}
+              {firebaseUser?.email || user?.email || ''}
             </span>
             . Confirm your email before accessing your workspace.
           </p>
@@ -222,7 +224,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   await resendVerificationEmail();
                   pushToast({
                     title: 'Verification email sent',
-                    description: `Check ${firebaseUser.email} (including spam).`,
+                    description: `Check ${firebaseUser?.email || user?.email || 'your email'} (including spam).`,
                     variant: 'success',
                   });
                 } catch (err) {
@@ -275,6 +277,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isHubRoute =
     pathname === '/dashboard' ||
+    pathname === '/agents' ||
+    pathname === '/pricing' ||
+    pathname === '/analytics' ||
     pathname === '/create-chatbot' ||
     pathname === '/profile';
   const isChatbotWorkspaceRoute =
@@ -368,10 +373,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-neutral-900">
-                {user?.fullName || firebaseUser.displayName || 'Account'}
+                {user?.fullName || firebaseUser?.displayName || 'Account'}
               </p>
               <p className="truncate text-[11px] text-neutral-500">
-                {user?.email || firebaseUser.email}
+                {user?.email || firebaseUser?.email || ''}
               </p>
             </div>
           </div>
@@ -485,12 +490,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <main className="min-w-0 flex-1 bg-white">
+          <main className="min-w-0 flex-1 overflow-y-auto bg-white">
             <div
               className={
                 pathname === '/create-chatbot'
-                  ? 'mx-auto max-w-screen-2xl px-4 py-6 sm:px-6'
-                  : 'px-4 py-6 sm:px-6 sm:py-8'
+                  ? 'w-full px-4 py-6 sm:px-6'
+                  : pathname === '/agents' || pathname === '/pricing' || pathname === '/analytics'
+                    ? 'w-full px-4 py-6 sm:px-6 lg:px-8'
+                    : 'px-4 py-6 sm:px-6 sm:py-8'
               }
             >
               {backendError && (
@@ -528,7 +535,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
                   aria-label="Open navigation menu"
-                  className="rounded-lg p-1.5 text-neutral-600 hover:bg-neutral-100 lg:hidden"
+                  className="-ml-1.5 inline-flex h-11 w-11 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 lg:hidden"
                 >
                   <Menu className="h-5 w-5" />
                 </button>

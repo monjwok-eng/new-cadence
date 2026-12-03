@@ -13,12 +13,25 @@ export default function nextConfig(phase: string): NextConfig {
     },
     // Allow access to remote image placeholder.
     images: {
+      dangerouslyAllowSVG: true,
       remotePatterns: [
         {
           protocol: 'https',
           hostname: 'picsum.photos',
           port: '',
           pathname: '/**', // This allows any path under the hostname
+        },
+        {
+          protocol: 'https',
+          hostname: 'www.chatbase.co',
+          port: '',
+          pathname: '/**',
+        },
+        {
+          protocol: 'https',
+          hostname: 'chatbase.co',
+          port: '',
+          pathname: '/**',
         },
         {
           protocol: 'https',
@@ -32,12 +45,66 @@ export default function nextConfig(phase: string): NextConfig {
           port: '',
           pathname: '/**',
         },
+        {
+          protocol: 'https',
+          hostname: 'sitegpt.ai',
+          port: '',
+          pathname: '/**',
+        },
+        {
+          protocol: 'https',
+          hostname: 'lh3.googleusercontent.com',
+          port: '',
+          pathname: '/**',
+        },
+        {
+          protocol: 'https',
+          hostname: 'firebasestorage.googleapis.com',
+          port: '',
+          pathname: '/**',
+        },
       ],
     },
     output: 'standalone',
     transpilePackages: ['motion'],
     experimental: {
       devtoolSegmentExplorer: false,
+    },
+    async rewrites() {
+      return [
+        {
+          source: '/use-cases/:slug*',
+          destination: '/signup',
+        },
+        {
+          source: '/dashboard/agents',
+          destination: '/agents',
+        },
+        {
+          source: '/:agentId([0-9a-fA-F-]{36})/auto-sync-jobs',
+          destination: '/agents/:agentId?tab=auto-sync',
+        },
+        {
+          source: '/:agentId([0-9a-fA-F-]{36})/leads/human-support',
+          destination: '/agents/:agentId?tab=human-support',
+        },
+        {
+          source: '/:agentId([0-9a-fA-F-]{36})/leads/settings',
+          destination: '/agents/:agentId?tab=leads',
+        },
+        {
+          source: '/:agentId([0-9a-fA-F-]{36})/leads',
+          destination: '/agents/:agentId?tab=leads',
+        },
+        {
+          source: '/:agentId([0-9a-fA-F-]{36})/integrations',
+          destination: '/agents/:agentId?tab=integrations',
+        },
+        {
+          source: '/:agentId([0-9a-fA-F-]{36})',
+          destination: '/agents/:agentId',
+        },
+      ];
     },
     webpack: (config, {dev}) => {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
