@@ -62,16 +62,13 @@ import {
   subscribePublicWidgetEscalations,
   subscribePublicWidgetLeads,
   subscribePublicWidgetTurns,
-  subscribeWorkspaceActions,
   subscribeWorkspaceAgents,
   subscribeWorkspaceApiKeys,
   subscribeWorkspaceKnowledge,
   subscribeWorkspaceLeads,
   subscribeWorkspaceMembers,
-  subscribeWorkspaceWidgets,
   syncPublicWidgetDoc,
   syncPublicWidgetKnowledgeBundle,
-  syncPublicWidgetToolsBundle,
   updateAgentActionInDb,
   updateAgentWidgetInDb,
   updateKnowledgeSourceInDb,
@@ -322,8 +319,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [widgetLeads, setWidgetLeads] = useState<Lead[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>([]);
-  const [widgets, setWidgets] = useState<AgentWidget[]>([]);
-  const [actions, setActions] = useState<AgentAction[]>([]);
+  const [widgets] = useState<AgentWidget[]>([]);
+  const [actions] = useState<AgentAction[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [cookieConsent, setCookieConsent] = useState<CookieConsentValue | null>(null);
   const [cookieBannerOpen, setCookieBannerOpen] = useState(false);
@@ -473,8 +470,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setWidgetLeads([]);
           setTeamMembers([]);
           setApiKeys([]);
-          setWidgets([]);
-          setActions([]);
           setLoadedAgentsWorkspaceId(null);
           setIsReady(true);
           setAuthReady(true);
@@ -650,8 +645,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       subscribePublicWidgetLeads(wsId, ownerId, uid, setWidgetLeads),
       subscribeWorkspaceMembers(wsId, uid, setTeamMembers),
       subscribeWorkspaceApiKeys(wsId, uid, setApiKeys),
-      subscribeWorkspaceWidgets(wsId, uid, setWidgets),
-      subscribeWorkspaceActions(wsId, uid, setActions),
     ];
 
     return () => {
@@ -668,9 +661,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     rawAgents.forEach((agent) => {
       syncPublicWidgetDoc(agent.id, wsId, ownerId, agent).catch(() => {});
       syncPublicWidgetKnowledgeBundle(wsId, agent.id, knowledgeSources).catch(() => {});
-      syncPublicWidgetToolsBundle(wsId, agent.id, actions, widgets).catch(() => {});
     });
-  }, [authReady, firebaseUser, isEmailVerified, activeWorkspace, rawAgents, knowledgeSources, actions, widgets]);
+  }, [authReady, firebaseUser, isEmailVerified, activeWorkspace, rawAgents, knowledgeSources]);
 
   const calls = useMemo(() => {
     const bySession = new Map<string, CallRecord>();
@@ -1086,15 +1078,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           agent.id,
           knowledgeSources
         );
-        await syncPublicWidgetToolsBundle(
-          activeWorkspace.id,
-          agent.id,
-          actions,
-          widgets
-        );
       })
     );
-  }, [activeWorkspace, rawAgents, knowledgeSources, actions, widgets]);
+  }, [activeWorkspace, rawAgents, knowledgeSources]);
 
   const addWidget = useCallback(
     async (input: {

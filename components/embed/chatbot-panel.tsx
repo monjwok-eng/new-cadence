@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp,
   AudioLines,
+  Check,
   ExternalLink,
   Home,
   LifeBuoy,
@@ -13,7 +14,6 @@ import {
   MicOff,
   Minimize2,
   MoreHorizontal,
-  Paperclip,
   RotateCw,
   ThumbsDown,
   ThumbsUp,
@@ -23,10 +23,6 @@ import {
   X,
 } from 'lucide-react';
 import { BrandMark } from '@/components/ui/brand-loader';
-import {
-  InlineWidgetRenderer,
-  WidgetActionEvent,
-} from '@/components/widgets/inline-widget-renderer';
 import { pickBrowserVoice } from '@/lib/voice-speech';
 import {
   AgentAction,
@@ -55,6 +51,7 @@ interface SpeechRecLike {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  abort?: () => void;
 }
 
 function parseHexRgb(hex: string): [number, number, number] {
@@ -308,6 +305,9 @@ export function ChatbotPanel({
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [orbScale, setOrbScale] = useState(1);
+  const [dictationBars, setDictationBars] = useState<number[]>(() =>
+    Array.from({ length: 64 }, () => 2)
+  );
   const [pendingEscalateChip, setPendingEscalateChip] = useState<PromptButtonItem | null>(null);
   const [escalating, setEscalating] = useState(false);
   const [isEscalated, setIsEscalated] = useState(false);
@@ -316,6 +316,7 @@ export function ChatbotPanel({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const voiceCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dictationWaveContainerRef = useRef<HTMLDivElement | null>(null);
   const turnCounterRef = useRef(0);
   const knownServerMsgIdsRef = useRef<Set<string>>(new Set());
 
@@ -327,6 +328,15 @@ export function ChatbotPanel({
   const micStreamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const dictationActiveRef = useRef(false);
+  const dictationCancelledRef = useRef(false);
+  const dictationBaseInputRef = useRef('');
+  const dictationTranscriptRef = useRef('');
+  const dictationRecognitionRef = useRef<SpeechRecLike | null>(null);
+  const dictationStreamRef = useRef<MediaStream | null>(null);
+  const dictationAudioCtxRef = useRef<AudioContext | null>(null);
+  const dictationAnalyserRef = useRef<AnalyserNode | null>(null);
+  const dictationBarCountRef = useRef(64);
   const messagesRef = useRef<ChatTurn[]>(messages);
   const isEscalatedRef = useRef(isEscalated);
 
@@ -431,11 +441,112 @@ export function ChatbotPanel({
     analyserRef.current = null;
   };
 
+  const stopDictationResources = (abortRecognition = false) => {
+    dictationActiveRef.current = false;
+    if (dictationRecognitionRef.current) {
+      try {
+        dictationRecognitionRef.current.onresult = null;
+        dictationRecognitionRef.current.onerror = null;
+        dictationRecognitionRef.current.onend = null;
+        if (abortRecognition && typeof dictationRecognitionRef.current.abort === 'function') {
+          dictationRecognitionRef.current.abort();
+        } else {
+          dictationRecognitionRef.current.stop();
+        }
+      } catch {}
+      dictationRecognitionRef.current = null;
+    }
+    if (dictationStreamRef.current) {
+      dictationStreamRef.current.getTracks().forEach((t) => t.stop());
+      dictationStreamRef.current = null;
+    }
+    if (dictationAudioCtxRef.current) {
+      dictationAudioCtxRef.current.close().catch(() => {});
+      dictationAudioCtxRef.current = null;
+    }
+    dictationAnalyserRef.current = null;
+  };
+
   useEffect(() => {
     return () => {
       stopVoiceResources();
+      stopDictationResources(true);
     };
   }, []);
+
+  useEffect(() => {
+    if (!dictating) return;
+
+    const updateBarCount = () => {
+      const el = dictationWaveContainerRef.current;
+      if (!el) return;
+      const width = el.clientWidth;
+      if (width > 0) {
+        const count = Math.max(20, Math.min(84, Math.floor((width + 2) / 4)));
+        if (count !== dictationBarCountRef.current) {
+          dictationBarCountRef.current = count;
+          setDictationBars((prev) => {
+            if (prev.length === count) return prev;
+            if (prev.length > count) return prev.slice(prev.length - count);
+            return [...Array.from({ length: count - prev.length }, () => 2), ...prev];
+          });
+        }
+      }
+    };
+
+    updateBarCount();
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && dictationWaveContainerRef.current) {
+      resizeObserver = new ResizeObserver(updateBarCount);
+      resizeObserver.observe(dictationWaveContainerRef.current);
+    }
+
+    let rafId = 0;
+    let lastSampleAt = 0;
+    const sampleBuffer = new Uint8Array(256);
+
+    const tickWaveform = (now: number) => {
+      if (!dictationActiveRef.current) return;
+      if (now - lastSampleAt >= 48) {
+        lastSampleAt = now;
+        let nextHeight = 2;
+        const analyser = dictationAnalyserRef.current;
+        if (analyser) {
+          analyser.getByteTimeDomainData(sampleBuffer);
+          let sumSq = 0;
+          for (let i = 0; i < sampleBuffer.length; i++) {
+            const delta = (sampleBuffer[i] - 128) / 128;
+            sumSq += delta * delta;
+          }
+          const rms = Math.sqrt(sumSq / sampleBuffer.length);
+          const gated = Math.max(0, rms - 0.012);
+          const normalized = Math.min(1, gated / 0.22);
+          nextHeight =
+            normalized > 0.01
+              ? Number((2 + Math.pow(normalized, 0.85) * 18).toFixed(5))
+              : 2;
+        }
+        const count = dictationBarCountRef.current;
+        setDictationBars((prev) => {
+          const trimmed =
+            prev.length >= count
+              ? prev.slice(prev.length - count + 1)
+              : [
+                  ...Array.from({ length: count - 1 - prev.length }, () => 2),
+                  ...prev,
+                ];
+          return [...trimmed, nextHeight];
+        });
+      }
+      rafId = window.requestAnimationFrame(tickWaveform);
+    };
+
+    rafId = window.requestAnimationFrame(tickWaveform);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
+    };
+  }, [dictating]);
 
   useEffect(() => {
     if (!voiceModeActive) return;
@@ -869,49 +980,137 @@ export function ChatbotPanel({
     await submitMessageText(inputValue);
   };
 
-  const handleDictation = () => {
+  const cancelDictation = () => {
+    dictationCancelledRef.current = true;
+    stopDictationResources(true);
+    dictationTranscriptRef.current = '';
+    setDictating(false);
+    window.requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
+  };
+
+  const finishDictation = () => {
+    if (!dictating && !dictationActiveRef.current) return;
+    dictationCancelledRef.current = false;
+    const spoken = dictationTranscriptRef.current.trim();
+    const base = dictationBaseInputRef.current;
+    stopDictationResources(false);
+    dictationTranscriptRef.current = '';
+    setDictating(false);
+    if (spoken) {
+      setInputValue(base.trim() ? `${base.trimEnd()} ${spoken}` : spoken);
+    }
+    window.requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
+  };
+
+  const handleDictation = async () => {
     if (typeof window === 'undefined') return;
+    if (requireTermsAcceptance && !termsAccepted) {
+      setNotice('Please accept the terms and conditions before starting dictation.');
+      return;
+    }
+    if (dictating) {
+      finishDictation();
+      return;
+    }
+
+    setNotice(null);
+    dictationCancelledRef.current = false;
+    dictationActiveRef.current = true;
+    dictationBaseInputRef.current = inputValue;
+    dictationTranscriptRef.current = '';
+    setDictationBars(Array.from({ length: dictationBarCountRef.current }, () => 2));
+    setDictating(true);
+
+    try {
+      if (navigator.mediaDevices?.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (!dictationActiveRef.current || dictationCancelledRef.current) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        dictationStreamRef.current = stream;
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+        if (AudioCtx) {
+          const audioCtx = new AudioCtx();
+          const source = audioCtx.createMediaStreamSource(stream);
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.6;
+          source.connect(analyser);
+          dictationAudioCtxRef.current = audioCtx;
+          dictationAnalyserRef.current = analyser;
+        }
+      }
+    } catch {
+      stopDictationResources(true);
+      setDictating(false);
+      setNotice('Microphone access denied. Check browser permissions to dictate.');
+      return;
+    }
+
     const win = window as unknown as {
-      SpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: (() => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-      };
-      webkitSpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: (() => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-      };
+      SpeechRecognition?: new () => SpeechRecLike;
+      webkitSpeechRecognition?: new () => SpeechRecLike;
     };
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
-      textareaRef.current?.focus();
       return;
     }
-    try {
-      const recognition = new SpeechRec();
-      recognition.lang = 'en-US';
-      recognition.interimResults = false;
-      setDictating(true);
-      recognition.onresult = (event) => {
-        const transcript = event.results?.[0]?.[0]?.transcript || '';
-        if (transcript) {
-          setInputValue((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        }
-      };
-      recognition.onerror = () => setDictating(false);
-      recognition.onend = () => setDictating(false);
-      recognition.start();
-    } catch {
-      setDictating(false);
-      textareaRef.current?.focus();
-    }
+
+    const startSpeechRecognizer = () => {
+      if (!dictationActiveRef.current || dictationCancelledRef.current) return;
+      try {
+        const recognition = new SpeechRec();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = 'en-US';
+        dictationRecognitionRef.current = recognition;
+
+        const basePriorSegments = dictationTranscriptRef.current.trim();
+        recognition.onresult = (event) => {
+          if (!dictationActiveRef.current || dictationCancelledRef.current) return;
+          let sessionTranscript = '';
+          for (let i = 0; i < event.results.length; i++) {
+            const piece = event.results[i]?.[0]?.transcript || '';
+            if (piece) {
+              sessionTranscript += (sessionTranscript ? ' ' : '') + piece.trim();
+            }
+          }
+          const combined = [basePriorSegments, sessionTranscript.trim()]
+            .filter(Boolean)
+            .join(' ');
+          dictationTranscriptRef.current = combined;
+        };
+
+        recognition.onerror = (errEv?: { error?: string }) => {
+          const errCode = errEv && typeof errEv === 'object' ? errEv.error : undefined;
+          if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+            stopDictationResources(true);
+            setDictating(false);
+            setNotice('Microphone access denied. Check browser permissions to dictate.');
+          }
+        };
+
+        recognition.onend = () => {
+          if (dictationActiveRef.current && !dictationCancelledRef.current) {
+            startSpeechRecognizer();
+          }
+        };
+
+        recognition.start();
+      } catch {
+        // Keep waveform active if browser blocks secondary SpeechRecognition restart
+      }
+    };
+
+    startSpeechRecognizer();
   };
 
   const beginVoiceListening = () => {
@@ -1185,6 +1384,9 @@ export function ChatbotPanel({
     if (requireTermsAcceptance && !termsAccepted) {
       setNotice('Please accept the terms and conditions before starting voice mode.');
       return;
+    }
+    if (dictating || dictationActiveRef.current) {
+      cancelDictation();
     }
 
     setNotice(null);
@@ -1857,24 +2059,6 @@ export function ChatbotPanel({
                         {msg.content}
                       </div>
 
-                      {!isUser && msg.widget && (
-                        <div className="mt-2 w-full max-w-[min(94%,68ch)]">
-                          <InlineWidgetRenderer
-                            code={msg.widget.code}
-                            data={msg.widget.data || {}}
-                            theme={isDark ? 'dark' : 'light'}
-                            accentColor={primaryColor}
-                            onAction={(event: WidgetActionEvent) => {
-                              if (
-                                (event.type === 'send_message' || event.type === 'submit') &&
-                                event.message
-                              ) {
-                                submitMessageText(event.message);
-                              }
-                            }}
-                          />
-                        </div>
-                      )}
 
                       {!isUser &&
                         !hideSources &&
@@ -2210,120 +2394,208 @@ export function ChatbotPanel({
                     : 'border-zinc-200 bg-white focus-within:border-zinc-900'
                 }`}
               >
-                <div className="flex flex-row items-center">
-                  <div className="flex flex-row gap-1 self-end">
-                    <button
-                      type="button"
-                      aria-label="Add attachments"
-                      onClick={() => fileInputRef.current?.click()}
-                      className={`flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] bg-transparent p-1.5 shadow-none transition duration-200 ${
-                        isDark
-                          ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
-                          : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+                {dictating ? (
+                  <div>
+                    <div
+                      className={`flex flex-1 items-center gap-2 ${
+                        isDark ? 'text-zinc-400' : 'text-zinc-500'
                       }`}
                     >
-                      <Paperclip className="h-5 w-5" />
-                    </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      className="hidden"
-                      accept=".pdf,.jpg,.jpeg,.png"
-                      multiple
-                      onChange={(e) => {
-                        const files = Array.from(e.target.files || []).map((f) => f.name);
-                        if (files.length > 0) {
-                          setAttachedFiles((prev) =>
-                            Array.from(new Set([...prev, ...files]))
-                          );
-                        }
-                        e.target.value = '';
-                      }}
-                    />
-                  </div>
-
-                  <div className="relative min-w-0 flex-1">
-                    <textarea
-                      ref={textareaRef}
-                      id="message"
-                      name="message"
-                      data-testid="chat-input"
-                      dir="auto"
-                      aria-label={placeholderText}
-                      maxLength={8000}
-                      rows={1}
-                      tabIndex={0}
-                      placeholder={placeholderText}
-                      enterKeyHint="enter"
-                      disabled={
-                        sending || (requireTermsAcceptance && !termsAccepted)
-                      }
-                      value={inputValue}
-                      onChange={(e) => setInputValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          if (canSend) {
-                            void submitMessageText(inputValue);
-                          }
-                        }
-                      }}
-                      style={{ height: inputValue ? undefined : '20px' }}
-                      className={`field-sizing-content flex max-h-40 min-h-0 w-full resize-none overflow-y-auto rounded-none border-0 bg-transparent px-2 py-0 text-sm outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50 ${
-                        isDark
-                          ? 'text-zinc-100 placeholder:text-zinc-500'
-                          : 'text-zinc-900 placeholder:text-zinc-400'
-                      }`}
-                    />
-                  </div>
-
-                  <div className="flex flex-row gap-1 self-end">
-                    <button
-                      type="button"
-                      data-dictation-mic=""
-                      aria-label="Start dictation"
-                      onClick={handleDictation}
-                      className={`relative flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] bg-transparent p-1.5 shadow-none transition duration-200 ${
-                        dictating
-                          ? 'bg-rose-500/15 text-rose-600'
-                          : isDark
-                            ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
-                            : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
-                      }`}
-                    >
-                      <Mic className="h-5 w-5" />
-                    </button>
-
-                    {inputValue.trim().length > 0 || attachedFiles.length > 0 ? (
-                      <button
-                        type="submit"
-                        disabled={!canSend}
-                        aria-label="Send message"
-                        style={{
-                          backgroundColor: primaryColor,
-                          color: textColor,
-                        }}
-                        className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5 shadow-none transition duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <ArrowUp className="h-4 w-4" />
-                      </button>
-                    ) : (
                       <button
                         type="button"
-                        data-voice-toggle="true"
-                        aria-label="Start voice mode"
-                        onClick={() => void startVoiceMode()}
+                        aria-label="Cancel recording"
+                        data-dictation-cancel="true"
+                        onClick={cancelDictation}
+                        className={`isolate flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--cb-radius-control,9999px)] border p-2 text-sm font-medium shadow-sm outline-hidden transition duration-200 ${
+                          isDark
+                            ? 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                            : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
+                        }`}
+                      >
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+
+                      <div
+                        ref={dictationWaveContainerRef}
+                        aria-label="Live audio waveform"
+                        className="flex h-6 w-full min-w-0 flex-1 items-center justify-center gap-[2px] overflow-hidden"
+                      >
+                        {dictationBars.map((barHeight, idx) => (
+                          <div
+                            key={idx}
+                            className="w-[2px] shrink-0 rounded-full bg-current transition-[height] duration-75"
+                            style={{ height: `${barHeight}px` }}
+                          />
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-label="Finish recording"
+                        onClick={finishDictation}
                         style={{
                           backgroundColor: primaryColor,
                           color: textColor,
                         }}
-                        className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5 shadow-none transition duration-200 hover:opacity-90"
+                        className="isolate flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--cb-radius-control,9999px)] border-none p-2 text-sm font-medium shadow-sm outline-hidden transition duration-200 hover:opacity-90"
                       >
-                        <AudioLines className="h-5 w-5" />
+                        <Check className="size-4" aria-hidden="true" />
                       </button>
-                    )}
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="flex flex-row items-center">
+                    <div className="flex flex-row gap-1 self-end">
+                      <button
+                        type="button"
+                        aria-label="Add attachments"
+                        onClick={() => fileInputRef.current?.click()}
+                        className={`flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] bg-transparent p-1.5 shadow-none transition duration-200 ${
+                          isDark
+                            ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                            : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+                        }`}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="20"
+                          height="20"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          color="currentColor"
+                          aria-hidden="true"
+                          className="h-5 w-5"
+                        >
+                          <path
+                            d="M12 3C10.3431 3 9 4.34315 9 6V8C9 8.55228 8.55228 9 8 9C7.44772 9 7 8.55228 7 8V6C7 3.23858 9.23858 1 12 1C14.7614 1 17 3.23858 17 6V18C17 20.7614 14.7614 23 12 23C9.23858 23 7 20.7614 7 18V13.5C7 11.567 8.567 10 10.5 10C12.433 10 14 11.567 14 13.5V16C14 16.5523 13.5523 17 13 17C12.4477 17 12 16.5523 12 16V13.5C12 12.6716 11.3284 12 10.5 12C9.67157 12 9 12.6716 9 13.5V18C9 19.6569 10.3431 21 12 21C13.6569 21 15 19.6569 15 18V6C15 4.34315 13.6569 3 12 3Z"
+                            fill="currentColor"
+                            fillRule="evenodd"
+                          />
+                        </svg>
+                      </button>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        className="hidden"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        multiple
+                        onChange={(e) => {
+                          const files = Array.from(e.target.files || []).map((f) => f.name);
+                          if (files.length > 0) {
+                            setAttachedFiles((prev) =>
+                              Array.from(new Set([...prev, ...files]))
+                            );
+                          }
+                          e.target.value = '';
+                        }}
+                      />
+                    </div>
+
+                    <div className="relative min-w-0 flex-1">
+                      <textarea
+                        ref={textareaRef}
+                        id="message"
+                        name="message"
+                        data-testid="chat-input"
+                        dir="auto"
+                        aria-label={placeholderText}
+                        maxLength={8000}
+                        rows={1}
+                        tabIndex={0}
+                        placeholder={placeholderText}
+                        enterKeyHint="enter"
+                        disabled={
+                          sending || (requireTermsAcceptance && !termsAccepted)
+                        }
+                        value={inputValue}
+                        onChange={(e) => setInputValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            if (canSend) {
+                              void submitMessageText(inputValue);
+                            }
+                          }
+                        }}
+                        style={{ height: inputValue ? undefined : '20px' }}
+                        className={`field-sizing-content flex max-h-40 min-h-0 w-full resize-none overflow-y-auto rounded-none border-0 bg-transparent px-2 py-0 text-sm outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50 ${
+                          isDark
+                            ? 'text-zinc-100 placeholder:text-zinc-500'
+                            : 'text-zinc-900 placeholder:text-zinc-400'
+                        }`}
+                      />
+                    </div>
+
+                    <div className="flex flex-row gap-1 self-end">
+                      <button
+                        type="button"
+                        data-dictation-mic=""
+                        aria-label="Start dictation"
+                        onClick={() => void handleDictation()}
+                        className={`relative flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] bg-transparent p-1.5 shadow-none transition duration-200 ${
+                          isDark
+                            ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                            : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+                        }`}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="20"
+                          height="20"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          color="currentColor"
+                          aria-hidden="true"
+                          className="h-5 w-5"
+                        >
+                          <path
+                            d="M17 7V11C17 13.7614 14.7614 16 12 16C9.23858 16 7 13.7614 7 11V7C7 4.23858 9.23858 2 12 2C14.7614 2 17 4.23858 17 7Z"
+                            stroke="currentColor"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="1.5"
+                          />
+                          <path
+                            d="M20 11C20 15.4183 16.4183 19 12 19M12 19C7.58172 19 4 15.4183 4 11M12 19V22M12 22H14.5M12 22H9.5"
+                            stroke="currentColor"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="1.5"
+                          />
+                        </svg>
+                      </button>
+
+                      {inputValue.trim().length > 0 || attachedFiles.length > 0 ? (
+                        <button
+                          type="submit"
+                          disabled={!canSend}
+                          aria-label="Send message"
+                          style={{
+                            backgroundColor: primaryColor,
+                            color: textColor,
+                          }}
+                          className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5 shadow-none transition duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          data-voice-toggle="true"
+                          aria-label="Start voice mode"
+                          onClick={() => void startVoiceMode()}
+                          style={{
+                            backgroundColor: primaryColor,
+                            color: textColor,
+                          }}
+                          className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5 shadow-none transition duration-200 hover:opacity-90"
+                        >
+                          <AudioLines className="h-5 w-5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </form>
             </div>
           </div>

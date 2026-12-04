@@ -320,9 +320,9 @@ export function WorkingHoursCard({
           />
           <p className="text-xs text-gray-500 mt-1.5">
             Sent when a new conversation starts outside your hours and your team answers
-            later, and on WhatsApp and Messenger whenever a visitor asks for a person
-            outside your hours. Your team cannot reply to Google Chat visitors in Google
-            Chat, so do not promise a reply in the chat.
+            later, and on Messenger whenever a visitor asks for a person outside your
+            hours. Your team cannot reply to Google Chat visitors in Google Chat, so do
+            not promise a reply in the chat.
           </p>
         </div>
       </fieldset>

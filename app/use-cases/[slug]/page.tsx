@@ -17,7 +17,7 @@ interface UseCaseData {
 const USE_CASES: Record<string, UseCaseData> = {
   'customer-support-agent': {
     title: 'Customer Support Agent',
-    tagline: 'Resolve complex support queries accurately across live chat, email, WhatsApp, and Slack.',
+    tagline: 'Resolve complex support queries accurately across live chat, email, and Slack.',
     description:
       'Empower your customers with instantaneous, 24/7 AI-powered voice and text answers derived directly from your knowledge base, documentation, and help articles with zero hallucination.',
     badge: 'Customer Service',
@@ -29,7 +29,7 @@ const USE_CASES: Record<string, UseCaseData> = {
     features: [
       {
         title: 'Omnichannel Resolution',
-        desc: 'Deploy on your website widget, WhatsApp, Slack, and email with unified knowledge.',
+        desc: 'Deploy on your website widget, Slack, and email with unified knowledge.',
       },
       {
         title: 'Human Handoff & Escalation',

@@ -2404,7 +2404,7 @@ export function ChatbotSettingsView({
                               Let the Visitor Choose
                             </label>
                             <p id="choice-description" className="text-gray-500">
-                              New conversations start by asking whether the visitor wants the AI or a person. On WhatsApp and the chat widget; other channels start with the AI.
+                              New conversations start by asking whether the visitor wants the AI or a person on the chat widget; other channels start with the AI.
                             </p>
                             {chatMode === 'CHOICE' && (
                               <>

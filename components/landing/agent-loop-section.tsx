@@ -60,7 +60,7 @@ const VERTICES: CustomerVertex[] = [
     cx: 102.4,
     cy: 137,
     avatar: '/images/avatars/avatar-6.jpg',
-    label: 'Account onboarding guided on WhatsApp',
+    label: 'Account onboarding guided in web chat',
     accent: '#93c5fd',
   },
 ];

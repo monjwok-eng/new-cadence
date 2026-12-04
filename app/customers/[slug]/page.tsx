@@ -238,13 +238,13 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
   jumia: {
     customerName: 'Jumia',
     tagline: 'Pan-African E-Commerce Marketplace',
-    headline: 'How Jumia scales instant WhatsApp and web support across 8 African markets',
+    headline: 'How Jumia scales instant AI and web support across 8 African markets',
     summary:
-      'Jumia automated 50% of inbound seller and agent inquiries across 8 African countries, eliminating queues and delivering instant answers on WhatsApp without adding headcount.',
+      'Jumia automated 50% of inbound seller and agent inquiries across 8 African countries, eliminating queues and delivering instant answers in live chat without adding headcount.',
     metrics: [
       { value: '50%', label: 'Support volume handled automatically' },
       { value: '8', label: 'African markets supported' },
-      { value: 'Instant', label: 'WhatsApp & web response time' },
+      { value: 'Instant', label: 'Live chat & web response time' },
     ],
     challenges: [
       'J Force sales agents waiting in long human queues for commission, order, and logistics updates.',
@@ -252,7 +252,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
       'Scaling support coverage sustainably without proportional headcount growth.',
     ],
     results: [
-      'Deployed Cadence across WhatsApp and portal channels tailored to each market’s policies.',
+      'Deployed Cadence across web chat and portal channels tailored to each market’s policies.',
       'Half of all inbound J Force inquiries are resolved instantly without reaching human agents.',
       'Agents receive real-time answers on order status and procedures on the go.',
     ],

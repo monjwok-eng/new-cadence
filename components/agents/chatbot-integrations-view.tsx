@@ -21,7 +21,6 @@ import slackIcon from '../../public/images/integrations/slack.png';
 import freshdeskIcon from '../../public/images/integrations/freshdesk.png';
 import zendeskIcon from '../../public/images/integrations/zendesk.png';
 import zohoIcon from '../../public/images/integrations/zoho.png';
-import whatsappIcon from '../../public/images/integrations/whatsapp.png';
 
 interface IntegrationDefinition {
   id: string;
@@ -155,21 +154,6 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     fieldPlaceholder: 'salesiq_portal_id',
     helperText:
       'Connect your Zoho SalesIQ bot webhook with your Chatbot ID to handle incoming live chats.',
-  },
-  {
-    id: 'whatsapp',
-    name: 'WhatsApp',
-    domainLabel: 'www.whatsapp.com',
-    externalUrl: 'https://www.whatsapp.com',
-    description:
-      'Connect your WhatsApp Business number and let Cadence answer your customers directly on WhatsApp.',
-    showPlusOnAction: true,
-    imageAsset: whatsappIcon,
-    fieldLabel: 'WhatsApp Business Phone Number',
-    fieldPlaceholder: '+1 (555) 234-5678',
-    helperText:
-      'Link your WhatsApp Business Cloud API number to respond to customer messages 24/7.',
-    billingHref: '/pricing',
   },
 ];
 

@@ -29,7 +29,7 @@ const PRODUCT_ITEMS: NavDropdownItem[] = [
   },
   {
     label: 'Integrations & Embed',
-    description: 'Deploy across websites, WhatsApp, Slack, and CRM tools.',
+    description: 'Deploy across websites, voice, Slack, and CRM tools.',
     href: '/integrations',
   },
 ];

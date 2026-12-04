@@ -7,7 +7,6 @@ import { BrandMark } from '@/components/ui/brand-loader';
 
 type IntegrationId =
   | 'all'
-  | 'whatsapp'
   | 'crisp'
   | 'zendesk'
   | 'freshdesk'
@@ -32,17 +31,6 @@ interface OrbitalNode {
 // Coordinates aligned to a 1002 x 432 orbital canvas around the 176x176 center hub
 const ORBITAL_NODES: OrbitalNode[] = [
   {
-    id: 'whatsapp',
-    name: 'WhatsApp',
-    iconSrc: '/images/integrations/whatsapp.png',
-    x: 86,
-    y: 55,
-    size: 80,
-    bgClass: 'bg-white',
-    borderClass: 'border border-[#EAECF0]',
-    imgClass: 'p-[22%] object-contain',
-  },
-  {
     id: 'crisp',
     name: 'Crisp',
     iconSrc: '/images/integrations/crisp.png',
@@ -56,8 +44,8 @@ const ORBITAL_NODES: OrbitalNode[] = [
     id: 'zendesk',
     name: 'Zendesk',
     iconSrc: '/images/integrations/zendesk.png',
-    x: 60,
-    y: 193,
+    x: 72,
+    y: 158,
     size: 96,
     bgClass: 'bg-[#04363D]',
     imgClass: 'h-full w-full object-cover scale-[1.06]',
@@ -236,7 +224,7 @@ export function DirectIntegrationsSection() {
               >
                 <BrandMark className="h-12 w-12" />
               </button>
-              <div className="grid w-full grid-cols-3 gap-x-4 gap-y-6">
+              <div className="grid w-full grid-cols-4 gap-x-3 gap-y-6">
                 {ORBITAL_NODES.map((node) => {
                   const isSelected = selectedId === node.id;
                   const isHighlighted = selectedId === 'all' || isSelected;
@@ -344,7 +332,7 @@ export function DirectIntegrationsSection() {
                 <BrandMark className="h-[52%] w-[52%]" />
               </button>
 
-              {/* 9 Asymmetric Floating Circular Tool Orbs */}
+              {/* 8 Asymmetric Floating Circular Tool Orbs */}
               {ORBITAL_NODES.map((node) => {
                 const isSelected = selectedId === node.id;
                 const isHighlighted = selectedId === 'all' || isSelected;

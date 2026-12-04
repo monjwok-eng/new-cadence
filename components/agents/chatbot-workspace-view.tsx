@@ -3526,7 +3526,6 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                       {[
                                         { id: 'website', label: 'Website' },
                                         { id: 'api', label: 'API' },
-                                        { id: 'whatsapp', label: 'WhatsApp', img: 'https://b-cdn.sitegpt.ai/images/integrations/whatsapp.png' },
                                         { id: 'messenger', label: 'Messenger', img: 'https://b-cdn.sitegpt.ai/images/integrations/messenger.png' },
                                         { id: 'slack', label: 'Slack', img: 'https://b-cdn.sitegpt.ai/images/integrations/slack.png' },
                                         { id: 'email', label: 'Email' },
@@ -7053,7 +7052,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 Choose when the AI should attempt to collect visitor contact information
                               </p>
                               <p className="text-xs text-gray-500 mt-1">
-                                Lead forms appear in the website widget and on WhatsApp. &quot;After X messages&quot; shows the widget&apos;s static form and sends the WhatsApp lead form after that many messages. Other chat channels do not show lead forms.
+                                Lead forms appear in the website widget. &quot;After X messages&quot; shows the widget&apos;s static form after that many messages. Other chat channels do not show lead forms.
                               </p>
                             </div>
                             <div className="space-y-6">
@@ -7551,7 +7550,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   />
                                 </div>
                                 <p className="text-sm leading-6 text-gray-600 mt-2">
-                                  Optional: Add your Calendly, Acuity, or other booking system URL. The AI will include this link when collecting leads. On WhatsApp, the booking link is sent as a message after the visitor completes the lead form.
+                                  Optional: Add your Calendly, Acuity, or other booking system URL. The AI will include this link when collecting leads.
                                 </p>
                               </div>
                             </div>

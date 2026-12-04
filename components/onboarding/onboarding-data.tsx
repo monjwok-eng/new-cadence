@@ -11,7 +11,6 @@ import {
   SiReddit,
   SiShopify,
   SiStripe,
-  SiWhatsapp,
   SiX,
   SiYoutube,
   SiZendesk,
@@ -256,11 +255,6 @@ export const DEPLOY_CHANNEL_OPTIONS: ChipOption[] = [
     id: 'center-stage',
     label: 'Center Stage',
     renderIcon: () => <Maximize2 className="h-4 w-4 text-neutral-800" />,
-  },
-  {
-    id: 'whatsapp',
-    label: 'WhatsApp',
-    renderIcon: () => <SiWhatsapp className="h-4 w-4 text-[#25D366]" />,
   },
   {
     id: 'messenger',

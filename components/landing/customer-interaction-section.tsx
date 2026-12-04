@@ -17,7 +17,7 @@ interface AgentCard {
 const AGENT_CARDS: AgentCard[] = [
   {
     title: 'Customer Support agent',
-    description: 'Resolve complex support queries accurately across live chat, email, WhatsApp, Slack, and more.',
+    description: 'Resolve complex support queries accurately across live chat, email, Slack, and more.',
     href: '/use-cases/customer-support-agent',
     defaultImage: '/images/features/feature-ai-native.1h2_0tl4258qa.webp',
     hoverBg: '/images/features/feature-hover-support-bg.0xhrqnknms0su.svg',
@@ -165,7 +165,7 @@ export function CustomerInteractionSection() {
                   </span>
                 </div>
                 <blockquote className="text-[17px] sm:text-[19px] lg:text-[20px] font-normal leading-[1.5] text-text-heading-v2 tracking-[-0.01em]">
-                  “We went from agents waiting in a human support queue to getting instant answers on WhatsApp, and half our inbound inquiries now never reach our team at all. For a program running across 8 African markets, that kind of scale without added headcount is exactly what we needed.”
+                  “We went from agents waiting in a human support queue to getting instant answers in live chat, and half our inbound inquiries now never reach our team at all. For a program running across 8 African markets, that kind of scale without added headcount is exactly what we needed.”
                 </blockquote>
               </div>
 

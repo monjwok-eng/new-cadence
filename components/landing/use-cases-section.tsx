@@ -83,7 +83,7 @@ export function UseCasesSection() {
                   </svg>
                 </div>
                 <p className="text-desktop-body-m-medium text-text-paragraph-4-v2 md:max-w-[480px]">
-                  Resolve complex support queries accurately across live chat, email, WhatsApp, Slack, and more.
+                  Resolve complex support queries accurately across live chat, email, Slack, and more.
                 </p>
               </div>
             </Link>
@@ -247,7 +247,7 @@ export function UseCasesSection() {
             </div>
             <div className="lg:max-w-[611px]">
               <blockquote className="text-balance text-mobile-h4-medium text-text-heading-v2 leading-[1.3] md:text-desktop-h6-medium lg:max-w-[558px]">
-                “We went from agents waiting in a human support queue to getting instant answers on WhatsApp, and half our inbound inquiries now never reach our team at all.{' '}
+                “We went from agents waiting in a human support queue to getting instant answers in live chat, and half our inbound inquiries now never reach our team at all.{' '}
                 <span className="text-text-paragraph-4-v2">
                   For a program running across 8 African markets, that kind of scale without added headcount is exactly what we needed.”
                 </span>

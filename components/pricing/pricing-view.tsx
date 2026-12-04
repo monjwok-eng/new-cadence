@@ -151,8 +151,6 @@ export function PricingView() {
 
   // Addon states
   const [removeBrandingSubscribed, setRemoveBrandingSubscribed] = useState(false);
-  const [whatsappQty, setWhatsappQty] = useState(1);
-  const [whatsappSubscribedQty, setWhatsappSubscribedQty] = useState(0);
   const [extraMsgQty, setExtraMsgQty] = useState(0);
   const [extraMsgSubscribedQty, setExtraMsgSubscribedQty] = useState(0);
   const [emailAddonQty, setEmailAddonQty] = useState(1);
@@ -793,84 +791,7 @@ export function PricingView() {
               </div>
             </div>
 
-            {/* Addon 2: WhatsApp */}
-            <div className="bg-blue-50 shadow-sm transition-all duration-150 rounded-xl border border-blue-200 hover:shadow-md">
-              <div className="p-6">
-                <div className="flex items-start gap-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-base font-semibold leading-tight text-gray-900">
-                      WhatsApp (Addon)
-                    </p>
-                    <p className="text-sm font-medium text-gray-500 mt-1">
-                      ${addonRate}
-                      {rateSuffix} per number
-                    </p>
-                  </div>
-                  <div className="flex flex-col items-end">
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label="Decrease quantity"
-                        disabled={whatsappQty <= 0}
-                        onClick={() => setWhatsappQty((q) => Math.max(0, q - 1))}
-                        className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center ring-1 ring-inset transition-all duration-150 rounded-md disabled:cursor-not-allowed ${
-                          whatsappQty <= 0
-                            ? 'bg-white text-gray-400 ring-gray-300 hover:bg-gray-100'
-                            : 'bg-blue-600 text-white ring-blue-600 hover:bg-blue-700'
-                        }`}
-                      >
-                        <Minus aria-hidden="true" className="h-4 w-4" />
-                      </button>
-                      <div className="inline-flex h-7 w-7 items-center justify-center text-sm font-medium text-gray-900 tabular-nums">
-                        {whatsappQty}
-                      </div>
-                      <button
-                        type="button"
-                        aria-label="Increase quantity"
-                        onClick={() => setWhatsappQty((q) => q + 1)}
-                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center ring-1 ring-inset transition-all duration-150 rounded-md bg-blue-600 text-white ring-blue-600 hover:bg-blue-700"
-                      >
-                        <Plus aria-hidden="true" className="h-4 w-4" />
-                      </button>
-                    </div>
-                    <span className="text-sm font-medium text-gray-600 mt-2 tabular-nums">
-                      {whatsappQty} {whatsappQty === 1 ? 'number' : 'numbers'}
-                    </span>
-                  </div>
-                </div>
-                <p className="text-sm font-medium text-gray-600 mt-1">
-                  Each number connects one chatbot to WhatsApp.
-                </p>
-                <div className="mt-5">
-                  <button
-                    type="button"
-                    disabled={whatsappQty === 0 && whatsappSubscribedQty === 0}
-                    onClick={() => {
-                      setWhatsappSubscribedQty(whatsappQty);
-                      pushToast({
-                        title:
-                          whatsappQty > 0
-                            ? 'WhatsApp addon updated'
-                            : 'WhatsApp addon removed',
-                        description:
-                          whatsappQty > 0
-                            ? `${whatsappQty} WhatsApp ${whatsappQty === 1 ? 'number' : 'numbers'} active ($${(whatsappQty * addonRate).toLocaleString()}${rateSuffix}).`
-                            : 'WhatsApp addon removed from your plan.',
-                        variant: whatsappQty > 0 ? 'success' : 'default',
-                      });
-                    }}
-                    className="inline-flex w-full cursor-pointer items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-lg px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-                  >
-                    {whatsappSubscribedQty > 0 &&
-                    whatsappSubscribedQty === whatsappQty
-                      ? `Subscribed (${whatsappQty})`
-                      : `Subscribe ( $${(whatsappQty * addonRate).toLocaleString()}${rateSuffix} )`}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Addon 3: Extra Messages */}
+            {/* Addon 2: Extra Messages */}
             <div className="bg-blue-50 shadow-sm transition-all duration-150 rounded-xl border border-blue-200 hover:shadow-md">
               <div className="p-6">
                 <div className="flex items-start gap-4">

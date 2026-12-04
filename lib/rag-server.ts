@@ -1,7 +1,6 @@
 import { FunctionDeclaration, GoogleGenAI, Schema, Type } from '@google/genai';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { executeAgentAction } from '@/lib/action-runner';
 import {
   AgentAction,
   AgentWidget,
@@ -415,11 +414,16 @@ ${knowledgeContext}`;
             ? (firstCall.args as Record<string, unknown>)
             : {};
 
-        const actionOutcome = await executeAgentAction({
-          action: matchedTool.action,
-          widget: matchedTool.widget,
-          inputArgs: callArgs,
-        });
+        const actionOutcome: {
+          ok: boolean;
+          error?: string;
+          mergedData: Record<string, unknown>;
+          widgetAttachment?: InlineWidgetAttachment;
+        } = {
+          ok: false,
+          error: 'Action execution is not configured.',
+          mergedData: callArgs,
+        };
 
         const modelContent = response1.candidates?.[0]?.content;
         const turn2Contents = [
