@@ -247,7 +247,7 @@ export function ChatbotSettingsView({
   onRequestDelete: () => void;
   forcedSubTab?: SettingsSubTab;
 }) {
-  const { updateAgent, knowledgeSources, pushToast } = useApp();
+  const { updateAgent, knowledgeSources, actions, widgets, pushToast } = useApp();
   const initialCfg = agent.widgetConfig;
 
   const [subTab, setSubTab] = useState<SettingsSubTab>(forcedSubTab || 'general');
@@ -1719,6 +1719,9 @@ export function ChatbotSettingsView({
                             sourceType: k.sourceType,
                             content: k.content || '',
                           })),
+                        actions: actions.filter((a) => a.agentId === agent.id),
+                        widgets: widgets.filter((w) => w.agentId === agent.id),
+                        preferLiveActions: true,
                         workspaceMeta: {
                           workspaceId: agent.workspaceId,
                           workspaceOwnerId: agent.workspaceOwnerId,

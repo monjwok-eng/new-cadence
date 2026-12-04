@@ -25,7 +25,7 @@ export function FloatingChatbotLauncher({
   agent: VoiceAgent;
   variant?: 'orb' | 'dark';
 }) {
-  const { knowledgeSources } = useApp();
+  const { knowledgeSources, actions, widgets } = useApp();
   const cfg = agent.widgetConfig;
 
   const isLeft =
@@ -188,6 +188,9 @@ export function FloatingChatbotLauncher({
               websiteUrl: agent.websiteUrl,
             },
             knowledgeItems: relevantKnowledgeItems,
+            actions: actions.filter((a) => a.agentId === agent.id),
+            widgets: widgets.filter((w) => w.agentId === agent.id),
+            preferLiveActions: true,
             workspaceMeta: {
               workspaceId: agent.workspaceId,
               workspaceOwnerId: agent.workspaceOwnerId,

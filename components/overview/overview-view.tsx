@@ -24,12 +24,8 @@ export function OverviewView() {
   const [tutorialOpen, setTutorialOpen] = useState(false);
 
   const origin =
-    typeof window !== 'undefined' &&
-    window.location.hostname &&
-    !window.location.hostname.includes('run.app') &&
-    !window.location.hostname.includes('localhost')
-      ? window.location.origin
-      : 'https://new-cadence-gamma.vercel.app';
+    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
+    'https://new-cadence-gamma.vercel.app';
 
   const featuredAgent = useMemo(
     () => agents.find((a) => a.status === 'Active') || agents[0] || null,
@@ -44,7 +40,7 @@ export function OverviewView() {
     e.preventDefault();
     e.stopPropagation();
 
-    const snippet = `<script type="text/javascript">window.$cadence=[];(function(){var d=document;var s=d.createElement("script");s.src="${origin}/widget/${agentId}.js";s.async=1;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
+    const snippet = `<script type="text/javascript">window.$cadence=[];(function(){var d=document,s=d.createElement("script");s.src="${origin}/widget/${agentId}.js";s.async=true;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
     try {
       await navigator.clipboard.writeText(snippet);
       setCopiedAgentId(agentId);

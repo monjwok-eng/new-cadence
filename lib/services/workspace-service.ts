@@ -18,8 +18,12 @@ import { User } from 'firebase/auth';
 import { db, storage } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firestore-errors';
 import {
+  ActionHeaderEntry,
+  AgentAction,
+  AgentActionType,
   AgentPersonality,
   AgentStatus,
+  AgentWidget,
   ApiKeyItem,
   BillingCycle,
   CallRecord,
@@ -36,7 +40,10 @@ import {
   TeamMember,
   UserProfile,
   VoiceAgent,
+  WidgetNamedExample,
   WidgetPosition,
+  WidgetSchemaField,
+  WidgetSchemaFieldType,
   WidgetTheme,
   Workspace,
   WorkspaceRole,
@@ -2342,5 +2349,500 @@ export async function updateAgentCallTitle(sessionId: string, title: string) {
       updatedAt: serverTimestamp(),
     });
   } catch {}
+}
+
+// --- Agent Widgets & Custom Actions ---
+
+const VALID_SCHEMA_TYPES: WidgetSchemaFieldType[] = [
+  'string',
+  'number',
+  'boolean',
+  'array',
+  'object',
+];
+
+function sanitizeSchemaFields(fields: unknown): WidgetSchemaField[] {
+  if (!Array.isArray(fields)) return [];
+  const result: WidgetSchemaField[] = [];
+  const seen = new Set<string>();
+  for (const item of fields.slice(0, 30)) {
+    if (!item || typeof item !== 'object') continue;
+    const raw = item as Record<string, unknown>;
+    const cleanKey = String(raw.key || '')
+      .trim()
+      .replace(/[^a-zA-Z0-9_.-]/g, '')
+      .slice(0, 64);
+    if (!cleanKey || seen.has(cleanKey)) continue;
+    seen.add(cleanKey);
+    const type = VALID_SCHEMA_TYPES.includes(raw.type as WidgetSchemaFieldType)
+      ? (raw.type as WidgetSchemaFieldType)
+      : 'string';
+    result.push({
+      key: cleanKey,
+      type,
+      description: sanitizeText(String(raw.description || ''), 240),
+      required: Boolean(raw.required),
+    });
+  }
+  return result;
+}
+
+function sanitizeJsonSafeValue(value: unknown, depth = 0): unknown {
+  if (depth > 4) return null;
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (typeof value === 'string') return value.slice(0, 2000);
+  if (Array.isArray(value)) {
+    return value.slice(0, 30).map((item) => sanitizeJsonSafeValue(item, depth + 1));
+  }
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>).slice(0, 40)) {
+      if (v === undefined || typeof v === 'function' || typeof v === 'symbol') continue;
+      const cleanKey = String(k).trim().slice(0, 64);
+      if (!cleanKey) continue;
+      out[cleanKey] = sanitizeJsonSafeValue(v, depth + 1);
+    }
+    return out;
+  }
+  return String(value).slice(0, 500);
+}
+
+function sanitizeExampleMap(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const cleaned = sanitizeJsonSafeValue(raw, 0);
+  return cleaned && typeof cleaned === 'object' && !Array.isArray(cleaned)
+    ? (cleaned as Record<string, unknown>)
+    : {};
+}
+
+function sanitizeNamedExamples(raw: unknown): WidgetNamedExample[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WidgetNamedExample[] = [];
+  for (let i = 0; i < Math.min(raw.length, 15); i++) {
+    const item = raw[i];
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const name = sanitizeText(String(obj.name || `Example ${i + 1}`), 80);
+    if (!name) continue;
+    const id =
+      String(obj.id || `ex_${i + 1}`)
+        .replace(/[^a-zA-Z0-9_-]/g, '')
+        .slice(0, 64) || `ex_${i + 1}`;
+    out.push({
+      id,
+      name,
+      data: sanitizeExampleMap(obj.data),
+    });
+  }
+  return out;
+}
+
+function sanitizeWidgetCode(rawCode: string): string {
+  return String(rawCode || '').trim().slice(0, 15000);
+}
+
+export function sanitizeActionToolName(rawName: string): string {
+  let slug = String(rawName || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  if (!slug || !/^[a-zA-Z]/.test(slug)) {
+    slug = `action_${slug || 'tool'}`;
+  }
+  return slug.slice(0, 64);
+}
+
+function sanitizeActionHeaders(raw: unknown): ActionHeaderEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ActionHeaderEntry[] = [];
+  for (const item of raw.slice(0, 20)) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const key = String(obj.key || '')
+      .replace(/[\r\n]/g, '')
+      .trim()
+      .slice(0, 100);
+    const value = String(obj.value || '')
+      .replace(/[\r\n]/g, '')
+      .trim()
+      .slice(0, 500);
+    if (!key) continue;
+    out.push({ key, value });
+  }
+  return out;
+}
+
+export function subscribeWorkspaceWidgets(
+  workspaceId: string,
+  uid: string,
+  onData: (items: AgentWidget[]) => void
+) {
+  const path = `workspaces/${workspaceId}/agent_widgets`;
+  const q = query(
+    collection(db, path),
+    where('workspaceId', '==', workspaceId),
+    where('memberUids', 'array-contains', uid)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: AgentWidget[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: String(data.id || d.id),
+          workspaceId: String(data.workspaceId || workspaceId),
+          workspaceOwnerId: String(data.workspaceOwnerId || ''),
+          memberUids: Array.isArray(data.memberUids) ? data.memberUids : [uid],
+          createdBy: String(data.createdBy || ''),
+          agentId: String(data.agentId || ''),
+          name: String(data.name || 'Untitled Widget'),
+          description: data.description ? String(data.description) : undefined,
+          code: String(data.code || ''),
+          schemaFields: sanitizeSchemaFields(data.schemaFields),
+          defaultExample: sanitizeExampleMap(data.defaultExample),
+          namedExamples: sanitizeNamedExamples(data.namedExamples),
+          createdAt: formatTimestamp(data.createdAt),
+          updatedAt: formatTimestamp(data.updatedAt),
+        };
+      });
+      onData(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribeWorkspaceActions(
+  workspaceId: string,
+  uid: string,
+  onData: (items: AgentAction[]) => void
+) {
+  const path = `workspaces/${workspaceId}/agent_actions`;
+  const q = query(
+    collection(db, path),
+    where('workspaceId', '==', workspaceId),
+    where('memberUids', 'array-contains', uid)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: AgentAction[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        const actionType: AgentActionType =
+          data.actionType === 'call_api_and_show_widget'
+            ? 'call_api_and_show_widget'
+            : 'show_widget';
+        return {
+          id: String(data.id || d.id),
+          workspaceId: String(data.workspaceId || workspaceId),
+          workspaceOwnerId: String(data.workspaceOwnerId || ''),
+          memberUids: Array.isArray(data.memberUids) ? data.memberUids : [uid],
+          createdBy: String(data.createdBy || ''),
+          agentId: String(data.agentId || ''),
+          name: String(data.name || 'Untitled Action'),
+          toolName: sanitizeActionToolName(String(data.toolName || data.name || 'custom_action')),
+          description: String(data.description || ''),
+          actionType,
+          enabled: Boolean(data.enabled),
+          widgetId: String(data.widgetId || ''),
+          apiUrl: data.apiUrl ? String(data.apiUrl) : '',
+          apiMethod: data.apiMethod === 'POST' ? 'POST' : 'GET',
+          apiHeaders: sanitizeActionHeaders(data.apiHeaders),
+          syncInputsWithWidget: Boolean(data.syncInputsWithWidget),
+          inputFields: sanitizeSchemaFields(data.inputFields),
+          createdAt: formatTimestamp(data.createdAt),
+          updatedAt: formatTimestamp(data.updatedAt),
+        };
+      });
+      onData(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function createAgentWidgetInDb(
+  workspace: Workspace,
+  uid: string,
+  input: {
+    agentId: string;
+    name: string;
+    description?: string;
+    code: string;
+    schemaFields: WidgetSchemaField[];
+    defaultExample: Record<string, unknown>;
+    namedExamples?: WidgetNamedExample[];
+  }
+): Promise<string> {
+  const widgetId = generateId('widget');
+  const path = `workspaces/${workspace.id}/agent_widgets/${widgetId}`;
+  const now = serverTimestamp();
+  const cleanName = sanitizeText(input.name, 100) || 'Untitled Widget';
+  const cleanCode = sanitizeWidgetCode(input.code) || '<Card>\n  <Title value="New Widget" />\n</Card>';
+  const payload: Record<string, unknown> = {
+    id: widgetId,
+    workspaceId: workspace.id,
+    workspaceOwnerId: workspace.ownerId,
+    memberUids: workspace.memberUids,
+    createdBy: uid,
+    agentId: sanitizeText(input.agentId, 128),
+    name: cleanName,
+    description: sanitizeText(input.description || '', 500),
+    code: cleanCode,
+    schemaFields: sanitizeSchemaFields(input.schemaFields),
+    defaultExample: sanitizeExampleMap(input.defaultExample),
+    namedExamples: sanitizeNamedExamples(input.namedExamples),
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  try {
+    await setDoc(doc(db, path), payload);
+    return widgetId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateAgentWidgetInDb(
+  workspaceId: string,
+  widgetId: string,
+  updates: Partial<{
+    name: string;
+    description: string;
+    code: string;
+    schemaFields: WidgetSchemaField[];
+    defaultExample: Record<string, unknown>;
+    namedExamples: WidgetNamedExample[];
+  }>
+) {
+  const path = `workspaces/${workspaceId}/agent_widgets/${widgetId}`;
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  if (updates.name !== undefined) {
+    payload.name = sanitizeText(updates.name, 100) || 'Untitled Widget';
+  }
+  if (updates.description !== undefined) {
+    payload.description = sanitizeText(updates.description, 500);
+  }
+  if (updates.code !== undefined) {
+    const cleanCode = sanitizeWidgetCode(updates.code);
+    if (cleanCode) payload.code = cleanCode;
+  }
+  if (updates.schemaFields !== undefined) {
+    payload.schemaFields = sanitizeSchemaFields(updates.schemaFields);
+  }
+  if (updates.defaultExample !== undefined) {
+    payload.defaultExample = sanitizeExampleMap(updates.defaultExample);
+  }
+  if (updates.namedExamples !== undefined) {
+    payload.namedExamples = sanitizeNamedExamples(updates.namedExamples);
+  }
+
+  try {
+    await updateDoc(doc(db, path), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteAgentWidgetInDb(workspaceId: string, widgetId: string) {
+  const path = `workspaces/${workspaceId}/agent_widgets/${widgetId}`;
+  try {
+    await deleteDoc(doc(db, path));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function createAgentActionInDb(
+  workspace: Workspace,
+  uid: string,
+  input: {
+    agentId: string;
+    name: string;
+    toolName?: string;
+    description: string;
+    actionType: AgentActionType;
+    enabled: boolean;
+    widgetId: string;
+    apiUrl?: string;
+    apiMethod?: 'GET' | 'POST';
+    apiHeaders?: ActionHeaderEntry[];
+    syncInputsWithWidget?: boolean;
+    inputFields: WidgetSchemaField[];
+  }
+): Promise<string> {
+  const actionId = generateId('action');
+  const path = `workspaces/${workspace.id}/agent_actions/${actionId}`;
+  const now = serverTimestamp();
+  const cleanName = sanitizeText(input.name, 100) || 'New Action';
+  const cleanToolName = sanitizeActionToolName(input.toolName || cleanName);
+
+  const payload: Record<string, unknown> = {
+    id: actionId,
+    workspaceId: workspace.id,
+    workspaceOwnerId: workspace.ownerId,
+    memberUids: workspace.memberUids,
+    createdBy: uid,
+    agentId: sanitizeText(input.agentId, 128),
+    name: cleanName,
+    toolName: cleanToolName,
+    description: sanitizeText(input.description || cleanName, 1000) || cleanName,
+    actionType:
+      input.actionType === 'call_api_and_show_widget'
+        ? 'call_api_and_show_widget'
+        : 'show_widget',
+    enabled: Boolean(input.enabled),
+    widgetId: String(input.widgetId || '')
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 128),
+    apiUrl: sanitizeText(input.apiUrl || '', 1000),
+    apiMethod: input.apiMethod === 'POST' ? 'POST' : 'GET',
+    apiHeaders: sanitizeActionHeaders(input.apiHeaders),
+    syncInputsWithWidget: Boolean(input.syncInputsWithWidget),
+    inputFields: sanitizeSchemaFields(input.inputFields),
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  try {
+    await setDoc(doc(db, path), payload);
+    return actionId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateAgentActionInDb(
+  workspaceId: string,
+  actionId: string,
+  updates: Partial<{
+    name: string;
+    toolName: string;
+    description: string;
+    actionType: AgentActionType;
+    enabled: boolean;
+    widgetId: string;
+    apiUrl: string;
+    apiMethod: 'GET' | 'POST';
+    apiHeaders: ActionHeaderEntry[];
+    syncInputsWithWidget: boolean;
+    inputFields: WidgetSchemaField[];
+  }>
+) {
+  const path = `workspaces/${workspaceId}/agent_actions/${actionId}`;
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  if (updates.name !== undefined) {
+    payload.name = sanitizeText(updates.name, 100) || 'Untitled Action';
+  }
+  if (updates.toolName !== undefined) {
+    payload.toolName = sanitizeActionToolName(updates.toolName);
+  }
+  if (updates.description !== undefined) {
+    payload.description = sanitizeText(updates.description, 1000) || 'Custom action';
+  }
+  if (updates.actionType !== undefined) {
+    payload.actionType =
+      updates.actionType === 'call_api_and_show_widget'
+        ? 'call_api_and_show_widget'
+        : 'show_widget';
+  }
+  if (updates.enabled !== undefined) {
+    payload.enabled = Boolean(updates.enabled);
+  }
+  if (updates.widgetId !== undefined) {
+    payload.widgetId = String(updates.widgetId || '')
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 128);
+  }
+  if (updates.apiUrl !== undefined) {
+    payload.apiUrl = sanitizeText(updates.apiUrl, 1000);
+  }
+  if (updates.apiMethod !== undefined) {
+    payload.apiMethod = updates.apiMethod === 'POST' ? 'POST' : 'GET';
+  }
+  if (updates.apiHeaders !== undefined) {
+    payload.apiHeaders = sanitizeActionHeaders(updates.apiHeaders);
+  }
+  if (updates.syncInputsWithWidget !== undefined) {
+    payload.syncInputsWithWidget = Boolean(updates.syncInputsWithWidget);
+  }
+  if (updates.inputFields !== undefined) {
+    payload.inputFields = sanitizeSchemaFields(updates.inputFields);
+  }
+
+  try {
+    await updateDoc(doc(db, path), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteAgentActionInDb(workspaceId: string, actionId: string) {
+  const path = `workspaces/${workspaceId}/agent_actions/${actionId}`;
+  try {
+    await deleteDoc(doc(db, path));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function syncPublicWidgetToolsBundle(
+  workspaceId: string,
+  agentId: string,
+  actions: AgentAction[],
+  widgets: AgentWidget[]
+) {
+  const agentActions = actions
+    .filter((a) => a.agentId === agentId && a.enabled && a.widgetId)
+    .slice(0, 30)
+    .map((a) => ({
+      id: a.id,
+      agentId: a.agentId,
+      name: sanitizeText(a.name, 100),
+      toolName: sanitizeActionToolName(a.toolName || a.name),
+      description: sanitizeText(a.description, 1000),
+      actionType: a.actionType,
+      enabled: true,
+      widgetId: a.widgetId,
+      apiUrl: a.actionType === 'call_api_and_show_widget' ? sanitizeText(a.apiUrl || '', 1000) : '',
+      apiMethod: a.apiMethod === 'POST' ? 'POST' : 'GET',
+      syncInputsWithWidget: Boolean(a.syncInputsWithWidget),
+      inputFields: sanitizeSchemaFields(a.inputFields),
+    }));
+
+  const agentWidgets = widgets
+    .filter((w) => w.agentId === agentId)
+    .slice(0, 30)
+    .map((w) => ({
+      id: w.id,
+      agentId: w.agentId,
+      name: sanitizeText(w.name, 100),
+      description: sanitizeText(w.description || '', 500),
+      code: sanitizeWidgetCode(w.code),
+      schemaFields: sanitizeSchemaFields(w.schemaFields),
+      defaultExample: sanitizeExampleMap(w.defaultExample),
+    }));
+
+  try {
+    await setDoc(doc(db, 'public_widgets', agentId, 'tools', 'bundle'), {
+      agentId,
+      workspaceId,
+      actions: agentActions,
+      widgets: agentWidgets,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    console.warn('Public widget tools sync notice:', err);
+  }
 }
 

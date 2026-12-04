@@ -7,17 +7,20 @@ export async function GET(
 ) {
   const { agentId: rawAgentId } = await context.params;
   const agentId = rawAgentId.replace(/\.js$/, '');
-  const reqHost = req.headers.get('host') || '';
-  const isDevOrRunApp = reqHost.includes('run.app') || reqHost.includes('localhost');
-  const origin = isDevOrRunApp
-    ? 'https://new-cadence-gamma.vercel.app'
-    : (req.nextUrl.origin || 'https://new-cadence-gamma.vercel.app');
+  const hideBubble = req.nextUrl.searchParams.get('hideBubble') === 'true';
+
+  const forwardedHost = req.headers.get('x-forwarded-host') || req.headers.get('host') || '';
+  const forwardedProto = req.headers.get('x-forwarded-proto') || (req.nextUrl.protocol ? req.nextUrl.protocol.replace(/:$/, '') : 'https');
+  const origin = forwardedHost
+    ? `${forwardedProto.split(',')[0].trim()}://${forwardedHost.split(',')[0].trim()}`
+    : req.nextUrl.origin;
 
   const script = `(function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
   var agentId = ${JSON.stringify(agentId)};
   var baseOrigin = ${JSON.stringify(origin)};
+  var hideBubble = ${JSON.stringify(hideBubble)};
 
   window.__cadenceWidgetsLoaded = window.__cadenceWidgetsLoaded || {};
   if (window.__cadenceWidgetsLoaded[agentId]) return;
@@ -34,7 +37,10 @@ export async function GET(
     })
     .then(function (data) {
       if (!data || !data.widget) return;
-      renderFloatingWidget(data.widget, baseOrigin, hostName, pageUrl);
+      renderInlineContainers(data.widget, baseOrigin, hostName, pageUrl);
+      if (!hideBubble) {
+        renderFloatingWidget(data.widget, baseOrigin, hostName, pageUrl);
+      }
     })
     .catch(function () {});
 

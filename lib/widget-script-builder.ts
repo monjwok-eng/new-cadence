@@ -52,6 +52,49 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     );
   }
 
+  function whenDomReady(fn) {
+    if (document.body) {
+      fn();
+      return;
+    }
+    document.addEventListener('DOMContentLoaded', fn, { once: true });
+  }
+
+  function renderInlineContainers(cfg, baseOrigin, hostName, pageUrl) {
+    var agentId = cfg.id;
+    var agentName = (cfg.name || 'Cadence Chatbot').trim();
+    whenDomReady(function () {
+      var selector = '.cadence-chat-widget[data-chatbot-id="' + agentId + '"]';
+      var containers = document.querySelectorAll(selector);
+      if (!containers.length) {
+        containers = document.querySelectorAll('.cadence-chat-widget:not([data-chatbot-id])');
+      }
+      for (var i = 0; i < containers.length; i++) {
+        var container = containers[i];
+        if (container.getAttribute('data-cadence-mounted') === 'true') continue;
+        container.setAttribute('data-cadence-mounted', 'true');
+        var iframe = document.createElement('iframe');
+        iframe.src =
+          baseOrigin +
+          '/embed/widget/' +
+          encodeURIComponent(agentId) +
+          '?host=' +
+          encodeURIComponent(hostName) +
+          '&page=' +
+          encodeURIComponent(pageUrl);
+        iframe.title = agentName + ' - Powered by Cadence';
+        iframe.setAttribute('allow', 'microphone; autoplay; clipboard-write');
+        iframe.style.width = '100%';
+        iframe.style.height = '100%';
+        iframe.style.border = 'none';
+        iframe.style.display = 'block';
+        iframe.style.background = 'transparent';
+        container.innerHTML = '';
+        container.appendChild(iframe);
+      }
+    });
+  }
+
   function renderFloatingWidget(cfg, baseOrigin, hostName, pageUrl) {
     var agentId = cfg.id;
     var wc = cfg.widgetConfig && typeof cfg.widgetConfig === 'object' ? cfg.widgetConfig : {};
@@ -396,7 +439,9 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       root.appendChild(tooltipWrap);
     }
     root.appendChild(button);
-    document.body.appendChild(root);
+    whenDomReady(function () {
+      document.body.appendChild(root);
+    });
 
     // Auto-Open Delay Handling
     var isMobileNow = window.innerWidth < 640;

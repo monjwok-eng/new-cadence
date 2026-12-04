@@ -197,6 +197,10 @@ export function EmbedView({
   );
 }
 
+const INSTALL_ORIGIN =
+  process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
+  'https://new-cadence-gamma.vercel.app';
+
 function EmbedEditor({
   selectedAgent,
   tutorialOpen,
@@ -209,22 +213,15 @@ function EmbedEditor({
   const { pushToast } = useApp();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [activePlatform, setActivePlatform] = useState<PlatformKey>('general');
-
-  const origin =
-    typeof window !== 'undefined' &&
-    window.location.hostname &&
-    !window.location.hostname.includes('run.app') &&
-    !window.location.hostname.includes('localhost')
-      ? window.location.origin
-      : 'https://new-cadence-gamma.vercel.app';
+  const origin = INSTALL_ORIGIN;
 
   const id = selectedAgent.id || 'your_chatbot_id';
 
-  const jsEmbedCode = `<script type="text/javascript">window.$cadence=[];(function(){d=document;s=d.createElement("script");s.src="${origin}/widget/${id}.js";s.async=1;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
+  const jsEmbedCode = `<script type="text/javascript">window.$cadence=[];(function(){var d=document,s=d.createElement("script");s.src="${origin}/widget/${id}.js";s.async=true;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
 
-  const iframeEmbedCode = `<iframe\n  src="${origin}/widget/${id}"\n  width="400"\n  height="600"\n  frameborder="0"\n  referrerpolicy="strict-origin">\n</iframe>`;
+  const iframeEmbedCode = `<iframe\n  src="${origin}/embed/widget/${id}"\n  width="400"\n  height="600"\n  frameborder="0"\n  allow="microphone; autoplay; clipboard-write"\n  referrerpolicy="strict-origin">\n</iframe>`;
 
-  const inlineEmbedCode = `<!-- Add container(s) where you want the chat -->\n<div class="cadence-chat-widget" data-chatbot-id="${id}" style="width: 100%; height: 600px;"></div>\n\n<!-- Include the JavaScript embed code with ?hideBubble=true -->\n<script type="text/javascript">window.$cadence=[];(function(){d=document;s=d.createElement("script");s.src="${origin}/widget/${id}.js?hideBubble=true";s.async=1;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
+  const inlineEmbedCode = `<!-- Add container(s) where you want the chat -->\n<div class="cadence-chat-widget" data-chatbot-id="${id}" style="width: 100%; height: 600px;"></div>\n\n<!-- Include the JavaScript embed code with ?hideBubble=true -->\n<script type="text/javascript">window.$cadence=[];(function(){var d=document,s=d.createElement("script");s.src="${origin}/widget/${id}.js?hideBubble=true";s.async=true;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
 
   const handleCopyText = async (
     key: string,

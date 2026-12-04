@@ -275,7 +275,7 @@ function SimpleLogoCell({
 export function HeroSection() {
   return (
     <section id="platform" className="w-full bg-bg-surface-v2 overflow-visible">
-      <div className="mx-auto max-w-[1240px] lg:border-x border-border-subtle-v2 lg:border-b bg-white">
+      <div className="mx-auto max-w-[1240px] lg:border-x border-border-subtle-v2 lg:border-b bg-bg-surface-v2">
         {/* Hero Two-Column Layout */}
         <div className="relative overflow-hidden lg:flex">
           {/* Left Hero Copy Column */}
@@ -369,7 +369,7 @@ export function HeroSection() {
               </Link>
               <Link
                 href="/voice-test"
-                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-[calc(var(--cornerL)*1px)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50 active:!bg-bg-surface-raised-v2 border border-border-subtle-v2 bg-[image:linear-gradient(0deg,rgba(228,228,231,0)_50%,rgba(228,228,231,0.2)_100%)] bg-bg-surface-raised-v2 text-text-heading-v2 shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:[@media(hover:hover)]:bg-bg-brand-subtler-v2 h-12 px-5 py-3 text-desktop-body-m-medium w-full md:w-auto whitespace-nowrap"
+                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-[calc(var(--cornerL)*1px)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50 active:!bg-bg-surface-raised-v2 border border-border-subtle-v2 bg-[image:linear-gradient(0deg,rgba(228,228,231,0)_50%,rgba(228,228,231,0.2)_100%)] bg-bg-surface-raised-v2 text-black shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:[@media(hover:hover)]:bg-bg-brand-subtler-v2 h-12 px-5 py-3 text-desktop-body-m-medium w-full md:w-auto whitespace-nowrap"
               >
                 Get a demo
               </Link>

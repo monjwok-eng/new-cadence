@@ -385,6 +385,59 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAgentWidget(data, workspaceId, widgetId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'createdBy', 'agentId', 'name', 'code', 'schemaFields', 'defaultExample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'createdBy', 'agentId', 'name', 'description', 'code', 'schemaFields', 'defaultExample', 'namedExamples', 'createdAt', 'updatedAt'])
+        && data.id == widgetId
+        && data.workspaceId == workspaceId
+        && isValidId(data.workspaceOwnerId)
+        && isValidMemberList(data.memberUids)
+        && isValidId(data.createdBy)
+        && isValidId(data.agentId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 15000
+        && data.schemaFields is list && data.schemaFields.size() <= 30
+        && data.defaultExample is map && data.defaultExample.size() <= 40
+        && (!('namedExamples' in data) || (data.namedExamples is list && data.namedExamples.size() <= 15))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentAction(data, workspaceId, actionId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'createdBy', 'agentId', 'name', 'toolName', 'description', 'actionType', 'enabled', 'widgetId', 'inputFields', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'createdBy', 'agentId', 'name', 'toolName', 'description', 'actionType', 'enabled', 'widgetId', 'apiUrl', 'apiMethod', 'apiHeaders', 'syncInputsWithWidget', 'inputFields', 'createdAt', 'updatedAt'])
+        && data.id == actionId
+        && data.workspaceId == workspaceId
+        && isValidId(data.workspaceOwnerId)
+        && isValidMemberList(data.memberUids)
+        && isValidId(data.createdBy)
+        && isValidId(data.agentId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.toolName is string && data.toolName.size() >= 1 && data.toolName.size() <= 64 && data.toolName.matches('^[a-zA-Z][a-zA-Z0-9_]*$')
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 1000
+        && data.actionType in ['show_widget', 'call_api_and_show_widget']
+        && data.enabled is bool
+        && data.widgetId is string && data.widgetId.size() <= 128 && (data.widgetId == '' || isValidId(data.widgetId))
+        && (!('apiUrl' in data) || (data.apiUrl is string && data.apiUrl.size() <= 1000))
+        && (!('apiMethod' in data) || data.apiMethod in ['GET', 'POST'])
+        && (!('apiHeaders' in data) || (data.apiHeaders is list && data.apiHeaders.size() <= 20))
+        && (!('syncInputsWithWidget' in data) || data.syncInputsWithWidget is bool)
+        && data.inputFields is list && data.inputFields.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicWidgetToolsBundle(data, agentId) {
+      return data.keys().hasAll(['agentId', 'workspaceId', 'actions', 'widgets', 'updatedAt'])
+        && data.keys().hasOnly(['agentId', 'workspaceId', 'actions', 'widgets', 'updatedAt'])
+        && data.agentId == agentId
+        && isValidId(data.workspaceId)
+        && data.actions is list && data.actions.size() <= 30
+        && data.widgets is list && data.widgets.size() <= 30
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
     match /users/{userId} {
       allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
@@ -662,6 +715,60 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isVerified() && isValidId(workspaceId) && isValidId(keyId) && isWorkspaceAdminOrOwner(workspaceId);
       }
+
+      match /agent_widgets/{widgetId} {
+        allow list: if isVerified() && (
+          existing().workspaceOwnerId == request.auth.uid ||
+          request.auth.uid in existing().memberUids
+        );
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(widgetId) && isWorkspaceMember(workspaceId);
+        allow create: if isVerified() && isValidId(workspaceId) && isValidId(widgetId)
+          && isValidAgentWidget(incoming(), workspaceId, widgetId)
+          && isWorkspaceMember(workspaceId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().workspaceOwnerId == getWorkspace(workspaceId).ownerId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(workspaceId) && isValidId(widgetId)
+          && isValidAgentWidget(incoming(), workspaceId, widgetId)
+          && isWorkspaceMember(workspaceId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'code', 'schemaFields', 'defaultExample', 'namedExamples', 'updatedAt'])
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().workspaceOwnerId == existing().workspaceOwnerId
+          && incoming().createdBy == existing().createdBy
+          && incoming().agentId == existing().agentId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(widgetId) && isWorkspaceMember(workspaceId);
+      }
+
+      match /agent_actions/{actionId} {
+        allow list: if isVerified() && (
+          existing().workspaceOwnerId == request.auth.uid ||
+          request.auth.uid in existing().memberUids
+        );
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(actionId) && isWorkspaceMember(workspaceId);
+        allow create: if isVerified() && isValidId(workspaceId) && isValidId(actionId)
+          && isValidAgentAction(incoming(), workspaceId, actionId)
+          && isWorkspaceMember(workspaceId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().workspaceOwnerId == getWorkspace(workspaceId).ownerId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(workspaceId) && isValidId(actionId)
+          && isValidAgentAction(incoming(), workspaceId, actionId)
+          && isWorkspaceMember(workspaceId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'toolName', 'description', 'actionType', 'enabled', 'widgetId', 'apiUrl', 'apiMethod', 'apiHeaders', 'syncInputsWithWidget', 'inputFields', 'updatedAt'])
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().workspaceOwnerId == existing().workspaceOwnerId
+          && incoming().createdBy == existing().createdBy
+          && incoming().agentId == existing().agentId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(actionId) && isWorkspaceMember(workspaceId);
+      }
     }
 
     // --- Public Embeddable Widget Projection (Zero PII) ---
@@ -696,6 +803,23 @@ service cloud.firestore {
           );
         allow create, update: if isVerified() && isValidId(agentId) && docId == 'bundle'
           && isValidPublicKnowledgeBundle(incoming(), agentId)
+          && isWorkspaceMember(incoming().workspaceId)
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(agentId) && docId == 'bundle'
+          && publicWidgetExists(agentId)
+          && isWorkspaceMember(getPublicWidget(agentId).workspaceId);
+      }
+
+      match /tools/{docId} {
+        allow list: if false;
+        allow get: if isValidId(agentId) && docId == 'bundle'
+          && publicWidgetExists(agentId)
+          && (
+            getPublicWidget(agentId).status == 'Active' ||
+            (isVerified() && isWorkspaceMember(getPublicWidget(agentId).workspaceId))
+          );
+        allow create, update: if isVerified() && isValidId(agentId) && docId == 'bundle'
+          && isValidPublicWidgetToolsBundle(incoming(), agentId)
           && isWorkspaceMember(incoming().workspaceId)
           && incoming().updatedAt == request.time;
         allow delete: if isVerified() && isValidId(agentId) && docId == 'bundle'

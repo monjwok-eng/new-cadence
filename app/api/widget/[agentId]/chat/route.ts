@@ -4,6 +4,7 @@ import { db } from '@/lib/firebase';
 import {
   fetchPublicWidgetConfig,
   fetchPublicWidgetKnowledge,
+  fetchPublicWidgetTools,
   generateGroundedVoiceReply,
   retrieveTopSnippets,
 } from '@/lib/rag-server';
@@ -66,7 +67,10 @@ export async function POST(
       );
     }
 
-    const knowledgeItems = await fetchPublicWidgetKnowledge(agentId);
+    const [knowledgeItems, toolsBundle] = await Promise.all([
+      fetchPublicWidgetKnowledge(agentId),
+      fetchPublicWidgetTools(agentId),
+    ]);
     const topSnippets = retrieveTopSnippets(knowledgeItems, userMessage, 5);
 
     const followUpCount = widget.widgetConfig?.disableSmartFollowUpPrompts
@@ -76,7 +80,7 @@ export async function POST(
           Math.min(5, widget.widgetConfig?.smartFollowUpPromptsCount ?? 3)
         );
 
-    const { responseText, sourcesUsed, followUpQuestions } =
+    const { responseText, sourcesUsed, followUpQuestions, widgetAttachment } =
       await generateGroundedVoiceReply({
         agent: {
           name: widget.name,
@@ -90,6 +94,8 @@ export async function POST(
         userMessage,
         conversationHistory,
         followUpCount,
+        actions: toolsBundle.actions,
+        widgets: toolsBundle.widgets,
       });
 
     const turnId = `turn_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -124,6 +130,7 @@ export async function POST(
         responseText,
         sourcesUsed,
         followUpQuestions,
+        ...(widgetAttachment ? { widgetAttachment } : {}),
       },
       { headers: widgetCorsHeaders() }
     );

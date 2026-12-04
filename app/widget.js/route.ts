@@ -28,16 +28,14 @@ const WIDGET_SCRIPT = `(function () {
     window.__cadenceWidgetsLoaded[agentId] = true;
 
     var baseOrigin = '';
+    var hideBubble = false;
     var overrideOrigin = (scriptEl.getAttribute('data-cadence-origin') || '').trim();
-    if (overrideOrigin) {
-      baseOrigin = overrideOrigin.replace(/\\/$/, '');
-    } else {
-      try {
-        var parsedSrc = new URL(scriptEl.src, window.location.href);
-        baseOrigin = parsedSrc.origin;
-      } catch (e) {
-        baseOrigin = 'https://new-cadence-gamma.vercel.app';
-      }
+    try {
+      var parsedSrc = new URL(scriptEl.src, window.location.href);
+      baseOrigin = overrideOrigin ? overrideOrigin.replace(/\/$/, '') : parsedSrc.origin;
+      hideBubble = parsedSrc.searchParams.get('hideBubble') === 'true';
+    } catch (e) {
+      baseOrigin = overrideOrigin ? overrideOrigin.replace(/\/$/, '') : 'https://new-cadence-gamma.vercel.app';
     }
 
     var hostName = window.location.hostname || '';
@@ -56,7 +54,10 @@ const WIDGET_SCRIPT = `(function () {
       })
       .then(function (data) {
         if (!data || !data.widget) return;
-        renderFloatingWidget(data.widget, baseOrigin, hostName, pageUrl);
+        renderInlineContainers(data.widget, baseOrigin, hostName, pageUrl);
+        if (!hideBubble) {
+          renderFloatingWidget(data.widget, baseOrigin, hostName, pageUrl);
+        }
       })
       .catch(function () {
         // Ignore network errors cleanly so host site never breaks

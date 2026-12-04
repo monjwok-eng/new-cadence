@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   fetchPublicWidgetConfig,
   fetchPublicWidgetKnowledge,
+  fetchPublicWidgetTools,
   generateGroundedVoiceReply,
   retrieveTopSnippets,
 } from '@/lib/rag-server';
@@ -14,6 +15,8 @@ export async function POST(req: NextRequest) {
       conversationHistory,
       agentConfig,
       knowledgeItems,
+      actions: passedActions,
+      widgets: passedWidgets,
       followUpCount,
     } = await req.json();
 
@@ -47,6 +50,12 @@ export async function POST(req: NextRequest) {
       ? knowledgeItems
       : await fetchPublicWidgetKnowledge(String(agentId));
 
+    const hasPassedTools =
+      Array.isArray(passedActions) && Array.isArray(passedWidgets);
+    const toolsBundle = hasPassedTools
+      ? { actions: passedActions, widgets: passedWidgets }
+      : await fetchPublicWidgetTools(String(agentId));
+
     const resolvedFollowUpCount =
       typeof followUpCount === 'number' && Number.isFinite(followUpCount)
         ? Math.max(0, Math.min(5, Math.round(followUpCount)))
@@ -64,6 +73,8 @@ export async function POST(req: NextRequest) {
       userMessage,
       conversationHistory,
       followUpCount: resolvedFollowUpCount,
+      actions: toolsBundle.actions,
+      widgets: toolsBundle.widgets,
     });
 
     return NextResponse.json({
@@ -71,6 +82,9 @@ export async function POST(req: NextRequest) {
       responseText: result.responseText,
       sourcesUsed: result.sourcesUsed,
       followUpQuestions: result.followUpQuestions,
+      ...(result.widgetAttachment
+        ? { widgetAttachment: result.widgetAttachment }
+        : {}),
     });
   } catch (err) {
     console.error('Voice interact error:', err);

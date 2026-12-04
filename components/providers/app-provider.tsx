@@ -40,11 +40,15 @@ import {
 } from '@/lib/cookies';
 import { mapFirebaseAuthError } from '@/lib/firestore-errors';
 import {
+  createAgentActionInDb,
+  createAgentWidgetInDb,
   createApiKeyInDb,
   createKnowledgeUrlOrTextInDb,
   createLeadInDb,
   createVoiceAgentInDb,
   createWorkspaceInDb,
+  deleteAgentActionInDb,
+  deleteAgentWidgetInDb,
   deleteApiKeyInDb,
   deleteKnowledgeSourceInDb,
   deleteLeadInDb,
@@ -58,13 +62,18 @@ import {
   subscribePublicWidgetEscalations,
   subscribePublicWidgetLeads,
   subscribePublicWidgetTurns,
+  subscribeWorkspaceActions,
   subscribeWorkspaceAgents,
   subscribeWorkspaceApiKeys,
   subscribeWorkspaceKnowledge,
   subscribeWorkspaceLeads,
   subscribeWorkspaceMembers,
+  subscribeWorkspaceWidgets,
   syncPublicWidgetDoc,
   syncPublicWidgetKnowledgeBundle,
+  syncPublicWidgetToolsBundle,
+  updateAgentActionInDb,
+  updateAgentWidgetInDb,
   updateKnowledgeSourceInDb,
   updateLeadStatusInDb,
   updateUserProfileInDb,
@@ -75,7 +84,11 @@ import {
   uploadUserAvatarInDb,
 } from '@/lib/services/workspace-service';
 import {
+  ActionHeaderEntry,
+  AgentAction,
+  AgentActionType,
   AgentStatus,
+  AgentWidget,
   ApiKeyItem,
   BillingCycle,
   CallRecord,
@@ -88,6 +101,8 @@ import {
   TeamMember,
   UserProfile,
   VoiceAgent,
+  WidgetNamedExample,
+  WidgetSchemaField,
   Workspace,
   WorkspaceRole,
 } from '@/lib/types';
@@ -195,6 +210,60 @@ interface AppContextValue {
   uploadKnowledgeFile: (agentId: string, file: File) => Promise<string | undefined>;
   deleteKnowledgeSource: (source: KnowledgeSource) => Promise<void>;
   syncPublicWidgets: () => Promise<void>;
+  widgets: AgentWidget[];
+  addWidget: (input: {
+    agentId: string;
+    name: string;
+    description?: string;
+    code: string;
+    schemaFields: WidgetSchemaField[];
+    defaultExample: Record<string, unknown>;
+    namedExamples?: WidgetNamedExample[];
+  }) => Promise<string>;
+  updateWidget: (
+    widgetId: string,
+    updates: Partial<{
+      name: string;
+      description: string;
+      code: string;
+      schemaFields: WidgetSchemaField[];
+      defaultExample: Record<string, unknown>;
+      namedExamples: WidgetNamedExample[];
+    }>
+  ) => Promise<void>;
+  deleteWidget: (widgetId: string) => Promise<void>;
+  actions: AgentAction[];
+  addAction: (input: {
+    agentId: string;
+    name: string;
+    toolName?: string;
+    description: string;
+    actionType: AgentActionType;
+    enabled: boolean;
+    widgetId: string;
+    apiUrl?: string;
+    apiMethod?: 'GET' | 'POST';
+    apiHeaders?: ActionHeaderEntry[];
+    syncInputsWithWidget?: boolean;
+    inputFields: WidgetSchemaField[];
+  }) => Promise<string>;
+  updateAction: (
+    actionId: string,
+    updates: Partial<{
+      name: string;
+      toolName: string;
+      description: string;
+      actionType: AgentActionType;
+      enabled: boolean;
+      widgetId: string;
+      apiUrl: string;
+      apiMethod: 'GET' | 'POST';
+      apiHeaders: ActionHeaderEntry[];
+      syncInputsWithWidget: boolean;
+      inputFields: WidgetSchemaField[];
+    }>
+  ) => Promise<void>;
+  deleteAction: (actionId: string) => Promise<void>;
   calls: CallRecord[];
   leads: Lead[];
   addLead: (input: {
@@ -253,6 +322,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [widgetLeads, setWidgetLeads] = useState<Lead[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>([]);
+  const [widgets, setWidgets] = useState<AgentWidget[]>([]);
+  const [actions, setActions] = useState<AgentAction[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [cookieConsent, setCookieConsent] = useState<CookieConsentValue | null>(null);
   const [cookieBannerOpen, setCookieBannerOpen] = useState(false);
@@ -402,6 +473,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setWidgetLeads([]);
           setTeamMembers([]);
           setApiKeys([]);
+          setWidgets([]);
+          setActions([]);
           setLoadedAgentsWorkspaceId(null);
           setIsReady(true);
           setAuthReady(true);
@@ -577,6 +650,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       subscribePublicWidgetLeads(wsId, ownerId, uid, setWidgetLeads),
       subscribeWorkspaceMembers(wsId, uid, setTeamMembers),
       subscribeWorkspaceApiKeys(wsId, uid, setApiKeys),
+      subscribeWorkspaceWidgets(wsId, uid, setWidgets),
+      subscribeWorkspaceActions(wsId, uid, setActions),
     ];
 
     return () => {
@@ -593,8 +668,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     rawAgents.forEach((agent) => {
       syncPublicWidgetDoc(agent.id, wsId, ownerId, agent).catch(() => {});
       syncPublicWidgetKnowledgeBundle(wsId, agent.id, knowledgeSources).catch(() => {});
+      syncPublicWidgetToolsBundle(wsId, agent.id, actions, widgets).catch(() => {});
     });
-  }, [authReady, firebaseUser, isEmailVerified, activeWorkspace, rawAgents, knowledgeSources]);
+  }, [authReady, firebaseUser, isEmailVerified, activeWorkspace, rawAgents, knowledgeSources, actions, widgets]);
 
   const calls = useMemo(() => {
     const bySession = new Map<string, CallRecord>();
@@ -1010,9 +1086,109 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           agent.id,
           knowledgeSources
         );
+        await syncPublicWidgetToolsBundle(
+          activeWorkspace.id,
+          agent.id,
+          actions,
+          widgets
+        );
       })
     );
-  }, [activeWorkspace, rawAgents, knowledgeSources]);
+  }, [activeWorkspace, rawAgents, knowledgeSources, actions, widgets]);
+
+  const addWidget = useCallback(
+    async (input: {
+      agentId: string;
+      name: string;
+      description?: string;
+      code: string;
+      schemaFields: WidgetSchemaField[];
+      defaultExample: Record<string, unknown>;
+      namedExamples?: WidgetNamedExample[];
+    }): Promise<string> => {
+      if (!firebaseUser || !activeWorkspace) throw new Error('Workspace not ready.');
+      return await createAgentWidgetInDb(activeWorkspace, firebaseUser.uid, input);
+    },
+    [firebaseUser, activeWorkspace]
+  );
+
+  const updateWidget = useCallback(
+    async (
+      widgetId: string,
+      updates: Partial<{
+        name: string;
+        description: string;
+        code: string;
+        schemaFields: WidgetSchemaField[];
+        defaultExample: Record<string, unknown>;
+        namedExamples: WidgetNamedExample[];
+      }>
+    ) => {
+      if (!activeWorkspace) throw new Error('Workspace not ready.');
+      await updateAgentWidgetInDb(activeWorkspace.id, widgetId, updates);
+    },
+    [activeWorkspace]
+  );
+
+  const deleteWidget = useCallback(
+    async (widgetId: string) => {
+      if (!activeWorkspace) throw new Error('Workspace not ready.');
+      await deleteAgentWidgetInDb(activeWorkspace.id, widgetId);
+    },
+    [activeWorkspace]
+  );
+
+  const addAction = useCallback(
+    async (input: {
+      agentId: string;
+      name: string;
+      toolName?: string;
+      description: string;
+      actionType: AgentActionType;
+      enabled: boolean;
+      widgetId: string;
+      apiUrl?: string;
+      apiMethod?: 'GET' | 'POST';
+      apiHeaders?: ActionHeaderEntry[];
+      syncInputsWithWidget?: boolean;
+      inputFields: WidgetSchemaField[];
+    }): Promise<string> => {
+      if (!firebaseUser || !activeWorkspace) throw new Error('Workspace not ready.');
+      return await createAgentActionInDb(activeWorkspace, firebaseUser.uid, input);
+    },
+    [firebaseUser, activeWorkspace]
+  );
+
+  const updateAction = useCallback(
+    async (
+      actionId: string,
+      updates: Partial<{
+        name: string;
+        toolName: string;
+        description: string;
+        actionType: AgentActionType;
+        enabled: boolean;
+        widgetId: string;
+        apiUrl: string;
+        apiMethod: 'GET' | 'POST';
+        apiHeaders: ActionHeaderEntry[];
+        syncInputsWithWidget: boolean;
+        inputFields: WidgetSchemaField[];
+      }>
+    ) => {
+      if (!activeWorkspace) throw new Error('Workspace not ready.');
+      await updateAgentActionInDb(activeWorkspace.id, actionId, updates);
+    },
+    [activeWorkspace]
+  );
+
+  const deleteAction = useCallback(
+    async (actionId: string) => {
+      if (!activeWorkspace) throw new Error('Workspace not ready.');
+      await deleteAgentActionInDb(activeWorkspace.id, actionId);
+    },
+    [activeWorkspace]
+  );
 
   const inviteTeamMember = useCallback(
     async (email: string, role: 'admin' | 'member') => {
@@ -1148,6 +1324,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         uploadKnowledgeFile,
         deleteKnowledgeSource,
         syncPublicWidgets,
+        widgets,
+        addWidget,
+        updateWidget,
+        deleteWidget,
+        actions,
+        addAction,
+        updateAction,
+        deleteAction,
         calls,
         leads,
         addLead,

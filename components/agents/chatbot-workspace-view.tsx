@@ -197,6 +197,10 @@ function getQnaStatus(source: KnowledgeSource): 'open' | 'updated' {
     : 'open';
 }
 
+const INSTALL_ORIGIN =
+  process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
+  'https://new-cadence-gamma.vercel.app';
+
 export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -274,6 +278,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const [sendingHumanReply, setSendingHumanReply] = useState(false);
   const [updatingEscalationStatus, setUpdatingEscalationStatus] = useState(false);
   const [copiedDashKey, setCopiedDashKey] = useState<'id' | 'embed' | null>(null);
+  const appOrigin = INSTALL_ORIGIN;
   const [pagesInfoOpen, setPagesInfoOpen] = useState(false);
   const [textDraftState, setTextDraftState] = useState<{
     key: string;
@@ -871,8 +876,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
   const dashboardEmbedCode = useMemo(() => {
     const id = agent?.id || agentId;
-    return `<script type="text/javascript">window.$cadence=[];(function(){d=document;s=d.createElement("script");s.src="https://new-cadence-gamma.vercel.app/widget/${id}.js";s.async=1;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
-  }, [agent?.id, agentId]);
+    return `<script type="text/javascript">window.$cadence=[];(function(){var d=document,s=d.createElement("script");s.src="${appOrigin}/widget/${id}.js";s.async=true;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
+  }, [agent?.id, agentId, appOrigin]);
 
   const handleCopyDashboardValue = async (key: 'id' | 'embed', text: string) => {
     try {

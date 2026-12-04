@@ -464,3 +464,74 @@ export interface PublicWidgetConfig {
   allowedDomains?: string[];
   widgetConfig?: ChatbotWidgetConfig;
 }
+
+export type WidgetSchemaFieldType = 'string' | 'number' | 'boolean' | 'array' | 'object';
+
+export interface WidgetSchemaField {
+  key: string;
+  type: WidgetSchemaFieldType;
+  description: string;
+  required: boolean;
+}
+
+export interface WidgetNamedExample {
+  id: string;
+  name: string;
+  data: Record<string, unknown>;
+}
+
+export interface AgentWidget {
+  id: string;
+  workspaceId: string;
+  workspaceOwnerId: string;
+  memberUids: string[];
+  createdBy: string;
+  agentId: string;
+  name: string;
+  description?: string;
+  code: string;
+  schemaFields: WidgetSchemaField[];
+  defaultExample: Record<string, unknown>;
+  namedExamples?: WidgetNamedExample[];
+  createdAt?: string;
+  updatedAt: string;
+}
+
+export type AgentActionType = 'show_widget' | 'call_api_and_show_widget';
+
+export interface ActionHeaderEntry {
+  key: string;
+  value: string;
+}
+
+export interface AgentAction {
+  id: string;
+  workspaceId: string;
+  workspaceOwnerId: string;
+  memberUids: string[];
+  createdBy: string;
+  agentId: string;
+  name: string;
+  toolName: string;
+  description: string;
+  actionType: AgentActionType;
+  enabled: boolean;
+  widgetId: string;
+  apiUrl?: string;
+  apiMethod?: 'GET' | 'POST';
+  apiHeaders?: ActionHeaderEntry[];
+  syncInputsWithWidget?: boolean;
+  inputFields: WidgetSchemaField[];
+  createdAt?: string;
+  updatedAt: string;
+}
+
+export interface InlineWidgetAttachment {
+  widgetId: string;
+  widgetName: string;
+  actionId: string;
+  actionName: string;
+  code: string;
+  data: Record<string, unknown>;
+}
+

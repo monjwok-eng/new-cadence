@@ -10,6 +10,8 @@ import { HeroSection } from '@/components/landing/hero-section';
 import { CustomerInteractionSection } from '@/components/landing/customer-interaction-section';
 import { TrustedCaseStudiesSection } from '@/components/landing/trusted-case-studies-section';
 import { IndustryCarouselSection } from '@/components/landing/industry-carousel-section';
+import { DirectIntegrationsSection } from '@/components/landing/direct-integrations-section';
+import { AgentLoopSection } from '@/components/landing/agent-loop-section';
 import { BottomCtaSection } from '@/components/landing/bottom-cta-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
 
@@ -73,6 +75,12 @@ export function LandingPage() {
 
         {/* Built for your industry and the systems it already runs on */}
         <IndustryCarouselSection />
+
+        {/* Direct integrations with your favorite tools */}
+        <DirectIntegrationsSection />
+
+        {/* Agent that answers questions, acts in your tools, and hands off cleanly */}
+        <AgentLoopSection />
 
         {/* Bottom CTA — The world's best customer experiences run on Cadence */}
         <BottomCtaSection />

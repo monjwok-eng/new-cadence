@@ -23,11 +23,18 @@ import {
   X,
 } from 'lucide-react';
 import { BrandMark } from '@/components/ui/brand-loader';
+import {
+  InlineWidgetRenderer,
+  WidgetActionEvent,
+} from '@/components/widgets/inline-widget-renderer';
 import { pickBrowserVoice } from '@/lib/voice-speech';
 import {
+  AgentAction,
   AgentPersonality,
   AgentStatus,
+  AgentWidget,
   ChatbotWidgetConfig,
+  InlineWidgetAttachment,
   PromptButtonItem,
   WidgetTheme,
 } from '@/lib/types';
@@ -168,6 +175,7 @@ interface ChatTurn {
   sources?: string[];
   followUps?: string[];
   feedback?: 'up' | 'down' | null;
+  widget?: InlineWidgetAttachment;
 }
 
 export interface ChatbotPanelAgent {
@@ -193,6 +201,9 @@ export interface ChatbotFallbackContext {
     websiteUrl?: string;
   };
   knowledgeItems: { sourceName: string; sourceType: string; content: string }[];
+  actions?: AgentAction[];
+  widgets?: AgentWidget[];
+  preferLiveActions?: boolean;
   workspaceMeta?: {
     workspaceId: string;
     workspaceOwnerId: string;
@@ -637,7 +648,8 @@ export function ChatbotPanel({
       }
 
       const useFallbackEndpoint =
-        Boolean(fallbackInteractContext) && agent.status !== 'Active';
+        Boolean(fallbackInteractContext) &&
+        (agent.status !== 'Active' || Boolean(fallbackInteractContext?.preferLiveActions));
 
       const res =
         useFallbackEndpoint && fallbackInteractContext
@@ -653,6 +665,8 @@ export function ChatbotPanel({
                 })),
                 agentConfig: fallbackInteractContext.agentConfig,
                 knowledgeItems: fallbackInteractContext.knowledgeItems,
+                actions: fallbackInteractContext.actions,
+                widgets: fallbackInteractContext.widgets,
                 followUpCount: requestFollowUpCount,
               }),
             })
@@ -686,6 +700,13 @@ export function ChatbotPanel({
           )
         : undefined;
 
+      const widgetAttachment: InlineWidgetAttachment | undefined =
+        data.widgetAttachment &&
+        typeof data.widgetAttachment === 'object' &&
+        typeof data.widgetAttachment.code === 'string'
+          ? (data.widgetAttachment as InlineWidgetAttachment)
+          : undefined;
+
       turnCounterRef.current += 1;
       setMessages((prev) => [
         ...prev,
@@ -698,6 +719,7 @@ export function ChatbotPanel({
           sources: Array.isArray(data.sourcesUsed) ? data.sourcesUsed : undefined,
           followUps: nextFollowUps,
           feedback: null,
+          widget: widgetAttachment,
         },
       ]);
     } catch (err) {
@@ -1834,6 +1856,25 @@ export function ChatbotPanel({
                       >
                         {msg.content}
                       </div>
+
+                      {!isUser && msg.widget && (
+                        <div className="mt-2 w-full max-w-[min(94%,68ch)]">
+                          <InlineWidgetRenderer
+                            code={msg.widget.code}
+                            data={msg.widget.data || {}}
+                            theme={isDark ? 'dark' : 'light'}
+                            accentColor={primaryColor}
+                            onAction={(event: WidgetActionEvent) => {
+                              if (
+                                (event.type === 'send_message' || event.type === 'submit') &&
+                                event.message
+                              ) {
+                                submitMessageText(event.message);
+                              }
+                            }}
+                          />
+                        </div>
+                      )}
 
                       {!isUser &&
                         !hideSources &&

@@ -185,10 +185,10 @@ export function LandingNavbar({
     <>
       <header
         data-static-navbar="true"
-        className="sticky top-0 z-[45] border-[var(--nav-border)] border-b bg-[var(--nav-surface)] backdrop-blur-md transition-colors duration-300 ease-out"
+        className="sticky top-0 z-[45] border-[var(--nav-border)] border-b bg-[#fafafa]/95 backdrop-blur-md transition-colors duration-300 ease-out"
         style={
           isScrolled
-            ? ({ '--nav-surface': 'rgba(255, 255, 255, 0.98)' } as React.CSSProperties)
+            ? ({ backgroundColor: 'rgba(250, 250, 250, 0.98)' } as React.CSSProperties)
             : undefined
         }
       >
@@ -201,10 +201,10 @@ export function LandingNavbar({
             {/* Cadence Brand Wordmark matching Dashboard */}
             <Link
               href="/"
-              className="pointer-events-auto inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap text-[var(--nav-text)]"
+              className="pointer-events-auto inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-black"
             >
-              <CadenceBrandMark className="h-6 w-7 text-blue-600" />
-              <span className="font-display text-[19px] font-bold leading-none tracking-tight text-gray-950">
+              <CadenceBrandMark className="h-6 w-auto text-blue-600" />
+              <span className="font-display text-[21px] font-bold leading-6 tracking-[-0.03em] text-black">
                 Cadence
               </span>
             </Link>
@@ -229,7 +229,7 @@ export function LandingNavbar({
                         data-state={openMenu === 'product' ? 'open' : 'closed'}
                         aria-expanded={openMenu === 'product'}
                         onClick={() => toggleMenu('product')}
-                        className="group inline-flex h-9 w-max shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-2 py-2 text-desktop-body-s-regular transition-colors [color:var(--nav-item-text)] hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] disabled:pointer-events-none disabled:opacity-50 xl:px-3"
+                        className="group inline-flex h-9 w-max shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-2 py-2 text-desktop-body-s-regular text-black transition-colors hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] disabled:pointer-events-none disabled:opacity-50 xl:px-3"
                       >
                         Product{' '}
                         <ChevronDown
@@ -244,7 +244,7 @@ export function LandingNavbar({
                         data-state={openMenu === 'solutions' ? 'open' : 'closed'}
                         aria-expanded={openMenu === 'solutions'}
                         onClick={() => toggleMenu('solutions')}
-                        className="group inline-flex h-9 w-max shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-2 py-2 text-desktop-body-s-regular transition-colors [color:var(--nav-item-text)] hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] disabled:pointer-events-none disabled:opacity-50 xl:px-3"
+                        className="group inline-flex h-9 w-max shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-2 py-2 text-desktop-body-s-regular text-black transition-colors hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] disabled:pointer-events-none disabled:opacity-50 xl:px-3"
                       >
                         Solutions{' '}
                         <ChevronDown
@@ -259,7 +259,7 @@ export function LandingNavbar({
                         data-state={openMenu === 'resources' ? 'open' : 'closed'}
                         aria-expanded={openMenu === 'resources'}
                         onClick={() => toggleMenu('resources')}
-                        className="group inline-flex h-9 w-max shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-2 py-2 text-desktop-body-s-regular transition-colors [color:var(--nav-item-text)] hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] disabled:pointer-events-none disabled:opacity-50 xl:px-3"
+                        className="group inline-flex h-9 w-max shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-2 py-2 text-desktop-body-s-regular text-black transition-colors hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] disabled:pointer-events-none disabled:opacity-50 xl:px-3"
                       >
                         Resources{' '}
                         <ChevronDown
@@ -271,7 +271,7 @@ export function LandingNavbar({
                     <li>
                       <Link
                         href="/#trusted"
-                        className="group inline-flex h-9 w-max shrink-0 items-center justify-center whitespace-nowrap rounded-md px-2 text-desktop-body-s-regular transition-colors [color:var(--nav-item-text)] hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] xl:px-3"
+                        className="group inline-flex h-9 w-max shrink-0 items-center justify-center whitespace-nowrap rounded-md px-2 text-desktop-body-s-regular text-black transition-colors hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] xl:px-3"
                       >
                         Customers
                       </Link>
@@ -279,7 +279,7 @@ export function LandingNavbar({
                     <li>
                       <Link
                         href="/customers/arcadis"
-                        className="group inline-flex h-9 w-max shrink-0 items-center justify-center whitespace-nowrap rounded-md px-2 text-desktop-body-s-regular transition-colors [color:var(--nav-item-text)] hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] xl:px-3"
+                        className="group inline-flex h-9 w-max shrink-0 items-center justify-center whitespace-nowrap rounded-md px-2 text-desktop-body-s-regular text-black transition-colors hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] xl:px-3"
                       >
                         Enterprise
                       </Link>
@@ -287,7 +287,7 @@ export function LandingNavbar({
                     <li>
                       <Link
                         href="/pricing"
-                        className="group inline-flex h-9 w-max shrink-0 items-center justify-center whitespace-nowrap rounded-md px-2 text-desktop-body-s-regular transition-colors [color:var(--nav-item-text)] hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] xl:px-3"
+                        className="group inline-flex h-9 w-max shrink-0 items-center justify-center whitespace-nowrap rounded-md px-2 text-desktop-body-s-regular text-black transition-colors hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] xl:px-3"
                       >
                         Pricing
                       </Link>
@@ -304,13 +304,13 @@ export function LandingNavbar({
             <div className="flex items-center gap-2 whitespace-nowrap">
               <Link
                 href="/login"
-                className="shrink-0 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] py-2 pl-4 pr-2 text-desktop-body-s-medium text-[var(--nav-item-text)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 hover:[@media(hover:hover)]:text-[var(--nav-item-text-active)]"
+                className="shrink-0 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] py-2 pl-4 pr-2 text-desktop-body-s-medium text-black transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 hover:[@media(hover:hover)]:text-[var(--nav-item-text-active)]"
               >
                 Login
               </Link>
               <Link
                 href="/voice-test"
-                className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-[var(--nav-cta-border)] bg-[color:var(--nav-cta-bg)] bg-[image:var(--nav-cta-sheen)] px-4 py-2 text-desktop-body-s-medium text-[var(--nav-cta-text)] shadow-[var(--nav-cta-shadow)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-[color:var(--nav-cta-bg)] disabled:pointer-events-none disabled:opacity-50 hover:[@media(hover:hover)]:bg-[color:var(--nav-cta-hover-bg)] hover:[@media(hover:hover)]:text-[var(--nav-cta-hover-text)]"
+                className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-[var(--nav-cta-border)] bg-[color:var(--nav-cta-bg)] bg-[image:var(--nav-cta-sheen)] px-4 py-2 text-desktop-body-s-medium text-black shadow-[var(--nav-cta-shadow)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-[color:var(--nav-cta-bg)] disabled:pointer-events-none disabled:opacity-50 hover:[@media(hover:hover)]:bg-[color:var(--nav-cta-hover-bg)] hover:[@media(hover:hover)]:text-black"
               >
                 Get a demo
               </Link>

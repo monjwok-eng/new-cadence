@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function StandaloneAgentChatPage() {
   const params = useParams();
   const agentId = params.agentId as string;
-  const { isLoading, agents, knowledgeSources } = useApp();
+  const { isLoading, agents, knowledgeSources, actions, widgets } = useApp();
   const [expanded, setExpanded] = useState(false);
 
   const agent = useMemo(
@@ -110,6 +110,9 @@ export default function StandaloneAgentChatPage() {
               websiteUrl: agent.websiteUrl,
             },
             knowledgeItems,
+            actions: actions.filter((a) => a.agentId === agent.id),
+            widgets: widgets.filter((w) => w.agentId === agent.id),
+            preferLiveActions: true,
             workspaceMeta: {
               workspaceId: agent.workspaceId,
               workspaceOwnerId: agent.workspaceOwnerId,

@@ -327,6 +327,68 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "sessionId", "workspaceId", "workspaceOwnerId", "agentId", "agentName", "status", "escalationTrigger", "lastMessage", "unreadByAgent", "messagesJson", "createdAt", "updatedAt"]
+    },
+    "AgentWidget": {
+      "title": "AgentWidget",
+      "description": "Reusable interactive UI widget template attached to chatbot actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceOwnerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 15000 },
+        "schemaFields": { "type": "array" },
+        "defaultExample": { "type": "object" },
+        "namedExamples": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "workspaceOwnerId", "memberUids", "createdBy", "agentId", "name", "code", "schemaFields", "defaultExample", "createdAt", "updatedAt"]
+    },
+    "AgentAction": {
+      "title": "AgentAction",
+      "description": "Custom AI agent action that displays a widget or calls an API before displaying a widget.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceOwnerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "toolName": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "actionType": { "type": "string", "enum": ["show_widget", "call_api_and_show_widget"] },
+        "enabled": { "type": "boolean" },
+        "widgetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "apiUrl": { "type": "string", "maxLength": 1000 },
+        "apiMethod": { "type": "string", "enum": ["GET", "POST"] },
+        "apiHeaders": { "type": "array" },
+        "syncInputsWithWidget": { "type": "boolean" },
+        "inputFields": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "workspaceOwnerId", "memberUids", "createdBy", "agentId", "name", "toolName", "description", "actionType", "enabled", "widgetId", "inputFields", "createdAt", "updatedAt"]
+    },
+    "PublicWidgetToolsBundle": {
+      "title": "PublicWidgetToolsBundle",
+      "description": "Sanitized enabled actions and widget templates (without secret headers) for active embedded chatbots.",
+      "type": "object",
+      "properties": {
+        "agentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actions": { "type": "array" },
+        "widgets": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["agentId", "workspaceId", "actions", "widgets", "updatedAt"]
     }
   },
   "firestore": {
@@ -353,6 +415,14 @@
     "/workspaces/{workspaceId}/knowledge_sources/{sourceId}": {
       "schema": { "$ref": "#/entities/KnowledgeSource" },
       "description": "Training sources belonging to a workspace."
+    },
+    "/workspaces/{workspaceId}/agent_widgets/{widgetId}": {
+      "schema": { "$ref": "#/entities/AgentWidget" },
+      "description": "Interactive inline chat widget templates belonging to a workspace."
+    },
+    "/workspaces/{workspaceId}/agent_actions/{actionId}": {
+      "schema": { "$ref": "#/entities/AgentAction" },
+      "description": "Custom actions attached to chatbots and widgets belonging to a workspace."
     },
     "/workspaces/{workspaceId}/subscriptions/{subId}": {
       "schema": { "$ref": "#/entities/Subscription" },
@@ -381,6 +451,10 @@
     "/public_widgets/{agentId}/knowledge/{docId}": {
       "schema": { "$ref": "#/entities/PublicWidgetKnowledgeBundle" },
       "description": "Bundled website and document snippets for an embedded chatbot."
+    },
+    "/public_widgets/{agentId}/tools/{docId}": {
+      "schema": { "$ref": "#/entities/PublicWidgetToolsBundle" },
+      "description": "Bundled sanitized custom actions and inline widgets for an active embedded chatbot."
     },
     "/public_widget_leads/{leadId}": {
       "schema": { "$ref": "#/entities/PublicWidgetLead" },
