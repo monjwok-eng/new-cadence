@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import {
+  filterValidEmails,
+  sendNewConversationNotificationEmail,
+} from '@/lib/email-server';
+import {
   fetchPublicWidgetConfig,
   fetchPublicWidgetKnowledge,
   fetchPublicWidgetTools,
@@ -90,6 +94,7 @@ export async function POST(
           language: widget.language,
           websiteUrl: widget.websiteUrl,
         },
+        model: widget.widgetConfig?.gptModel,
         snippets: topSnippets,
         userMessage,
         conversationHistory,
@@ -120,6 +125,31 @@ export async function POST(
       });
     } catch (logErr) {
       console.warn('Turn logging notice:', logErr);
+    }
+
+    if (
+      conversationHistory.length === 0 &&
+      widget.widgetConfig?.humanSupport?.newConversationNotificationsEnabled
+    ) {
+      const configured = filterValidEmails(
+        widget.widgetConfig.humanSupport.newConversationNotificationEmails
+      );
+      const recipients =
+        configured.length > 0
+          ? configured
+          : filterValidEmails([widget.widgetConfig.supportEmail]);
+      if (recipients.length > 0) {
+        await sendNewConversationNotificationEmail({
+          to: recipients,
+          agentId: widget.id,
+          agentName: widget.name,
+          sessionId,
+          hostDomain: cleanHost,
+          replyTo: widget.widgetConfig.supportEmail,
+        }).catch((err) =>
+          console.warn('New conversation notification email error:', err)
+        );
+      }
     }
 
     return NextResponse.json(

@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   ChevronRight,
   CirclePause,
-  Clock,
   Code2,
   Copy,
   Download,
@@ -35,7 +34,6 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import {
-  deleteEscalationSession,
   editEscalationMessage,
   markEscalationRead,
   markEscalationUnread,
@@ -59,6 +57,7 @@ import { EmbedView } from '@/components/embed/embed-view';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { getModelDisplayLabel } from '@/lib/chatbot-models';
 import {
   AgentStatus,
   CallOutcome,
@@ -211,6 +210,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     activeWorkspace,
     agents,
     calls,
+    deleteConversationLog,
     leads,
     knowledgeSources,
     toggleAgentStatus,
@@ -277,6 +277,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const [humanReplyText, setHumanReplyText] = useState('');
   const [sendingHumanReply, setSendingHumanReply] = useState(false);
   const [updatingEscalationStatus, setUpdatingEscalationStatus] = useState(false);
+  const [deletingConversation, setDeletingConversation] = useState(false);
   const [copiedDashKey, setCopiedDashKey] = useState<'id' | 'embed' | null>(null);
   const appOrigin = INSTALL_ORIGIN;
   const [pagesInfoOpen, setPagesInfoOpen] = useState(false);
@@ -427,6 +428,34 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     ? `${agent.id}:${agent.updatedAt}:${Boolean(agent.leadCaptureEnabled)}:${JSON.stringify(lc || {})}`
     : '';
 
+  const deduplicateCustomFields = (
+    fields: Array<{
+      id: string;
+      label: string;
+      type: 'text' | 'email' | 'phone' | 'textarea';
+      required: boolean;
+    }>
+  ) => {
+    const seen = new Set<string>();
+    const list: typeof fields = [];
+    for (const f of fields) {
+      if (!f || !f.label) continue;
+      const norm = f.label.trim().toLowerCase();
+      const key = /^(name|full\s*name|your\s*name|first\s*name|visitor\s*name)$/i.test(norm)
+        ? 'canonical_name'
+        : f.type === 'email' || /^(email|email\s*address|e-mail)$/i.test(norm)
+          ? 'canonical_email'
+          : f.type === 'phone' || /^(phone|phone\s*number|mobile|telephone|cell)$/i.test(norm)
+            ? 'canonical_phone'
+            : norm;
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push(f);
+      }
+    }
+    return list;
+  };
+
   const effectiveLeadSettings =
     leadSettingsDraft && leadSettingsDraft.key === leadSettingsKey
       ? leadSettingsDraft
@@ -441,7 +470,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
           trigger: lc?.trigger ?? ('after_x_messages' as const),
           messageCountTrigger: lc?.messageCountTrigger ?? 1,
           customTriggerKeywords: lc?.customTriggerKeywords ?? '',
-          customFields: lc?.customFields ?? [],
+          customFields: deduplicateCustomFields(lc?.customFields ?? []),
           bookingEnabled: lc?.bookingEnabled ?? false,
           bookingLink: lc?.bookingLink ?? '',
           notificationsEnabled: lc?.notificationsEnabled ?? true,
@@ -3705,21 +3734,76 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         </div>
 
                         <div className="flex-1 overflow-y-auto border-t border-gray-200 p-3">
-                          <div className="flex items-center gap-2 mb-3 pl-1">
-                            <input
-                              type="checkbox"
-                              aria-label="Select all conversations"
-                              checked={allSelected}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setSelectedChatIds(filteredCalls.map((c) => c.id));
-                                } else {
-                                  setSelectedChatIds([]);
-                                }
-                              }}
-                              className="h-4 w-4 cursor-pointer text-blue-600 rounded border-gray-300 focus:ring-blue-600"
-                            />
-                            <span className="text-xs font-medium text-gray-500">Select all</span>
+                          <div className="flex items-center justify-between gap-2 mb-3 pl-1">
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                aria-label="Select all conversations"
+                                checked={allSelected}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedChatIds(filteredCalls.map((c) => c.id));
+                                  } else {
+                                    setSelectedChatIds([]);
+                                  }
+                                }}
+                                className="h-4 w-4 cursor-pointer text-blue-600 rounded border-gray-300 focus:ring-blue-600"
+                              />
+                              <span className="text-xs font-medium text-gray-500">Select all</span>
+                            </div>
+                            {selectedChatIds.length > 0 && (
+                              <button
+                                type="button"
+                                disabled={deletingConversation}
+                                onClick={async () => {
+                                  const idsToDelete = [...selectedChatIds];
+                                  if (idsToDelete.length === 0 || deletingConversation) return;
+                                  setDeletingConversation(true);
+                                  try {
+                                    await Promise.all(
+                                      idsToDelete.map((id) => deleteConversationLog(id))
+                                    );
+                                    setChatDeletedIds((prev) => [
+                                      ...prev,
+                                      ...idsToDelete,
+                                    ]);
+                                    setSelectedChatIds([]);
+                                    if (
+                                      activeSelectedCall &&
+                                      idsToDelete.includes(activeSelectedCall.id)
+                                    ) {
+                                      setSelectedCall(null);
+                                    }
+                                    pushToast({
+                                      title:
+                                        idsToDelete.length === 1
+                                          ? 'Conversation deleted'
+                                          : `${idsToDelete.length} conversations deleted`,
+                                      variant: 'success',
+                                    });
+                                  } catch (err) {
+                                    pushToast({
+                                      title: 'Delete failed',
+                                      description:
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'Unable to delete selected conversations.',
+                                      variant: 'error',
+                                    });
+                                  } finally {
+                                    setDeletingConversation(false);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>
+                                  {deletingConversation
+                                    ? 'Deleting...'
+                                    : `Delete (${selectedChatIds.length})`}
+                                </span>
+                              </button>
+                            )}
                           </div>
 
                           <ul className="relative z-0 space-y-0.5">
@@ -4226,29 +4310,33 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                           };
 
                           const handleDeleteActiveConversation = async () => {
+                            if (deletingConversation) return;
                             setChatMoreMenuOpen(false);
                             const targetId = activeSelectedCall.id;
-                            if (activeSelectedCall.isEscalated) {
-                              try {
-                                await deleteEscalationSession(targetId);
-                              } catch (err) {
-                                pushToast({
-                                  title: 'Delete failed',
-                                  description:
-                                    err instanceof Error
-                                      ? err.message
-                                      : 'Unable to delete conversation.',
-                                  variant: 'error',
-                                });
-                                return;
-                              }
+                            setDeletingConversation(true);
+                            try {
+                              await deleteConversationLog(targetId);
+                              setChatDeletedIds((prev) => [...prev, targetId]);
+                              setSelectedChatIds((prev) =>
+                                prev.filter((id) => id !== targetId)
+                              );
+                              setSelectedCall(null);
+                              pushToast({
+                                title: 'Conversation deleted',
+                                variant: 'success',
+                              });
+                            } catch (err) {
+                              pushToast({
+                                title: 'Delete failed',
+                                description:
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Unable to delete conversation.',
+                                variant: 'error',
+                              });
+                            } finally {
+                              setDeletingConversation(false);
                             }
-                            setChatDeletedIds((prev) => [...prev, targetId]);
-                            setSelectedCall(null);
-                            pushToast({
-                              title: 'Conversation deleted',
-                              variant: 'success',
-                            });
                           };
 
                           return (
@@ -4649,6 +4737,22 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                     </span>
                                   </div>
 
+                                  {/* Delete Conversation */}
+                                  <div className="group relative z-10 flex items-center">
+                                    <button
+                                      type="button"
+                                      disabled={deletingConversation}
+                                      onClick={() => void handleDeleteActiveConversation()}
+                                      aria-label="Delete Conversation"
+                                      className="inline-flex items-center justify-center text-gray-500 transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-red-50 hover:text-red-600 focus:bg-red-50 focus:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      <Trash2 className="h-5 w-5" aria-hidden="true" />
+                                    </button>
+                                    <span className="pointer-events-none absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 -bottom-10 left-1/2 rounded-md px-3 py-2 group-hover:scale-100">
+                                      Delete Conversation
+                                    </span>
+                                  </div>
+
                                   {/* More Options */}
                                   <div className="group relative z-30 flex items-center">
                                     <div className="relative">
@@ -4939,7 +5043,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                               <div className="group relative flex text-base font-normal text-white rounded-xl rounded-tr-sm px-4 py-3 bg-blue-600">
                                                 {entry.role === 'bot' && (
                                                   <div className="absolute hidden bg-yellow-400 text-xs font-bold text-yellow-800 right-0 top-0 mr-2 mt-2 rounded px-1 py-0.5 group-hover:block">
-                                                    {agent.widgetConfig?.gptModel || 'GPT-4.1'}
+                                                    {getModelDisplayLabel(agent.widgetConfig?.gptModel)}
                                                   </div>
                                                 )}
 
@@ -7338,9 +7442,43 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                           onClick={() => {
                                             const label = newCustomFieldLabel.trim();
                                             if (!label) return;
-                                            setLeadSettingsDraft({
-                                              ...effectiveLeadSettings,
-                                              customFields: [
+                                            const lower = label.toLowerCase();
+                                            const canonicalKey = /^(name|full\s*name|your\s*name|first\s*name|visitor\s*name)$/i.test(lower)
+                                              ? 'canonical_name'
+                                              : newCustomFieldType === 'email' || /^(email|email\s*address|e-mail)$/i.test(lower)
+                                                ? 'canonical_email'
+                                                : newCustomFieldType === 'phone' || /^(phone|phone\s*number|mobile|telephone|cell)$/i.test(lower)
+                                                  ? 'canonical_phone'
+                                                  : lower;
+                                            const existingIndex =
+                                              effectiveLeadSettings.customFields.findIndex(
+                                                (f) => {
+                                                  const fNorm = f.label.trim().toLowerCase();
+                                                  const fKey = /^(name|full\s*name|your\s*name|first\s*name|visitor\s*name)$/i.test(fNorm)
+                                                    ? 'canonical_name'
+                                                    : f.type === 'email' || /^(email|email\s*address|e-mail)$/i.test(fNorm)
+                                                      ? 'canonical_email'
+                                                      : f.type === 'phone' || /^(phone|phone\s*number|mobile|telephone|cell)$/i.test(fNorm)
+                                                        ? 'canonical_phone'
+                                                        : fNorm;
+                                                  return fKey === canonicalKey;
+                                                }
+                                              );
+                                            let nextList;
+                                            if (existingIndex >= 0) {
+                                              nextList = effectiveLeadSettings.customFields.map(
+                                                (f, idx) =>
+                                                  idx === existingIndex
+                                                    ? {
+                                                        ...f,
+                                                        label,
+                                                        type: newCustomFieldType,
+                                                        required: newCustomFieldRequired,
+                                                      }
+                                                    : f
+                                              );
+                                            } else {
+                                              nextList = [
                                                 ...effectiveLeadSettings.customFields,
                                                 {
                                                   id: `cf_${Date.now()}`,
@@ -7348,7 +7486,11 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                                   type: newCustomFieldType,
                                                   required: newCustomFieldRequired,
                                                 },
-                                              ],
+                                              ];
+                                            }
+                                            setLeadSettingsDraft({
+                                              ...effectiveLeadSettings,
+                                              customFields: deduplicateCustomFields(nextList),
                                             });
                                             setNewCustomFieldLabel('');
                                             setNewCustomFieldType('text');
@@ -8667,63 +8809,6 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
       {/* Floating Bottom-Right Interactive Chatbot Launcher */}
       {agent && activeTab !== 'logs' && (
         <FloatingChatbotLauncher key={agent.id} agent={agent} />
-      )}
-
-      {/* Transcript Slide-over Drawer (for Dashboard quick links) */}
-      {selectedCall && activeTab !== 'logs' && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-neutral-950/35"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="flex h-full w-full max-w-md flex-col border-l border-neutral-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
-              <div>
-                <h3 className="text-sm font-semibold text-neutral-900">
-                  {selectedCall.callerName}
-                </h3>
-                <p className="text-xs text-neutral-500 tabular-nums">
-                  {selectedCall.sourceDomain || 'Website Widget'} · {selectedCall.timestamp}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedCall(null)}
-                aria-label="Close call details"
-                className="rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex-1 space-y-5 overflow-y-auto p-5">
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 text-xs">
-                <div>
-                  <span className="text-neutral-500">Chatbot</span>
-                  <p className="mt-0.5 font-medium text-neutral-900">
-                    {selectedCall.agentName}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-neutral-500">Duration</span>
-                  <p className="mt-0.5 flex items-center gap-1 font-mono font-medium text-neutral-900 tabular-nums">
-                    <Clock className="h-3 w-3 text-neutral-400" />
-                    {formatDuration(selectedCall.durationSeconds)}
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                  Transcript
-                </h4>
-                <div className="mt-2.5 rounded-lg border border-neutral-200 bg-neutral-50/70 p-3.5 text-sm leading-relaxed whitespace-pre-wrap text-neutral-700">
-                  {selectedCall.transcript ||
-                    'No transcript recorded for this conversation.'}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
       )}
 
       <ConfirmDialog

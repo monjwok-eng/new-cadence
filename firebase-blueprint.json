@@ -462,7 +462,7 @@
     },
     "/public_widget_turns/{turnId}": {
       "schema": { "$ref": "#/entities/PublicWidgetTurn" },
-      "description": "Immutable conversation turns logged from embedded widget sessions, readable strictly by verified workspace owners/members."
+      "description": "Conversation turns logged from embedded widget sessions, readable and deletable strictly by verified workspace owners/members."
     },
     "/public_widget_escalations/{sessionId}": {
       "schema": { "$ref": "#/entities/PublicWidgetEscalation" },

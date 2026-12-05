@@ -50,6 +50,7 @@ import {
   deleteAgentActionInDb,
   deleteAgentWidgetInDb,
   deleteApiKeyInDb,
+  deleteConversationLogInDb,
   deleteKnowledgeSourceInDb,
   deleteLeadInDb,
   deleteVoiceAgentInDb,
@@ -262,6 +263,7 @@ interface AppContextValue {
   ) => Promise<void>;
   deleteAction: (actionId: string) => Promise<void>;
   calls: CallRecord[];
+  deleteConversationLog: (sessionId: string) => Promise<void>;
   leads: Lead[];
   addLead: (input: {
     agentId: string;
@@ -1180,8 +1182,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (email: string, role: 'admin' | 'member') => {
       if (!activeWorkspace) throw new Error('Workspace not ready.');
       await inviteWorkspaceMemberInDb(activeWorkspace, email, role);
+      try {
+        const token = await firebaseUser?.getIdToken();
+        if (token) {
+          await fetch('/api/workspace/invite-email', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              recipientEmail: email.trim(),
+              workspaceName: activeWorkspace.name,
+              inviterName: user?.fullName || firebaseUser?.displayName || user?.email || 'Teammate',
+              role,
+            }),
+          });
+        }
+      } catch {
+        // Invite record already saved in Firestore; email delivery is best-effort
+      }
     },
-    [activeWorkspace]
+    [activeWorkspace, firebaseUser, user]
   );
 
   const updateTeamMemberRole = useCallback(
@@ -1261,6 +1283,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [activeWorkspace, leads]
   );
 
+  const deleteConversationLog = useCallback(
+    async (sessionId: string) => {
+      if (!firebaseUser || !activeWorkspace) throw new Error('Workspace not ready.');
+      const target = calls.find((c) => c.id === sessionId);
+      await deleteConversationLogInDb(
+        activeWorkspace.id,
+        activeWorkspace.ownerId,
+        firebaseUser.uid,
+        sessionId,
+        target?.isEscalated
+      );
+      setWidgetCalls((prev) => prev.filter((c) => c.id !== sessionId));
+      setWidgetEscalations((prev) => prev.filter((e) => e.sessionId !== sessionId));
+    },
+    [firebaseUser, activeWorkspace, calls]
+  );
+
   const agentsReady =
     !firebaseUser ||
     !isEmailVerified ||
@@ -1319,6 +1358,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateAction,
         deleteAction,
         calls,
+        deleteConversationLog,
         leads,
         addLead,
         updateLeadStatus,

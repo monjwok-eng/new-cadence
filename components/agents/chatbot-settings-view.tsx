@@ -15,6 +15,7 @@ import {
 import { useApp } from '@/components/providers/app-provider';
 import { WorkingHoursCard } from '@/components/agents/working-hours-card';
 import { ChatbotPanel } from '@/components/embed/chatbot-panel';
+import { CHATBOT_MODEL_OPTIONS, getModelOption } from '@/lib/chatbot-models';
 import { normalizeWorkingHours } from '@/lib/working-hours';
 import {
   AgentPersonality,
@@ -247,7 +248,16 @@ export function ChatbotSettingsView({
   onRequestDelete: () => void;
   forcedSubTab?: SettingsSubTab;
 }) {
-  const { updateAgent, knowledgeSources, actions, widgets, pushToast } = useApp();
+  const {
+    user,
+    firebaseUser,
+    updateAgent,
+    addLead,
+    knowledgeSources,
+    actions,
+    widgets,
+    pushToast,
+  } = useApp();
   const initialCfg = agent.widgetConfig;
 
   const [subTab, setSubTab] = useState<SettingsSubTab>(forcedSubTab || 'general');
@@ -280,7 +290,9 @@ export function ChatbotSettingsView({
   const [emailConversationToVisitor, setEmailConversationToVisitor] = useState(
     Boolean(initialCfg?.emailConversationToVisitor)
   );
-  const [gptModel, setGptModel] = useState(initialCfg?.gptModel || 'gpt-4');
+  const [gptModel, setGptModel] = useState(
+    initialCfg?.gptModel || 'stealth/tinsel-alpha'
+  );
   const [rateLimitThreadEnabled, setRateLimitThreadEnabled] = useState(
     Boolean(initialCfg?.rateLimitThreadEnabled)
   );
@@ -946,6 +958,46 @@ export function ChatbotSettingsView({
                         </div>
                       </div>
                       <p className="text-sm leading-6 text-gray-600 mt-2">Placeholder text that users see before they type their question in the chat.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <hr className="border-gray-200" />
+
+                <div>
+                  <h2 className="text-xl font-bold text-gray-900">Models</h2>
+                  <p className="text-sm font-normal text-gray-600 mt-1">
+                    Choose the AI model that powers your chatbot&apos;s responses.
+                  </p>
+                  <div className="mt-6 space-y-4">
+                    <div>
+                      <label
+                        htmlFor="appearanceGptModel"
+                        className="block text-sm font-medium leading-6 text-gray-900"
+                      >
+                        AI Model
+                      </label>
+                      <div className="mt-2">
+                        <select
+                          id="appearanceGptModel"
+                          name="gptModel"
+                          aria-label="AI Model"
+                          form="update-appearance-form"
+                          value={gptModel}
+                          onChange={(e) => setGptModel(e.target.value)}
+                          className="block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6"
+                        >
+                          {CHATBOT_MODEL_OPTIONS.map((modelOption) => (
+                            <option key={modelOption.id} value={modelOption.id}>
+                              {modelOption.label} ({modelOption.provider})
+                              {modelOption.badge ? ` — ${modelOption.badge}` : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <p className="mt-2 text-sm leading-6 text-gray-600">
+                        {getModelOption(gptModel).description}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -1696,7 +1748,14 @@ export function ChatbotSettingsView({
                           rtl,
                           stayOnHomeIfNoThread,
                           requireTermsAcceptance,
+                          supportEmail: supportEmail.trim() || undefined,
+                          humanSupportEnabled,
+                          emailConversationToVisitor,
+                          gptModel,
                         },
+                      }}
+                      onLeadCaptured={(lead) => {
+                        void addLead(lead).catch(() => {});
                       }}
                       fallbackInteractContext={{
                         agentConfig: {
@@ -1706,6 +1765,7 @@ export function ChatbotSettingsView({
                           customInstructions,
                           language,
                           websiteUrl,
+                          gptModel,
                         },
                         knowledgeItems: knowledgeSources
                           .filter(
@@ -1722,6 +1782,13 @@ export function ChatbotSettingsView({
                         actions: actions.filter((a) => a.agentId === agent.id),
                         widgets: widgets.filter((w) => w.agentId === agent.id),
                         preferLiveActions: true,
+                        notificationEmails: [
+                          ...(supportEmail.trim() ? [supportEmail.trim()] : []),
+                          ...(initialCfg?.humanSupport?.escalationEmails || []),
+                          ...(initialCfg?.leadCollection?.notificationEmails || []),
+                          ...(user?.email ? [user.email] : []),
+                          ...(firebaseUser?.email ? [firebaseUser.email] : []),
+                        ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx),
                         workspaceMeta: {
                           workspaceId: agent.workspaceId,
                           workspaceOwnerId: agent.workspaceOwnerId,
@@ -2202,35 +2269,38 @@ export function ChatbotSettingsView({
                         />
                       </div>
 
-                      {/* GPT Model */}
+                      {/* AI Model */}
                       <div>
                         <div className="flex justify-between">
                           <label
                             htmlFor="gptModel"
                             className="text-sm font-semibold text-gray-700"
                           >
-                            GPT Model
+                            AI Model
                           </label>
                         </div>
                         <div className="relative mt-2">
                           <select
                             id="gptModel"
                             name="gptModel"
-                            aria-label="GPT Model"
+                            aria-label="AI Model"
                             form="settings-form"
                             value={gptModel}
                             onChange={(e) => setGptModel(e.target.value)}
                             className="block w-full rounded-xl border-0 bg-white px-3 py-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6"
                           >
                             <option disabled value="">
-                              Select GPT Model
+                              Select AI Model
                             </option>
-                            <option value="gpt-3.5-turbo">GPT-4.1 Mini</option>
-                            <option value="gpt-4">GPT-4.1</option>
+                            {CHATBOT_MODEL_OPTIONS.map((modelOption) => (
+                              <option key={modelOption.id} value={modelOption.id}>
+                                {modelOption.label} ({modelOption.provider})
+                              </option>
+                            ))}
                           </select>
                         </div>
                         <p className="mt-2 text-sm leading-6 text-gray-600">
-                          Select the GPT model you prefer.
+                          {getModelOption(gptModel).description}
                         </p>
                       </div>
 
@@ -3112,6 +3182,34 @@ export function ChatbotSettingsView({
 
                   {activeSubTab === 'appearance' && (
                     <div className="space-y-8">
+                      {/* Models */}
+                      <div>
+                        <label
+                          htmlFor="settingsAppearanceGptModel"
+                          className="block text-sm font-medium text-gray-900"
+                        >
+                          AI Model
+                        </label>
+                        <select
+                          id="settingsAppearanceGptModel"
+                          value={gptModel}
+                          onChange={(e) => setGptModel(e.target.value)}
+                          className="mt-2 block w-full rounded-xl border-0 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600"
+                        >
+                          {CHATBOT_MODEL_OPTIONS.map((modelOption) => (
+                            <option key={modelOption.id} value={modelOption.id}>
+                              {modelOption.label} ({modelOption.provider})
+                              {modelOption.badge ? ` — ${modelOption.badge}` : ''}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="mt-1.5 text-xs text-gray-500">
+                          {getModelOption(gptModel).description}
+                        </p>
+                      </div>
+
+                      <hr className="border-gray-200" />
+
                       {/* Brand & Theme */}
                       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                         <div>

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { doc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import {
+  filterValidEmails,
+  sendEscalationNotificationEmail,
+} from '@/lib/email-server';
 import { fetchPublicWidgetConfig } from '@/lib/rag-server';
 import { HumanChatMessage } from '@/lib/types';
 import {
@@ -227,6 +231,29 @@ export async function POST(
           updatedAt: serverTimestamp(),
         });
 
+        if (widget?.widgetConfig?.humanSupport?.escalationNotificationsEnabled) {
+          const configured = filterValidEmails(
+            widget.widgetConfig.humanSupport.escalationEmails
+          );
+          const recipients =
+            configured.length > 0
+              ? configured
+              : filterValidEmails([widget.widgetConfig.supportEmail]);
+          if (recipients.length > 0) {
+            await sendEscalationNotificationEmail({
+              to: recipients,
+              agentId,
+              agentName: String(existingData.agentName || widget.name || 'Support'),
+              sessionId,
+              hostDomain: cleanHost,
+              triggerLabel,
+              replyTo: widget.widgetConfig.supportEmail,
+            }).catch((err) =>
+              console.warn('Escalation notification email error:', err)
+            );
+          }
+        }
+
         return NextResponse.json(
           {
             success: true,
@@ -313,6 +340,29 @@ export async function POST(
         createdAt: now,
         updatedAt: now,
       });
+
+      if (widget?.widgetConfig?.humanSupport?.escalationNotificationsEnabled) {
+        const configured = filterValidEmails(
+          widget.widgetConfig.humanSupport.escalationEmails
+        );
+        const recipients =
+          configured.length > 0
+            ? configured
+            : filterValidEmails([widget.widgetConfig.supportEmail]);
+        if (recipients.length > 0) {
+          await sendEscalationNotificationEmail({
+            to: recipients,
+            agentId,
+            agentName,
+            sessionId,
+            hostDomain: cleanHost,
+            triggerLabel,
+            replyTo: widget.widgetConfig.supportEmail,
+          }).catch((err) =>
+            console.warn('Escalation notification email error:', err)
+          );
+        }
+      }
 
       return NextResponse.json(
         {

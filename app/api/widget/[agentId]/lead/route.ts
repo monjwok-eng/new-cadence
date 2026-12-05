@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { filterValidEmails, sendLeadNotificationEmail } from '@/lib/email-server';
 import { fetchPublicWidgetConfig } from '@/lib/rag-server';
 import {
   isDomainAllowed,
@@ -91,6 +92,30 @@ export async function POST(
     if (sourcePageUrl) payload.sourcePageUrl = sourcePageUrl;
 
     await setDoc(doc(db, 'public_widget_leads', leadId), payload);
+
+    if (widget.widgetConfig?.leadCollection?.notificationsEnabled) {
+      const configured = filterValidEmails(
+        widget.widgetConfig.leadCollection.notificationEmails
+      );
+      const recipients =
+        configured.length > 0
+          ? configured
+          : filterValidEmails([widget.widgetConfig.supportEmail]);
+      if (recipients.length > 0) {
+        await sendLeadNotificationEmail({
+          to: recipients,
+          agentId: widget.id,
+          agentName: sanitizePlain(widget.name, 120) || 'Voice Chatbot',
+          visitorName,
+          visitorEmail,
+          visitorPhone,
+          company,
+          inquirySummary,
+          sourcePageUrl,
+          replyTo: visitorEmail,
+        }).catch((err) => console.warn('Lead notification email error:', err));
+      }
+    }
 
     return NextResponse.json(
       {

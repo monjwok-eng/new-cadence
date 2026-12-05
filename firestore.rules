@@ -855,7 +855,7 @@ service cloud.firestore {
       allow delete: if isVerified() && isValidId(leadId) && isWorkspaceMember(existing().workspaceId);
     }
 
-    // --- Public Widget Conversation Turns (Immutable Log, Owner Read Only) ---
+    // --- Public Widget Conversation Turns (Owner Read/Delete Only) ---
     match /public_widget_turns/{turnId} {
       allow list: if isVerified() && existing().workspaceOwnerId == request.auth.uid;
       allow get: if isVerified() && isValidId(turnId) && isWorkspaceMember(existing().workspaceId);
@@ -866,7 +866,8 @@ service cloud.firestore {
         && getPublicWidget(incoming().agentId).workspaceId == incoming().workspaceId
         && getPublicWidget(incoming().agentId).workspaceOwnerId == incoming().workspaceOwnerId
         && incoming().createdAt == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(turnId) && isWorkspaceMember(existing().workspaceId);
     }
 
     // --- Public Widget Human Support Escalations (Capability-Token Session + Owner Inbox) ---

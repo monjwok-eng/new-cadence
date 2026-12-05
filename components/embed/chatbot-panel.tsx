@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   AudioLines,
@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Home,
   LifeBuoy,
+  Mail,
   Maximize2,
   MessageSquare,
   Mic,
@@ -164,6 +165,25 @@ function normalizePromptButtons(
   return [];
 }
 
+interface ChatSupportNoticeSummary {
+  triggered: boolean;
+  sent: boolean;
+  leadSaved: boolean;
+  visitorName?: string;
+  visitorEmail?: string;
+  recipientsCount: number;
+  error?: string;
+  capturedLead?: {
+    agentId: string;
+    agentName: string;
+    visitorName: string;
+    visitorEmail: string;
+    visitorPhone?: string;
+    inquirySummary?: string;
+    sourcePageUrl?: string;
+  };
+}
+
 interface ChatTurn {
   id: string;
   speaker: 'user' | 'agent' | 'system';
@@ -173,6 +193,11 @@ interface ChatTurn {
   followUps?: string[];
   feedback?: 'up' | 'down' | null;
   widget?: InlineWidgetAttachment;
+  supportNotice?: {
+    sent: boolean;
+    visitorEmail?: string;
+    error?: string;
+  };
 }
 
 export interface ChatbotPanelAgent {
@@ -196,11 +221,13 @@ export interface ChatbotFallbackContext {
     customInstructions: string;
     language: string;
     websiteUrl?: string;
+    gptModel?: string;
   };
   knowledgeItems: { sourceName: string; sourceType: string; content: string }[];
   actions?: AgentAction[];
   widgets?: AgentWidget[];
   preferLiveActions?: boolean;
+  notificationEmails?: string[];
   workspaceMeta?: {
     workspaceId: string;
     workspaceOwnerId: string;
@@ -220,6 +247,7 @@ export function ChatbotPanel({
   onToggleExpand,
   onClose,
   fallbackInteractContext,
+  onLeadCaptured,
   className = '',
 }: {
   agent: ChatbotPanelAgent;
@@ -229,6 +257,15 @@ export function ChatbotPanel({
   onToggleExpand?: () => void;
   onClose?: () => void;
   fallbackInteractContext?: ChatbotFallbackContext;
+  onLeadCaptured?: (lead: {
+    agentId: string;
+    agentName: string;
+    visitorName: string;
+    visitorEmail: string;
+    visitorPhone?: string;
+    inquirySummary?: string;
+    sourcePageUrl?: string;
+  }) => Promise<void> | void;
   className?: string;
 }) {
   const cfg = agent.widgetConfig;
@@ -248,8 +285,8 @@ export function ChatbotPanel({
   const externalLinkUrl = cfg?.externalLinkUrl?.trim() || '';
   const disclaimerText = cfg?.disclaimerText?.trim() || '';
 
-  const hideSources = Boolean(cfg?.hideSources);
   const hideFeedbackButtons = Boolean(cfg?.hideFeedbackButtons);
+  const emailConversationToVisitor = Boolean(cfg?.emailConversationToVisitor);
   const showMessagesTabForAnonymous = Boolean(cfg?.showMessagesTabForAnonymous);
   const hideRefreshButton = Boolean(cfg?.hideRefreshButton);
   const hideExpandButton = Boolean(cfg?.hideExpandButton);
@@ -288,8 +325,187 @@ export function ChatbotPanel({
   const [attachedFiles, setAttachedFiles] = useState<string[]>([]);
   const [dictating, setDictating] = useState(false);
   const [sending, setSending] = useState(false);
+  const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState(() => createWidgetSessionId());
+  
+  const leadCfg = cfg?.leadCollection;
+  const leadFormCfg = cfg?.leadForm;
+
+  const [leadSubmitted, setLeadSubmitted] = useState(false);
+  const [leadName, setLeadName] = useState('');
+  const [leadEmail, setLeadEmail] = useState('');
+  const [leadPhone, setLeadPhone] = useState('');
+  const [leadCustomValues, setLeadCustomValues] = useState<Record<string, string>>({});
+  const [leadSubmitting, setLeadSubmitting] = useState(false);
+  const [leadFormError, setLeadFormError] = useState<string | null>(null);
+
+  const preChatMode = leadCfg?.preChatCollect || 'DO_NOT_COLLECT';
+  const showPreChatFirst =
+    (preChatMode === 'MANDATORY' || preChatMode === 'OPTIONAL') && !leadSubmitted;
+
+  const customFieldsList = Array.isArray(leadCfg?.customFields)
+    ? leadCfg.customFields
+    : [];
+
+  // Check if any custom field represents Name
+  const customNameField = customFieldsList.find((cf) =>
+    /^(name|full\s*name|your\s*name|first\s*name|visitor\s*name)$/i.test(cf.label.trim())
+  );
+
+  // Check if any custom field represents Email
+  const customEmailField = customFieldsList.find(
+    (cf) => cf.type === 'email' || /^(email|email\s*address|e-mail)$/i.test(cf.label.trim())
+  );
+
+  // Check if any custom field represents Phone
+  const customPhoneField = customFieldsList.find(
+    (cf) => cf.type === 'phone' || /^(phone|phone\s*number|mobile|telephone|cell)$/i.test(cf.label.trim())
+  );
+
+  const showName = leadCfg?.nameField !== 'off' || Boolean(customNameField);
+  const isNameRequired = Boolean(
+    customNameField ? customNameField.required : leadCfg?.nameField === 'required'
+  );
+  const nameLabel = customNameField?.label || 'Name';
+
+  const showEmail = leadCfg?.emailField !== 'off' || Boolean(customEmailField);
+  const isEmailRequired = Boolean(
+    customEmailField ? customEmailField.required : leadCfg?.emailField === 'required'
+  );
+  const emailLabel = customEmailField?.label || 'Email';
+
+  const showPhone =
+    leadCfg?.phoneField === 'required' ||
+    leadCfg?.phoneField === 'optional' ||
+    Boolean(customPhoneField);
+  const isPhoneRequired = Boolean(
+    customPhoneField ? customPhoneField.required : leadCfg?.phoneField === 'required'
+  );
+  const phoneLabel = customPhoneField?.label || 'Phone';
+
+  // Remaining custom fields: exclude any that match name, email, or phone, and deduplicate by lowercase label
+  const otherCustomFields = (() => {
+    const seen = new Set<string>();
+    return customFieldsList.filter((cf) => {
+      const trimmed = cf.label.trim();
+      const norm = trimmed.toLowerCase();
+      if (/^(name|full\s*name|your\s*name|first\s*name|visitor\s*name)$/i.test(trimmed)) return false;
+      if (cf.type === 'email' || /^(email|email\s*address|e-mail)$/i.test(trimmed)) return false;
+      if (cf.type === 'phone' || /^(phone|phone\s*number|mobile|telephone|cell)$/i.test(trimmed)) return false;
+      if (seen.has(norm)) return false;
+      seen.add(norm);
+      return true;
+    });
+  })();
+
+  const handleLeadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (leadSubmitting) return;
+
+    if (showName && isNameRequired && !leadName.trim()) {
+      setLeadFormError(`Please enter your ${nameLabel.toLowerCase()}.`);
+      return;
+    }
+    if (
+      showEmail &&
+      isEmailRequired &&
+      (!leadEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(leadEmail))
+    ) {
+      setLeadFormError(`Please enter a valid ${emailLabel.toLowerCase()}.`);
+      return;
+    }
+    if (showPhone && isPhoneRequired && !leadPhone.trim()) {
+      setLeadFormError(`Please enter your ${phoneLabel.toLowerCase()}.`);
+      return;
+    }
+
+    for (const cf of otherCustomFields) {
+      if (cf.required && !leadCustomValues[cf.id]?.trim()) {
+        setLeadFormError(`Please fill out required field: ${cf.label}`);
+        return;
+      }
+    }
+
+    setLeadFormError(null);
+    setLeadSubmitting(true);
+
+    const mergedCustomValues: Record<string, string> = { ...leadCustomValues };
+    if (customNameField && leadName.trim()) {
+      mergedCustomValues[customNameField.id] = leadName.trim();
+    }
+    if (customEmailField && leadEmail.trim()) {
+      mergedCustomValues[customEmailField.id] = leadEmail.trim();
+    }
+    if (customPhoneField && leadPhone.trim()) {
+      mergedCustomValues[customPhoneField.id] = leadPhone.trim();
+    }
+
+    const summaryParts = [
+      showName && leadName ? `${nameLabel}: ${leadName}` : '',
+      showEmail && leadEmail ? `${emailLabel}: ${leadEmail}` : '',
+      showPhone && leadPhone ? `${phoneLabel}: ${leadPhone}` : '',
+      ...otherCustomFields.map((cf) => {
+        const val = leadCustomValues[cf.id]?.trim();
+        return val ? `${cf.label}: ${val}` : '';
+      }),
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    try {
+      const res = await fetch(`/api/widget/${encodeURIComponent(agent.id)}/lead`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          visitorName: leadName.trim() || 'Anonymous Visitor',
+          visitorEmail: leadEmail.trim() || 'anonymous@visitor.local',
+          visitorPhone: leadPhone.trim() || undefined,
+          inquirySummary: summaryParts || 'Contact details submitted via chat lead form.',
+          sourcePageUrl: sourcePageUrl || (typeof window !== 'undefined' ? window.location.href : ''),
+          host: hostDomain || (typeof window !== 'undefined' ? window.location.hostname : ''),
+          customFields: mergedCustomValues,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Unable to submit contact information.');
+      }
+
+      const capturedLead = {
+        agentId: agent.id,
+        agentName: agent.name,
+        visitorName: leadName.trim() || 'Anonymous Visitor',
+        visitorEmail: leadEmail.trim() || 'anonymous@visitor.local',
+        visitorPhone: leadPhone.trim() || undefined,
+        inquirySummary: summaryParts,
+        sourcePageUrl: sourcePageUrl || (typeof window !== 'undefined' ? window.location.href : ''),
+      };
+
+      if (onLeadCaptured) {
+        await Promise.resolve(onLeadCaptured(capturedLead)).catch(() => {});
+      }
+
+      setLeadSubmitted(true);
+      turnCounterRef.current += 1;
+      const successMsg = leadFormCfg?.submittedMessage || '✓ Thank you! Your information has been saved.';
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `lead_sub_${turnCounterRef.current}`,
+          speaker: 'system',
+          content: successMsg,
+        },
+      ]);
+    } catch (err) {
+      setLeadFormError(err instanceof Error ? err.message : 'Unable to submit contact details.');
+    } finally {
+      setLeadSubmitting(false);
+    }
+  };
+
   const [messages, setMessages] = useState<ChatTurn[]>(() => [
     {
       id: 'welcome',
@@ -311,6 +527,14 @@ export function ChatbotPanel({
   const [pendingEscalateChip, setPendingEscalateChip] = useState<PromptButtonItem | null>(null);
   const [escalating, setEscalating] = useState(false);
   const [isEscalated, setIsEscalated] = useState(false);
+  const [emailPromptMsgId, setEmailPromptMsgId] = useState<string | null>(null);
+  const [transcriptEmailInput, setTranscriptEmailInput] = useState('');
+  const [sendingTranscriptEmail, setSendingTranscriptEmail] = useState(false);
+  const [transcriptEmailSentCount, setTranscriptEmailSentCount] = useState(0);
+  const [transcriptEmailStatus, setTranscriptEmailStatus] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -339,6 +563,8 @@ export function ChatbotPanel({
   const dictationBarCountRef = useRef(64);
   const messagesRef = useRef<ChatTurn[]>(messages);
   const isEscalatedRef = useRef(isEscalated);
+  const streamAbortRef = useRef<AbortController | null>(null);
+  const revealIntervalRef = useRef<number | null>(null);
 
   const resolvedTab: ChatTab = hideHomePage && activeTab === 'home' ? 'chat' : activeTab;
 
@@ -467,8 +693,21 @@ export function ChatbotPanel({
     dictationAnalyserRef.current = null;
   };
 
+  const stopActiveStream = () => {
+    if (streamAbortRef.current) {
+      streamAbortRef.current.abort();
+      streamAbortRef.current = null;
+    }
+    if (revealIntervalRef.current !== null) {
+      window.clearInterval(revealIntervalRef.current);
+      revealIntervalRef.current = null;
+    }
+    setStreamingMessageId(null);
+  };
+
   useEffect(() => {
     return () => {
+      stopActiveStream();
       stopVoiceResources();
       stopDictationResources(true);
     };
@@ -681,7 +920,9 @@ export function ChatbotPanel({
   };
 
   const handleResetChat = () => {
+    stopActiveStream();
     endVoiceMode();
+    setSending(false);
     setMessages([{ id: 'welcome', speaker: 'agent', content: welcomeMessage }]);
     setInputValue('');
     setAttachedFiles([]);
@@ -692,6 +933,11 @@ export function ChatbotPanel({
     setPendingEscalateChip(null);
     setEscalating(false);
     setIsEscalated(false);
+    setEmailPromptMsgId(null);
+    setTranscriptEmailInput('');
+    setSendingTranscriptEmail(false);
+    setTranscriptEmailSentCount(0);
+    setTranscriptEmailStatus(null);
     knownServerMsgIdsRef.current = new Set();
     setSessionId(createWidgetSessionId());
     setActiveTab(!hideHomePage && stayOnHomeIfNoThread ? 'home' : 'chat');
@@ -705,13 +951,93 @@ export function ChatbotPanel({
     );
   };
 
+  const handleOpenEmailTranscriptPrompt = (msgId: string) => {
+    setEmailPromptMsgId((prev) => (prev === msgId ? null : msgId));
+    setTranscriptEmailStatus(null);
+  };
+
+  const handleSendTranscriptEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (sendingTranscriptEmail) return;
+    if (transcriptEmailSentCount >= 3) {
+      setTranscriptEmailStatus({
+        type: 'error',
+        text: 'Limit reached: you can email a conversation up to 3 times.',
+      });
+      return;
+    }
+
+    const email = transcriptEmailInput.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setTranscriptEmailStatus({
+        type: 'error',
+        text: 'Please enter a valid email address.',
+      });
+      return;
+    }
+
+    setSendingTranscriptEmail(true);
+    setTranscriptEmailStatus(null);
+    try {
+      const res = await fetch(
+        `/api/widget/${encodeURIComponent(agent.id)}/email-transcript`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId,
+            visitorEmail: email,
+            host:
+              hostDomain ||
+              (typeof window !== 'undefined' ? window.location.hostname : ''),
+            messages: messages.map((m) => ({
+              speaker: m.speaker === 'agent' ? 'assistant' : m.speaker,
+              content: m.content,
+            })),
+          }),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Unable to send transcript.');
+      }
+
+      const nextCount = transcriptEmailSentCount + 1;
+      setTranscriptEmailSentCount(nextCount);
+      setTranscriptEmailInput('');
+      const remaining =
+        typeof data.remainingSends === 'number'
+          ? data.remainingSends
+          : Math.max(0, 3 - nextCount);
+      setTranscriptEmailStatus({
+        type: 'success',
+        text: `Transcript sent to ${email}${remaining > 0 ? ` (${remaining} left)` : ' (limit reached)'}.`,
+      });
+    } catch (err) {
+      setTranscriptEmailStatus({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Unable to send conversation transcript.',
+      });
+    } finally {
+      setSendingTranscriptEmail(false);
+    }
+  };
+
   const submitMessageText = async (rawText: string) => {
     const attachmentSuffix =
       attachedFiles.length > 0 ? `\n[Attachments: ${attachedFiles.join(', ')}]` : '';
     const cleanText = `${rawText.trim()}${attachmentSuffix}`.trim();
     if (!cleanText || sending) return;
     if (requireTermsAcceptance && !termsAccepted) return;
+    if (preChatMode === 'MANDATORY' && !leadSubmitted) return;
+    if (preChatMode === 'OPTIONAL' && !leadSubmitted) {
+      setLeadSubmitted(true);
+    }
 
+    stopActiveStream();
     setNotice(null);
     turnCounterRef.current += 1;
     const userTurn: ChatTurn = {
@@ -725,6 +1051,17 @@ export function ChatbotPanel({
     setInputValue('');
     setAttachedFiles([]);
     setSending(true);
+    setStreamingMessageId(null);
+
+    const abortController = new AbortController();
+    streamAbortRef.current = abortController;
+
+    const currentHost =
+      hostDomain ||
+      (typeof window !== 'undefined' ? window.location.hostname : '');
+    const currentPageUrl =
+      sourcePageUrl ||
+      (typeof window !== 'undefined' ? window.location.href : '');
 
     try {
       if (isEscalated) {
@@ -733,15 +1070,12 @@ export function ChatbotPanel({
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: abortController.signal,
             body: JSON.stringify({
               action: 'visitor_message',
               sessionId,
-              host:
-                hostDomain ||
-                (typeof window !== 'undefined' ? window.location.hostname : ''),
-              pageUrl:
-                sourcePageUrl ||
-                (typeof window !== 'undefined' ? window.location.href : ''),
+              host: currentHost,
+              pageUrl: currentPageUrl,
               message: cleanText,
             }),
           }
@@ -767,8 +1101,12 @@ export function ChatbotPanel({
           ? await fetch('/api/voice/interact', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
+              signal: abortController.signal,
               body: JSON.stringify({
                 agentId: agent.id,
+                sessionId,
+                host: currentHost,
+                pageUrl: currentPageUrl,
                 userMessage: cleanText,
                 conversationHistory: nextHistory.map((m) => ({
                   speaker: m.speaker,
@@ -779,63 +1117,274 @@ export function ChatbotPanel({
                 actions: fallbackInteractContext.actions,
                 widgets: fallbackInteractContext.widgets,
                 followUpCount: requestFollowUpCount,
+                fallbackRecipientEmails: fallbackInteractContext.notificationEmails,
+                workspaceMeta: fallbackInteractContext.workspaceMeta,
+                stream: true,
               }),
             })
           : await fetch(`/api/widget/${encodeURIComponent(agent.id)}/chat`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
+              signal: abortController.signal,
               body: JSON.stringify({
                 sessionId,
-                host:
-                  hostDomain ||
-                  (typeof window !== 'undefined' ? window.location.hostname : ''),
-                pageUrl:
-                  sourcePageUrl ||
-                  (typeof window !== 'undefined' ? window.location.href : ''),
+                host: currentHost,
+                pageUrl: currentPageUrl,
                 userMessage: cleanText,
                 conversationHistory: nextHistory.map((m) => ({
                   speaker: m.speaker,
                   content: m.content,
                 })),
+                stream: true,
               }),
             });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Unable to get a response right now.');
+      const contentType = res.headers.get('content-type') || '';
+
+      if (!res.ok && !contentType.includes('text/event-stream')) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Unable to get a response right now.');
       }
 
-      const nextFollowUps = Array.isArray(data.followUpQuestions)
-        ? data.followUpQuestions.filter(
-            (q: unknown): q is string => typeof q === 'string' && q.trim().length > 0
-          )
-        : undefined;
-
-      const widgetAttachment: InlineWidgetAttachment | undefined =
-        data.widgetAttachment &&
-        typeof data.widgetAttachment === 'object' &&
-        typeof data.widgetAttachment.code === 'string'
-          ? (data.widgetAttachment as InlineWidgetAttachment)
-          : undefined;
-
       turnCounterRef.current += 1;
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a_${turnCounterRef.current}`,
-          speaker: 'agent',
-          content:
-            data.responseText ||
-            `Thanks for reaching out to ${agent.businessName}. How can I help further?`,
-          sources: Array.isArray(data.sourcesUsed) ? data.sourcesUsed : undefined,
-          followUps: nextFollowUps,
-          feedback: null,
-          widget: widgetAttachment,
-        },
-      ]);
+      const agentMsgId = `a_${turnCounterRef.current}`;
+
+      let bufferedText = '';
+      let revealedLen = 0;
+      let bubbleCreated = false;
+      let streamCompleted = false;
+      let streamError: string | null = null;
+      let finalPayload: {
+        responseText?: string;
+        sourcesUsed?: string[];
+        followUpQuestions?: unknown[];
+        widgetAttachment?: unknown;
+        supportNotice?: ChatSupportNoticeSummary;
+      } | null = null;
+
+      await new Promise<void>((resolve, reject) => {
+        const finalizeDisplay = () => {
+          if (revealIntervalRef.current !== null) {
+            window.clearInterval(revealIntervalRef.current);
+            revealIntervalRef.current = null;
+          }
+
+          if (streamError) {
+            if (bubbleCreated && revealedLen === 0) {
+              setMessages((prev) => prev.filter((m) => m.id !== agentMsgId));
+            }
+            setStreamingMessageId(null);
+            reject(new Error(streamError));
+            return;
+          }
+
+          const payload = finalPayload || {};
+          const fullText =
+            (typeof payload.responseText === 'string' && payload.responseText.trim()) ||
+            bufferedText.trim() ||
+            `Thanks for reaching out to ${agent.businessName}. How can I help further?`;
+
+          const nextFollowUps = Array.isArray(payload.followUpQuestions)
+            ? payload.followUpQuestions.filter(
+                (q): q is string => typeof q === 'string' && q.trim().length > 0
+              )
+            : undefined;
+
+          const rawWidget = payload.widgetAttachment as
+            | { code?: unknown }
+            | undefined;
+          const widgetAttachment: InlineWidgetAttachment | undefined =
+            rawWidget &&
+            typeof rawWidget === 'object' &&
+            typeof rawWidget.code === 'string'
+              ? (rawWidget as InlineWidgetAttachment)
+              : undefined;
+
+          const sn = payload.supportNotice;
+          const supportSummary =
+            sn && sn.triggered
+              ? {
+                  sent: Boolean(sn.sent),
+                  visitorEmail: sn.visitorEmail,
+                  error: sn.error,
+                }
+              : undefined;
+
+          if (sn?.triggered) {
+            if (!sn.leadSaved && sn.capturedLead && onLeadCaptured) {
+              void Promise.resolve(onLeadCaptured(sn.capturedLead)).catch(() => {});
+            }
+            if (!sn.sent && sn.error) {
+              setNotice(sn.error);
+            }
+          }
+
+          setMessages((prev) => {
+            const exists = prev.some((m) => m.id === agentMsgId);
+            const nextTurn: ChatTurn = {
+              id: agentMsgId,
+              speaker: 'agent',
+              content: fullText,
+              sources: Array.isArray(payload.sourcesUsed)
+                ? payload.sourcesUsed
+                : undefined,
+              followUps: nextFollowUps,
+              feedback: null,
+              widget: widgetAttachment,
+              supportNotice: supportSummary,
+            };
+            return exists
+              ? prev.map((m) => (m.id === agentMsgId ? nextTurn : m))
+              : [...prev, nextTurn];
+          });
+
+          setStreamingMessageId(null);
+          resolve();
+        };
+
+        const tickReveal = () => {
+          if (abortController.signal.aborted) {
+            if (revealIntervalRef.current !== null) {
+              window.clearInterval(revealIntervalRef.current);
+              revealIntervalRef.current = null;
+            }
+            resolve();
+            return;
+          }
+
+          const targetText =
+            streamCompleted && finalPayload?.responseText
+              ? finalPayload.responseText
+              : bufferedText;
+
+          if (revealedLen < targetText.length) {
+            const remaining = targetText.length - revealedLen;
+            const step =
+              remaining > 140
+                ? Math.max(4, Math.ceil(remaining / 12))
+                : remaining > 40
+                  ? Math.max(2, Math.ceil(remaining / 8))
+                  : remaining > 12
+                    ? 2
+                    : 1;
+            const nextLen = Math.min(targetText.length, revealedLen + step);
+            revealedLen = nextLen;
+            const visibleSlice = targetText.slice(0, nextLen);
+
+            if (!bubbleCreated) {
+              bubbleCreated = true;
+              setStreamingMessageId(agentMsgId);
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: agentMsgId,
+                  speaker: 'agent',
+                  content: visibleSlice,
+                  feedback: null,
+                },
+              ]);
+            } else {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === agentMsgId ? { ...m, content: visibleSlice } : m
+                )
+              );
+            }
+          } else if (streamCompleted || streamError) {
+            finalizeDisplay();
+          }
+        };
+
+        revealIntervalRef.current = window.setInterval(tickReveal, 20);
+
+        const consumeResponse = async () => {
+          if (contentType.includes('text/event-stream') && res.body) {
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let sseBuffer = '';
+
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              sseBuffer += decoder.decode(value, { stream: true });
+
+              const events = sseBuffer.split('\n\n');
+              sseBuffer = events.pop() || '';
+
+              for (const rawEvent of events) {
+                if (!rawEvent.trim()) continue;
+                let eventName = 'message';
+                const dataLines: string[] = [];
+
+                for (const line of rawEvent.split('\n')) {
+                  if (line.startsWith('event:')) {
+                    eventName = line.slice(6).trim();
+                  } else if (line.startsWith('data:')) {
+                    dataLines.push(line.slice(5).trim());
+                  }
+                }
+
+                const rawData = dataLines.join('\n');
+                if (!rawData) continue;
+
+                try {
+                  const parsed = JSON.parse(rawData) as Record<string, unknown>;
+                  if (eventName === 'delta' && typeof parsed.text === 'string') {
+                    bufferedText += parsed.text;
+                  } else if (eventName === 'done') {
+                    finalPayload = parsed as typeof finalPayload;
+                    if (
+                      typeof finalPayload?.responseText === 'string' &&
+                      finalPayload.responseText.length > bufferedText.length
+                    ) {
+                      bufferedText = finalPayload.responseText;
+                    }
+                    streamCompleted = true;
+                  } else if (eventName === 'error') {
+                    streamError =
+                      typeof parsed.error === 'string'
+                        ? parsed.error
+                        : 'Unable to get a response right now.';
+                  }
+                } catch {
+                  // Skip malformed SSE event chunk
+                }
+              }
+            }
+
+            if (!streamCompleted && !streamError) {
+              streamCompleted = true;
+            }
+          } else {
+            const data = await res.json();
+            if (!res.ok) {
+              throw new Error(data.error || 'Unable to get a response right now.');
+            }
+            finalPayload = data;
+            bufferedText =
+              typeof data.responseText === 'string' ? data.responseText : '';
+            streamCompleted = true;
+          }
+        };
+
+        void consumeResponse().catch((err) => {
+          if (abortController.signal.aborted) {
+            streamCompleted = true;
+            return;
+          }
+          streamError =
+            err instanceof Error ? err.message : 'Unable to send message.';
+        });
+      });
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Unable to send message.');
+      if (!abortController.signal.aborted) {
+        setNotice(err instanceof Error ? err.message : 'Unable to send message.');
+      }
     } finally {
+      if (streamAbortRef.current === abortController) {
+        streamAbortRef.current = null;
+      }
+      setStreamingMessageId(null);
       setSending(false);
     }
   };
@@ -1528,10 +2077,177 @@ export function ChatbotPanel({
 
   const showBanner = !disclaimerDismissed;
 
+  const userTurnsCount = useMemo(
+    () => messages.filter((m) => m.speaker === 'user').length,
+    [messages]
+  );
+
+  const isInChatTriggerMet = Boolean(
+    leadCfg?.trigger === 'after_x_messages' &&
+      userTurnsCount >= (leadCfg?.messageCountTrigger || 1)
+  );
+
+  const showInChatForm =
+    !leadSubmitted &&
+    !showPreChatFirst &&
+    Boolean((agent as any).leadCaptureEnabled) &&
+    (isEscalated || isInChatTriggerMet);
+
   const canSend =
     !sending &&
     (inputValue.trim().length > 0 || attachedFiles.length > 0) &&
-    (!requireTermsAcceptance || termsAccepted);
+    (!requireTermsAcceptance || termsAccepted) &&
+    (preChatMode !== 'MANDATORY' || leadSubmitted);
+
+  const renderLeadFormCard = (isPreChat: boolean) => (
+    <div
+      className={`w-full rounded-[var(--cb-radius-bubble,20px)] p-4 border shadow-sm my-2 ${
+        isDark
+          ? 'bg-zinc-900 border-zinc-700 text-zinc-100'
+          : 'bg-white border-zinc-200 text-zinc-900'
+      }`}
+    >
+      <p className="text-sm font-bold">
+        {leadFormCfg?.heading || 'Please provide your contact information:'}
+      </p>
+      <form onSubmit={handleLeadSubmit} className="mt-3 space-y-3">
+        {showName && (
+          <div>
+            <label className="block text-xs font-medium mb-1">
+              {nameLabel} {isNameRequired ? '*' : ''}
+            </label>
+            <input
+              type="text"
+              required={isNameRequired}
+              placeholder={`Your ${nameLabel}`}
+              value={leadName}
+              onChange={(e) => setLeadName(e.target.value)}
+              className={`w-full rounded-lg border px-3 py-2 text-xs outline-none ${
+                isDark
+                  ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
+                  : 'bg-zinc-50 border-zinc-300 text-zinc-900'
+              }`}
+            />
+          </div>
+        )}
+        {showEmail && (
+          <div>
+            <label className="block text-xs font-medium mb-1">
+              {emailLabel} {isEmailRequired ? '*' : ''}
+            </label>
+            <input
+              type="email"
+              required={isEmailRequired}
+              placeholder="name@example.com"
+              value={leadEmail}
+              onChange={(e) => setLeadEmail(e.target.value)}
+              className={`w-full rounded-lg border px-3 py-2 text-xs outline-none ${
+                isDark
+                  ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
+                  : 'bg-zinc-50 border-zinc-300 text-zinc-900'
+              }`}
+            />
+          </div>
+        )}
+        {showPhone && (
+          <div>
+            <label className="block text-xs font-medium mb-1">
+              {phoneLabel} {isPhoneRequired ? '*' : ''}
+            </label>
+            <input
+              type="tel"
+              required={isPhoneRequired}
+              placeholder="+1 (555) 000-0000"
+              value={leadPhone}
+              onChange={(e) => setLeadPhone(e.target.value)}
+              className={`w-full rounded-lg border px-3 py-2 text-xs outline-none ${
+                isDark
+                  ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
+                  : 'bg-zinc-50 border-zinc-300 text-zinc-900'
+              }`}
+            />
+          </div>
+        )}
+        {otherCustomFields.map((cf) => (
+          <div key={cf.id}>
+            <label className="block text-xs font-medium mb-1">
+              {cf.label} {cf.required ? '*' : ''}
+            </label>
+            {cf.type === 'textarea' ? (
+              <textarea
+                required={cf.required}
+                placeholder={`Enter ${cf.label.toLowerCase()}`}
+                value={leadCustomValues[cf.id] || ''}
+                onChange={(e) =>
+                  setLeadCustomValues((prev) => ({
+                    ...prev,
+                    [cf.id]: e.target.value,
+                  }))
+                }
+                className={`w-full rounded-lg border px-3 py-2 text-xs outline-none resize-y min-h-[60px] ${
+                  isDark
+                    ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
+                    : 'bg-zinc-50 border-zinc-300 text-zinc-900'
+                }`}
+              />
+            ) : (
+              <input
+                type={
+                  cf.type === 'email'
+                    ? 'email'
+                    : cf.type === 'phone'
+                      ? 'tel'
+                      : 'text'
+                }
+                required={cf.required}
+                placeholder={`Enter ${cf.label.toLowerCase()}`}
+                value={leadCustomValues[cf.id] || ''}
+                onChange={(e) =>
+                  setLeadCustomValues((prev) => ({
+                    ...prev,
+                    [cf.id]: e.target.value,
+                  }))
+                }
+                className={`w-full rounded-lg border px-3 py-2 text-xs outline-none ${
+                  isDark
+                    ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
+                    : 'bg-zinc-50 border-zinc-300 text-zinc-900'
+                }`}
+              />
+            )}
+          </div>
+        ))}
+        {leadFormError && (
+          <p className="text-xs text-rose-500 font-medium">{leadFormError}</p>
+        )}
+        <div className="flex items-center gap-2 pt-1">
+          <button
+            type="submit"
+            disabled={leadSubmitting}
+            style={{ backgroundColor: primaryColor, color: textColor }}
+            className="flex-1 rounded-lg px-4 py-2 text-xs font-semibold shadow-sm hover:opacity-90 disabled:opacity-50"
+          >
+            {leadSubmitting
+              ? leadFormCfg?.submittingText || 'Submitting...'
+              : leadFormCfg?.continueButton || 'Continue Chat'}
+          </button>
+          {(isPreChat ? preChatMode === 'OPTIONAL' : true) && (
+            <button
+              type="button"
+              onClick={() => setLeadSubmitted(true)}
+              className={`rounded-lg px-3 py-2 text-xs font-medium border ${
+                isDark
+                  ? 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                  : 'border-zinc-300 bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+              }`}
+            >
+              Skip
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
 
   return (
     <main
@@ -1998,6 +2714,7 @@ export function ChatbotPanel({
               <output aria-live="polite" className="sr-only" />
 
               <div className="relative flex w-full max-w-full flex-1 flex-col items-baseline gap-3">
+                {showPreChatFirst && renderLeadFormCard(true)}
                 {messages.map((msg) => {
                   if (msg.speaker === 'system') {
                     return (
@@ -2059,74 +2776,181 @@ export function ChatbotPanel({
                         {msg.content}
                       </div>
 
-
-                      {!isUser &&
-                        !hideSources &&
-                        msg.sources &&
-                        msg.sources.length > 0 && (
-                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                            {msg.sources.map((src) => (
-                              <span
-                                key={src}
-                                style={{ color: resolvedLinkColor }}
-                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                                  isDark
-                                    ? 'border-zinc-700 bg-zinc-900'
-                                    : 'border-zinc-200 bg-white'
-                                }`}
-                              >
-                                Source: {src}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                      {!isUser && !hideFeedbackButtons && msg.id !== 'welcome' && (
-                        <div className="mt-1 flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleFeedback(msg.id, 'up')}
-                            aria-label="Helpful"
-                            className={`rounded p-1 transition-colors ${
-                              msg.feedback === 'up'
-                                ? 'text-green-600'
-                                : isDark
-                                  ? 'text-zinc-500 hover:text-zinc-300'
-                                  : 'text-zinc-400 hover:text-zinc-700'
-                            }`}
-                          >
-                            <ThumbsUp className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleFeedback(msg.id, 'down')}
-                            aria-label="Not helpful"
-                            className={`rounded p-1 transition-colors ${
-                              msg.feedback === 'down'
-                                ? 'text-red-500'
-                                : isDark
-                                  ? 'text-zinc-500 hover:text-zinc-300'
-                                  : 'text-zinc-400 hover:text-zinc-700'
-                            }`}
-                          >
-                            <ThumbsDown className="size-3.5" />
-                          </button>
+                      {!isUser && msg.supportNotice?.sent && (
+                        <div className="mt-1 inline-flex items-center gap-1.5 px-1 text-[11px] font-medium text-emerald-600">
+                          <Check className="size-3" />
+                          <span>
+                            Support team notified
+                            {msg.supportNotice.visitorEmail
+                              ? ` (${msg.supportNotice.visitorEmail})`
+                              : ''}
+                          </span>
                         </div>
                       )}
+
+                      {!isUser &&
+                        msg.id !== 'welcome' &&
+                        msg.id !== streamingMessageId &&
+                        (!hideFeedbackButtons || emailConversationToVisitor) && (
+                          <div className="mt-1 flex flex-col gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {!hideFeedbackButtons && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleFeedback(msg.id, 'up')}
+                                    aria-label="Helpful"
+                                    className={`rounded p-1 transition-colors ${
+                                      msg.feedback === 'up'
+                                        ? 'text-green-600'
+                                        : isDark
+                                          ? 'text-zinc-500 hover:text-zinc-300'
+                                          : 'text-zinc-400 hover:text-zinc-700'
+                                    }`}
+                                  >
+                                    <ThumbsUp className="size-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleFeedback(msg.id, 'down')}
+                                    aria-label="Not helpful"
+                                    className={`rounded p-1 transition-colors ${
+                                      msg.feedback === 'down'
+                                        ? 'text-red-500'
+                                        : isDark
+                                          ? 'text-zinc-500 hover:text-zinc-300'
+                                          : 'text-zinc-400 hover:text-zinc-700'
+                                    }`}
+                                  >
+                                    <ThumbsDown className="size-3.5" />
+                                  </button>
+                                </>
+                              )}
+
+                              {emailConversationToVisitor && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleOpenEmailTranscriptPrompt(msg.id)
+                                  }
+                                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors ${
+                                    isDark
+                                      ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                                      : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800'
+                                  }`}
+                                >
+                                  <Mail className="size-3" />
+                                  Email me this conversation
+                                </button>
+                              )}
+                            </div>
+
+                            {emailConversationToVisitor &&
+                              emailPromptMsgId === msg.id && (
+                                <form
+                                  onSubmit={handleSendTranscriptEmail}
+                                  className={`w-full max-w-[290px] rounded-xl border p-2.5 shadow-sm ${
+                                    isDark
+                                      ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
+                                      : 'border-zinc-200 bg-white text-zinc-900'
+                                  }`}
+                                >
+                                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-semibold">
+                                      Email transcript
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEmailPromptMsgId(null)}
+                                      aria-label="Close email transcript form"
+                                      className={`rounded p-0.5 transition-colors ${
+                                        isDark
+                                          ? 'text-zinc-400 hover:text-zinc-200'
+                                          : 'text-zinc-400 hover:text-zinc-700'
+                                      }`}
+                                    >
+                                      <X className="size-3.5" />
+                                    </button>
+                                  </div>
+                                  <div className="flex items-center gap-1.5">
+                                    <input
+                                      type="email"
+                                      required
+                                      value={transcriptEmailInput}
+                                      onChange={(e) =>
+                                        setTranscriptEmailInput(e.target.value)
+                                      }
+                                      disabled={
+                                        sendingTranscriptEmail ||
+                                        transcriptEmailSentCount >= 3
+                                      }
+                                      placeholder="you@example.com"
+                                      className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 text-xs outline-none ${
+                                        isDark
+                                          ? 'border-zinc-700 bg-zinc-800 text-zinc-100 placeholder:text-zinc-500'
+                                          : 'border-zinc-200 bg-zinc-50 text-zinc-900 placeholder:text-zinc-400'
+                                      }`}
+                                    />
+                                    <button
+                                      type="submit"
+                                      disabled={
+                                        sendingTranscriptEmail ||
+                                        transcriptEmailSentCount >= 3
+                                      }
+                                      style={{
+                                        backgroundColor: primaryColor,
+                                        color: textColor,
+                                      }}
+                                      className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium disabled:opacity-50"
+                                    >
+                                      {sendingTranscriptEmail ? 'Sending...' : 'Send'}
+                                    </button>
+                                  </div>
+                                  {transcriptEmailStatus && (
+                                    <p
+                                      className={`mt-1.5 text-[11px] ${
+                                        transcriptEmailStatus.type === 'success'
+                                          ? 'text-emerald-600'
+                                          : 'text-rose-500'
+                                      }`}
+                                    >
+                                      {transcriptEmailStatus.text}
+                                    </p>
+                                  )}
+                                </form>
+                              )}
+                          </div>
+                        )}
                     </div>
                   );
                 })}
 
-                {sending && (
+                {sending && !streamingMessageId && (
                   <div className="flex w-full items-start">
                     <div
-                      className={`rounded-[var(--cb-radius-bubble,20px)] px-4 py-2.5 text-xs animate-pulse ${
+                      role="status"
+                      aria-label="Generating response"
+                      className={`flex items-center gap-1.5 rounded-[var(--cb-radius-bubble,20px)] px-4 py-3 ${
                         isDark
                           ? 'bg-zinc-800 text-zinc-300'
                           : 'bg-zinc-100 text-zinc-500'
                       }`}
                     >
-                      Thinking...
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 rounded-full bg-current animate-bounce"
+                        style={{ animationDelay: '0ms' }}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 rounded-full bg-current animate-bounce"
+                        style={{ animationDelay: '150ms' }}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 rounded-full bg-current animate-bounce"
+                        style={{ animationDelay: '300ms' }}
+                      />
                     </div>
                   </div>
                 )}
@@ -2245,6 +3069,7 @@ export function ChatbotPanel({
                     </div>
                   </div>
                 )}
+                {showInChatForm && renderLeadFormCard(false)}
               </div>
             </section>
           )}
@@ -2502,10 +3327,17 @@ export function ChatbotPanel({
                         maxLength={8000}
                         rows={1}
                         tabIndex={0}
-                        placeholder={placeholderText}
+                        placeholder={
+                          preChatMode === 'MANDATORY' && !leadSubmitted
+                            ? leadFormCfg?.disabledPlaceholder ||
+                              'Please complete the form above to continue...'
+                            : placeholderText
+                        }
                         enterKeyHint="enter"
                         disabled={
-                          sending || (requireTermsAcceptance && !termsAccepted)
+                          sending ||
+                          (requireTermsAcceptance && !termsAccepted) ||
+                          (preChatMode === 'MANDATORY' && !leadSubmitted)
                         }
                         value={inputValue}
                         onChange={(e) => setInputValue(e.target.value)}

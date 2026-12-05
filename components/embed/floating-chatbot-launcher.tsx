@@ -25,7 +25,8 @@ export function FloatingChatbotLauncher({
   agent: VoiceAgent;
   variant?: 'orb' | 'dark';
 }) {
-  const { knowledgeSources, actions, widgets } = useApp();
+  const { user, firebaseUser, addLead, knowledgeSources, actions, widgets } =
+    useApp();
   const cfg = agent.widgetConfig;
 
   const isLeft =
@@ -178,6 +179,9 @@ export function FloatingChatbotLauncher({
           expanded={expanded}
           onToggleExpand={() => setExpanded((prev) => !prev)}
           onClose={() => setOpen(false)}
+          onLeadCaptured={(lead) => {
+            void addLead(lead).catch(() => {});
+          }}
           fallbackInteractContext={{
             agentConfig: {
               name: agent.name,
@@ -186,11 +190,19 @@ export function FloatingChatbotLauncher({
               customInstructions: agent.customInstructions,
               language: agent.language,
               websiteUrl: agent.websiteUrl,
+              gptModel: agent.widgetConfig?.gptModel,
             },
             knowledgeItems: relevantKnowledgeItems,
             actions: actions.filter((a) => a.agentId === agent.id),
             widgets: widgets.filter((w) => w.agentId === agent.id),
             preferLiveActions: true,
+            notificationEmails: [
+              ...(cfg?.supportEmail ? [cfg.supportEmail] : []),
+              ...(cfg?.humanSupport?.escalationEmails || []),
+              ...(cfg?.leadCollection?.notificationEmails || []),
+              ...(user?.email ? [user.email] : []),
+              ...(firebaseUser?.email ? [firebaseUser.email] : []),
+            ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx),
             workspaceMeta: {
               workspaceId: agent.workspaceId,
               workspaceOwnerId: agent.workspaceOwnerId,

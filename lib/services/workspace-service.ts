@@ -281,6 +281,89 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
           .filter((b): b is PromptButtonItem => b !== null)
           .slice(0, 12)
       : undefined,
+    leadCollection: config.leadCollection
+      ? {
+          nameField:
+            config.leadCollection.nameField === 'optional' ||
+            config.leadCollection.nameField === 'off'
+              ? config.leadCollection.nameField
+              : 'required',
+          emailField:
+            config.leadCollection.emailField === 'optional' ||
+            config.leadCollection.emailField === 'off'
+              ? config.leadCollection.emailField
+              : 'required',
+          phoneField:
+            config.leadCollection.phoneField === 'required' ||
+            config.leadCollection.phoneField === 'optional'
+              ? config.leadCollection.phoneField
+              : 'off',
+          preChatCollect:
+            config.leadCollection.preChatCollect === 'MANDATORY' ||
+            config.leadCollection.preChatCollect === 'OPTIONAL'
+              ? config.leadCollection.preChatCollect
+              : 'DO_NOT_COLLECT',
+          industryTemplate: config.leadCollection.industryTemplate
+            ? sanitizeText(config.leadCollection.industryTemplate, 40)
+            : undefined,
+          trigger:
+            config.leadCollection.trigger === 'intent' ||
+            config.leadCollection.trigger === 'unable_to_answer'
+              ? config.leadCollection.trigger
+              : 'after_x_messages',
+          messageCountTrigger:
+            typeof config.leadCollection.messageCountTrigger === 'number' &&
+            Number.isFinite(config.leadCollection.messageCountTrigger)
+              ? Math.max(1, Math.min(20, Math.round(config.leadCollection.messageCountTrigger)))
+              : 1,
+          customTriggerKeywords: config.leadCollection.customTriggerKeywords
+            ? sanitizeText(config.leadCollection.customTriggerKeywords, 240)
+            : undefined,
+          customFields: Array.isArray(config.leadCollection.customFields)
+            ? (() => {
+                const seenKeys = new Set<string>();
+                return config.leadCollection.customFields
+                  .filter((f) => f && typeof f.label === 'string' && f.label.trim())
+                  .filter((f) => {
+                    const norm = f.label.trim().toLowerCase();
+                    const key = /^(name|full\s*name|your\s*name|first\s*name|visitor\s*name)$/i.test(norm)
+                      ? 'canonical_name'
+                      : f.type === 'email' || /^(email|email\s*address|e-mail)$/i.test(norm)
+                        ? 'canonical_email'
+                        : f.type === 'phone' || /^(phone|phone\s*number|mobile|telephone|cell)$/i.test(norm)
+                          ? 'canonical_phone'
+                          : norm;
+                    if (seenKeys.has(key)) return false;
+                    seenKeys.add(key);
+                    return true;
+                  })
+                  .slice(0, 8)
+                  .map((f, idx) => ({
+                    id: sanitizeText(String(f.id || `cf_${idx}`), 40) || `cf_${idx}`,
+                    label: sanitizeText(f.label, 80),
+                    type:
+                      f.type === 'email' || f.type === 'phone' || f.type === 'textarea'
+                        ? f.type
+                        : ('text' as const),
+                    required: Boolean(f.required),
+                  }));
+              })()
+            : undefined,
+          bookingEnabled: Boolean(config.leadCollection.bookingEnabled),
+          bookingLink: config.leadCollection.bookingLink
+            ? sanitizeText(config.leadCollection.bookingLink, 240)
+            : undefined,
+          notificationsEnabled: config.leadCollection.notificationsEnabled !== false,
+          notifyEverySubmission: Boolean(config.leadCollection.notifyEverySubmission),
+          notificationEmails: Array.isArray(config.leadCollection.notificationEmails)
+            ? config.leadCollection.notificationEmails
+                .map((e) => sanitizeText(String(e), 120))
+                .filter(Boolean)
+                .slice(0, 5)
+            : undefined,
+          autoEscalate: Boolean(config.leadCollection.autoEscalate),
+        }
+      : undefined,
     humanSupport: config.humanSupport
       ? {
           showEscalationButtons: Boolean(config.humanSupport.showEscalationButtons),
@@ -321,7 +404,9 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
       : undefined,
     enablePageContextAwareness: Boolean(config.enablePageContextAwareness),
     emailConversationToVisitor: Boolean(config.emailConversationToVisitor),
-    gptModel: config.gptModel ? sanitizeText(config.gptModel, 60) : 'gpt-3.5-turbo',
+    gptModel: config.gptModel
+      ? sanitizeText(config.gptModel, 60)
+      : 'stealth/tinsel-alpha',
     rateLimitThreadEnabled: Boolean(config.rateLimitThreadEnabled),
     rateLimitThreadMaxMessages:
       typeof config.rateLimitThreadMaxMessages === 'number' &&
@@ -340,6 +425,14 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
     if (clean.visitorChoiceQuestion) {
       clean.visitorChoiceQuestion = clean.visitorChoiceQuestion.slice(0, 300);
     }
+    json = JSON.stringify(clean);
+  }
+  if (json.length > 4000 && clean.humanSupport?.escalationPolicy) {
+    clean.humanSupport.escalationPolicy = clean.humanSupport.escalationPolicy.slice(0, 180);
+    json = JSON.stringify(clean);
+  }
+  if (json.length > 4000 && clean.leadCollection?.customFields) {
+    clean.leadCollection.customFields = clean.leadCollection.customFields.slice(0, 3);
     json = JSON.stringify(clean);
   }
   return json.length <= 4000 ? json : '';
@@ -2188,6 +2281,54 @@ export async function deleteEscalationSession(sessionId: string) {
     await deleteDoc(doc(db, 'public_widget_escalations', sessionId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function deleteConversationLogInDb(
+  workspaceId: string,
+  workspaceOwnerId: string,
+  currentUid: string,
+  sessionId: string,
+  isEscalated?: boolean
+) {
+  if (workspaceId && workspaceOwnerId && currentUid === workspaceOwnerId) {
+    const turnsPath = 'public_widget_turns';
+    let turnDocs: ReturnType<typeof query> | null = null;
+    try {
+      turnDocs = query(
+        collection(db, turnsPath),
+        where('workspaceId', '==', workspaceId),
+        where('workspaceOwnerId', '==', workspaceOwnerId),
+        where('sessionId', '==', sessionId)
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, turnsPath);
+    }
+
+    if (turnDocs) {
+      let snap;
+      try {
+        snap = await getDocs(turnDocs);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.LIST, turnsPath);
+      }
+
+      if (snap && !snap.empty) {
+        try {
+          for (let i = 0; i < snap.docs.length; i += 400) {
+            const batch = writeBatch(db);
+            snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+            await batch.commit();
+          }
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, `${turnsPath}/${sessionId}`);
+        }
+      }
+    }
+  }
+
+  if (isEscalated) {
+    await deleteEscalationSession(sessionId);
   }
 }
 

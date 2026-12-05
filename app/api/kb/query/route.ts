@@ -42,8 +42,13 @@ export async function POST(req: NextRequest) {
           : [];
 
     const retrievedChunks = retrieveTopSnippets(items, cleanQuestion, 5);
+    const configuredModel =
+      typeof agentConfig?.gptModel === 'string' && agentConfig.gptModel.trim()
+        ? agentConfig.gptModel
+        : publicWidget?.widgetConfig?.gptModel;
     const { responseText, sourcesUsed } = await generateGroundedVoiceReply({
       agent,
+      model: configuredModel,
       snippets: retrievedChunks,
       userMessage: cleanQuestion,
     });
