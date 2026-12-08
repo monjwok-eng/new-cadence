@@ -21,6 +21,7 @@ import {
   ActionHeaderEntry,
   AgentAction,
   AgentActionType,
+  AgentIntegration,
   AgentPersonality,
   AgentStatus,
   AgentWidget,
@@ -64,6 +65,11 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
       ? sanitizeText(config.iconBackgroundColor, 20)
       : undefined,
     iconBackgroundTransparent: Boolean(config.iconBackgroundTransparent),
+    customIconSrc: undefined,
+    bubbleIconSrc: sanitizeIconSrc(config.bubbleIconSrc || config.customIconSrc),
+    botIconSrc: sanitizeIconSrc(config.botIconSrc),
+    agentIconSrc: sanitizeIconSrc(config.agentIconSrc),
+    personIconSrc: sanitizeIconSrc(config.personIconSrc),
     linkColor: config.linkColor ? sanitizeText(config.linkColor, 20) : undefined,
     fontSize:
       typeof config.fontSize === 'number' && Number.isFinite(config.fontSize)
@@ -307,10 +313,10 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
             ? sanitizeText(config.leadCollection.industryTemplate, 40)
             : undefined,
           trigger:
-            config.leadCollection.trigger === 'intent' ||
+            config.leadCollection.trigger === 'after_x_messages' ||
             config.leadCollection.trigger === 'unable_to_answer'
               ? config.leadCollection.trigger
-              : 'after_x_messages',
+              : 'intent',
           messageCountTrigger:
             typeof config.leadCollection.messageCountTrigger === 'number' &&
             Number.isFinite(config.leadCollection.messageCountTrigger)
@@ -353,6 +359,27 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
           bookingLink: config.leadCollection.bookingLink
             ? sanitizeText(config.leadCollection.bookingLink, 240)
             : undefined,
+          ...(typeof config.leadCollection.calendlyConnected === 'boolean'
+            ? { calendlyConnected: config.leadCollection.calendlyConnected }
+            : {}),
+          ...(config.leadCollection.calendlyEventTypeName
+            ? {
+                calendlyEventTypeName: sanitizeText(
+                  config.leadCollection.calendlyEventTypeName,
+                  100
+                ),
+              }
+            : {}),
+          ...(typeof config.leadCollection.calendlyEventTypeDuration === 'number' &&
+          Number.isFinite(config.leadCollection.calendlyEventTypeDuration) &&
+          config.leadCollection.calendlyEventTypeDuration > 0
+            ? {
+                calendlyEventTypeDuration: Math.min(
+                  480,
+                  Math.round(config.leadCollection.calendlyEventTypeDuration)
+                ),
+              }
+            : {}),
           notificationsEnabled: config.leadCollection.notificationsEnabled !== false,
           notifyEverySubmission: Boolean(config.leadCollection.notifyEverySubmission),
           notificationEmails: Array.isArray(config.leadCollection.notificationEmails)
@@ -406,7 +433,7 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
     emailConversationToVisitor: Boolean(config.emailConversationToVisitor),
     gptModel: config.gptModel
       ? sanitizeText(config.gptModel, 60)
-      : 'stealth/tinsel-alpha',
+      : 'openrouter/free',
     rateLimitThreadEnabled: Boolean(config.rateLimitThreadEnabled),
     rateLimitThreadMaxMessages:
       typeof config.rateLimitThreadMaxMessages === 'number' &&
@@ -435,7 +462,10 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
     clean.leadCollection.customFields = clean.leadCollection.customFields.slice(0, 3);
     json = JSON.stringify(clean);
   }
-  return json.length <= 4000 ? json : '';
+  if (json.length > 4000) {
+    throw new Error('Widget configuration or uploaded icons are too large to save together. Remove one icon or use smaller images.');
+  }
+  return json;
 }
 
 function parseWidgetConfig(raw: unknown): ChatbotWidgetConfig | undefined {
@@ -448,17 +478,74 @@ function parseWidgetConfig(raw: unknown): ChatbotWidgetConfig | undefined {
   }
 }
 
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
+const MAX_FIRESTORE_FILE_SIZE_BYTES = 10485760; // Matches live firestore.rules <= 10485760 constraint
+const STORAGE_SUPPORTED_EXTENSIONS = ['.pdf', '.txt', '.md', '.docx'];
 const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
   'text/plain',
   'text/markdown',
+  'text/csv',
+  'text/html',
+  'text/xml',
+  'application/json',
+  'application/rtf',
+  'text/rtf',
+  'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]);
-const ALLOWED_EXTENSIONS = ['.pdf', '.txt', '.md', '.docx'];
+const ALLOWED_EXTENSIONS = [
+  '.pdf',
+  '.txt',
+  '.md',
+  '.docx',
+  '.pptx',
+  '.xlsx',
+  '.csv',
+  '.tsv',
+  '.doc',
+  '.json',
+  '.html',
+  '.htm',
+  '.xml',
+  '.rtf',
+  '.yaml',
+  '.yml',
+  '.log',
+];
+
+export function sanitizeIconSrc(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 3500) return undefined;
+  if (
+    /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(trimmed) ||
+    /^https?:\/\//i.test(trimmed) ||
+    /^\//.test(trimmed)
+  ) {
+    return trimmed;
+  }
+  return undefined;
+}
 
 export function sanitizeText(value: string, maxLength: number): string {
-  return value.replace(/[<>]/g, '').trim().slice(0, maxLength);
+  const cleaned = value.replace(/[<>]/g, '').trim().slice(0, maxLength);
+  if (typeof TextEncoder === 'undefined') return cleaned;
+  const encoder = new TextEncoder();
+  if (encoder.encode(cleaned).length <= maxLength) return cleaned;
+  let lo = 0;
+  let hi = cleaned.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (encoder.encode(cleaned.slice(0, mid)).length <= maxLength) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return cleaned.slice(0, lo).trim();
 }
 
 export function formatTimestamp(ts: unknown): string {
@@ -876,9 +963,14 @@ export function subscribeWorkspaceLeads(
           company: data.company || '',
           inquirySummary: data.inquirySummary || '',
           sourcePageUrl: data.sourcePageUrl || '',
+          sessionId: typeof data.sessionId === 'string' ? data.sessionId : undefined,
           status: (data.status as LeadStatus) || 'New',
+          starred: Boolean(data.starred),
+          archived: Boolean(data.archived),
           storageCollection: 'workspace',
           createdAt: formatTimestamp(data.createdAt),
+          createdAtMs:
+            data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : undefined,
           updatedAt: formatTimestamp(data.updatedAt),
         };
       });
@@ -923,9 +1015,14 @@ export function subscribePublicWidgetLeads(
           company: data.company || '',
           inquirySummary: data.inquirySummary || '',
           sourcePageUrl: data.sourcePageUrl || '',
+          sessionId: typeof data.sessionId === 'string' ? data.sessionId : undefined,
           status: (data.status as LeadStatus) || 'New',
+          starred: Boolean(data.starred),
+          archived: Boolean(data.archived),
           storageCollection: 'public_widget',
           createdAt: formatTimestamp(data.createdAt),
+          createdAtMs:
+            data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : undefined,
           updatedAt: formatTimestamp(data.updatedAt),
         };
       });
@@ -1547,6 +1644,7 @@ export async function syncPublicWidgetKnowledgeBundle(
   const relevant = sources.filter(
     (s) =>
       (s.agentId === agentId || s.agentId === 'all' || !s.agentId) &&
+      s.processingStatus === 'ready' &&
       typeof s.content === 'string' &&
       s.content.trim().length > 0
   );
@@ -1758,49 +1856,91 @@ export async function uploadKnowledgeDocumentInDb(
   workspace: Workspace,
   uid: string,
   agentId: string,
-  file: File
+  file: File,
+  options?: {
+    sourceName?: string;
+    sourceUrl?: string;
+    content?: string;
+    processingStatus?: 'queued' | 'crawling' | 'processing' | 'ready' | 'failed';
+  }
 ) {
   const lowerName = file.name.toLowerCase();
   const hasValidExt = ALLOWED_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
-  if (!hasValidExt && !ALLOWED_MIME_TYPES.has(file.type)) {
-    throw new Error('Only PDF, TXT, DOCX, and Markdown (.md) files are allowed.');
+  if (!hasValidExt && !ALLOWED_MIME_TYPES.has(file.type) && !file.type.startsWith('text/')) {
+    throw new Error(
+      'Unsupported file type. Supported formats include PDF, DOCX, PPTX, XLSX, CSV, DOC, TXT, MD, and JSON.'
+    );
   }
   if (file.size <= 0 || file.size > MAX_FILE_SIZE_BYTES) {
-    throw new Error('File size must be between 1 byte and 10 MB.');
+    throw new Error('File size must be between 1 byte and 25 MB.');
   }
 
   const sourceId = generateId('kb');
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
-  const storagePath = `workspaces/${workspace.id}/knowledge/${sourceId}/${safeName}`;
-  const storageRef = ref(storage, storagePath);
+  const candidateStoragePath = `workspaces/${workspace.id}/knowledge/${sourceId}/${safeName}`;
+  let uploadedStoragePath: string | undefined;
 
-  await uploadBytes(storageRef, file, {
-    contentType: file.type || 'application/octet-stream',
-    customMetadata: {
-      workspaceId: workspace.id,
-      uploadedBy: uid,
-    },
-  });
+  const canAttemptStorageUpload =
+    STORAGE_SUPPORTED_EXTENSIONS.some((ext) => lowerName.endsWith(ext)) &&
+    file.size <= MAX_FIRESTORE_FILE_SIZE_BYTES;
+
+  if (canAttemptStorageUpload) {
+    try {
+      const storageRef = ref(storage, candidateStoragePath);
+      await Promise.race([
+        uploadBytes(storageRef, file, {
+          contentType: file.type || 'application/octet-stream',
+          customMetadata: {
+            workspaceId: workspace.id,
+            uploadedBy: uid,
+          },
+        }),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Storage upload timed out')), 4000)
+        ),
+      ]);
+      uploadedStoragePath = candidateStoragePath;
+    } catch {
+      // Storage bucket/CORS/rules may be unavailable in preview/unprovisioned projects;
+      // continue writing the extracted knowledge_sources document directly to Firestore.
+      uploadedStoragePath = undefined;
+    }
+  }
 
   const docPath = `workspaces/${workspace.id}/knowledge_sources/${sourceId}`;
   const now = serverTimestamp();
+  const cleanContent =
+    typeof options?.content === 'string' && options.content.trim().length > 0
+      ? sanitizeText(options.content, 20000)
+      : undefined;
+
+  const payload: Record<string, unknown> = {
+    id: sourceId,
+    workspaceId: workspace.id,
+    workspaceOwnerId: workspace.ownerId,
+    memberUids: workspace.memberUids,
+    createdBy: uid,
+    agentId: agentId || 'all',
+    sourceType: 'document',
+    sourceName: sanitizeText(options?.sourceName || file.name, 200) || 'Uploaded Document',
+    fileSizeBytes: Math.min(Math.max(0, Math.round(file.size)), MAX_FIRESTORE_FILE_SIZE_BYTES),
+    processingStatus: options?.processingStatus || (cleanContent ? 'ready' : 'pending_milestone_3'),
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  if (uploadedStoragePath) {
+    payload.filePath = uploadedStoragePath;
+  }
+  if (options?.sourceUrl) {
+    payload.sourceUrl = sanitizeText(options.sourceUrl, 1000);
+  }
+  if (cleanContent) {
+    payload.content = cleanContent;
+  }
 
   try {
-    await setDoc(doc(db, docPath), {
-      id: sourceId,
-      workspaceId: workspace.id,
-      workspaceOwnerId: workspace.ownerId,
-      memberUids: workspace.memberUids,
-      createdBy: uid,
-      agentId: agentId || 'all',
-      sourceType: 'document',
-      sourceName: sanitizeText(file.name, 200),
-      filePath: storagePath,
-      fileSizeBytes: file.size,
-      processingStatus: 'pending_milestone_3',
-      createdAt: now,
-      updatedAt: now,
-    });
+    await setDoc(doc(db, docPath), payload);
     return sourceId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, docPath);
@@ -1977,6 +2117,7 @@ export async function createLeadInDb(
     company?: string;
     inquirySummary?: string;
     sourcePageUrl?: string;
+    sessionId?: string;
     status?: LeadStatus;
   }
 ) {
@@ -1994,6 +2135,8 @@ export async function createLeadInDb(
     visitorName: sanitizeText(input.visitorName, 120),
     visitorEmail: sanitizeText(input.visitorEmail, 200),
     status: input.status || 'New',
+    starred: false,
+    archived: false,
     createdAt: now,
     updatedAt: now,
   };
@@ -2008,6 +2151,9 @@ export async function createLeadInDb(
   }
   if (input.sourcePageUrl) {
     payload.sourcePageUrl = sanitizeText(input.sourcePageUrl, 1000);
+  }
+  if (input.sessionId && /^[a-zA-Z0-9_-]{4,128}$/.test(input.sessionId.trim())) {
+    payload.sessionId = input.sessionId.trim();
   }
 
   try {
@@ -2033,6 +2179,33 @@ export async function updateLeadStatusInDb(
       status,
       updatedAt: serverTimestamp(),
     });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateLeadFieldsInDb(
+  workspaceId: string,
+  leadId: string,
+  updates: {
+    status?: LeadStatus;
+    starred?: boolean;
+    archived?: boolean;
+  },
+  storageCollection: 'workspace' | 'public_widget' = 'workspace'
+) {
+  const path =
+    storageCollection === 'public_widget'
+      ? `public_widget_leads/${leadId}`
+      : `workspaces/${workspaceId}/leads/${leadId}`;
+  const patch: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  if (updates.status !== undefined) patch.status = updates.status;
+  if (updates.starred !== undefined) patch.starred = Boolean(updates.starred);
+  if (updates.archived !== undefined) patch.archived = Boolean(updates.archived);
+  try {
+    await updateDoc(doc(db, path), patch);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -2984,6 +3157,334 @@ export async function syncPublicWidgetToolsBundle(
     });
   } catch (err) {
     console.warn('Public widget tools sync notice:', err);
+  }
+}
+
+function buildIntegrationId(provider: string, agentId: string): string {
+  const cleanProvider = provider.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || 'integration';
+  const cleanAgent = agentId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || 'agent';
+  return `${cleanProvider}_${cleanAgent}`.slice(0, 128);
+}
+
+function isPermissionDeniedError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = 'code' in error ? String((error as { code?: unknown }).code || '') : '';
+  const msg = error instanceof Error ? error.message : String(error);
+  return (
+    code === 'permission-denied' ||
+    code.endsWith('/permission-denied') ||
+    /missing or insufficient permissions/i.test(msg)
+  );
+}
+
+function localIntegrationsKey(workspaceId: string): string {
+  return `cadence_ws_integrations_${workspaceId}`;
+}
+
+function readLocalIntegrations(workspaceId: string): AgentIntegration[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(localIntegrationsKey(workspaceId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AgentIntegration[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalIntegrations(workspaceId: string, items: AgentIntegration[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(localIntegrationsKey(workspaceId), JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function subscribeWorkspaceIntegrations(
+  workspaceId: string,
+  uid: string,
+  onData: (items: AgentIntegration[]) => void
+) {
+  const path = `workspaces/${workspaceId}/integrations`;
+  const q = query(
+    collection(db, path),
+    where('workspaceId', '==', workspaceId),
+    where('memberUids', 'array-contains', uid)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: AgentIntegration[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: String(data.id || d.id),
+          workspaceId: String(data.workspaceId || workspaceId),
+          workspaceOwnerId: String(data.workspaceOwnerId || ''),
+          memberUids: Array.isArray(data.memberUids) ? data.memberUids : [uid],
+          createdBy: String(data.createdBy || ''),
+          agentId: String(data.agentId || ''),
+          provider: String(data.provider || ''),
+          status: data.status === 'disconnected' ? 'disconnected' : 'connected',
+          accountName: data.accountName ? String(data.accountName) : undefined,
+          accountEmail: data.accountEmail ? String(data.accountEmail) : undefined,
+          accountUri: data.accountUri ? String(data.accountUri) : undefined,
+          organizationUri: data.organizationUri ? String(data.organizationUri) : undefined,
+          schedulingUrl: data.schedulingUrl ? String(data.schedulingUrl) : undefined,
+          eventTypeUri: data.eventTypeUri ? String(data.eventTypeUri) : undefined,
+          eventTypeName: data.eventTypeName ? String(data.eventTypeName) : undefined,
+          eventTypeDuration:
+            typeof data.eventTypeDuration === 'number' && Number.isFinite(data.eventTypeDuration)
+              ? data.eventTypeDuration
+              : undefined,
+          webhookUri: data.webhookUri ? String(data.webhookUri) : undefined,
+          sealedToken: data.sealedToken ? String(data.sealedToken) : undefined,
+          configValue: data.configValue ? String(data.configValue) : undefined,
+          createdAt: formatTimestamp(data.createdAt),
+          updatedAt: formatTimestamp(data.updatedAt),
+        };
+      });
+      onData(items);
+    },
+    (error) => {
+      if (isPermissionDeniedError(error)) {
+        console.warn(
+          'Firestore integrations collection lacks deployed rules yet; falling back to local cache.'
+        );
+        onData(readLocalIntegrations(workspaceId));
+        return;
+      }
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function upsertAgentIntegrationInDb(
+  workspace: Workspace,
+  uid: string,
+  input: {
+    agentId: string;
+    provider: string;
+    status: 'connected' | 'disconnected';
+    accountName?: string;
+    accountEmail?: string;
+    accountUri?: string;
+    organizationUri?: string;
+    schedulingUrl?: string;
+    eventTypeUri?: string;
+    eventTypeName?: string;
+    eventTypeDuration?: number;
+    webhookUri?: string;
+    sealedToken?: string;
+    configValue?: string;
+  }
+): Promise<AgentIntegration> {
+  const cleanAgentId = input.agentId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  const cleanProvider = sanitizeText(input.provider, 60) || 'calendly';
+  const integrationId = buildIntegrationId(cleanProvider, cleanAgentId);
+  const path = `workspaces/${workspace.id}/integrations/${integrationId}`;
+  const docRef = doc(db, path);
+
+  const optionalFields: Record<string, unknown> = {};
+  if (input.accountName !== undefined) {
+    optionalFields.accountName = sanitizeText(input.accountName, 160);
+  }
+  if (input.accountEmail !== undefined) {
+    optionalFields.accountEmail = sanitizeText(input.accountEmail, 200);
+  }
+  if (input.accountUri !== undefined) {
+    optionalFields.accountUri = sanitizeText(input.accountUri, 300);
+  }
+  if (input.organizationUri !== undefined) {
+    optionalFields.organizationUri = sanitizeText(input.organizationUri, 300);
+  }
+  if (input.schedulingUrl !== undefined) {
+    optionalFields.schedulingUrl = sanitizeText(input.schedulingUrl, 500);
+  }
+  if (input.eventTypeUri !== undefined) {
+    optionalFields.eventTypeUri = sanitizeText(input.eventTypeUri, 300);
+  }
+  if (input.eventTypeName !== undefined) {
+    optionalFields.eventTypeName = sanitizeText(input.eventTypeName, 160);
+  }
+  if (
+    typeof input.eventTypeDuration === 'number' &&
+    Number.isFinite(input.eventTypeDuration) &&
+    input.eventTypeDuration >= 1 &&
+    input.eventTypeDuration <= 1440
+  ) {
+    optionalFields.eventTypeDuration = Math.round(input.eventTypeDuration);
+  }
+  if (input.webhookUri !== undefined) {
+    optionalFields.webhookUri = sanitizeText(input.webhookUri, 300);
+  }
+  if (input.sealedToken !== undefined) {
+    const cleanToken = input.sealedToken.trim().slice(0, 4000);
+    if (cleanToken) {
+      optionalFields.sealedToken = cleanToken;
+    }
+  }
+  if (input.configValue !== undefined) {
+    optionalFields.configValue = sanitizeText(input.configValue, 1000);
+  }
+
+  const cleanStatus: 'connected' | 'disconnected' =
+    input.status === 'disconnected' ? 'disconnected' : 'connected';
+
+  const saveLocalFallback = (): AgentIntegration => {
+    const existingList = readLocalIntegrations(workspace.id);
+    const existingItem = existingList.find((item) => item.id === integrationId);
+    const nowIso = new Date().toISOString();
+    const merged: AgentIntegration = {
+      ...(existingItem || {
+        id: integrationId,
+        workspaceId: workspace.id,
+        workspaceOwnerId: workspace.ownerId,
+        memberUids: workspace.memberUids,
+        createdBy: uid,
+        agentId: cleanAgentId,
+        provider: cleanProvider,
+        createdAt: nowIso,
+      }),
+      status: cleanStatus,
+      ...(optionalFields as Partial<AgentIntegration>),
+      updatedAt: nowIso,
+    };
+    const nextList = [
+      ...existingList.filter((item) => item.id !== integrationId),
+      merged,
+    ];
+    writeLocalIntegrations(workspace.id, nextList);
+    return merged;
+  };
+
+  let existingSnap;
+  try {
+    existingSnap = await getDoc(docRef);
+  } catch (error) {
+    if (isPermissionDeniedError(error)) {
+      return saveLocalFallback();
+    }
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+
+  const now = serverTimestamp();
+  if (existingSnap && existingSnap.exists()) {
+    try {
+      await updateDoc(docRef, {
+        status: cleanStatus,
+        ...optionalFields,
+        updatedAt: now,
+      });
+      const existingData = existingSnap.data();
+      return {
+        id: integrationId,
+        workspaceId: workspace.id,
+        workspaceOwnerId: workspace.ownerId,
+        memberUids: workspace.memberUids,
+        createdBy: String(existingData.createdBy || uid),
+        agentId: cleanAgentId,
+        provider: cleanProvider,
+        status: cleanStatus,
+        accountName:
+          (optionalFields.accountName as string | undefined) ??
+          (existingData.accountName ? String(existingData.accountName) : undefined),
+        accountEmail:
+          (optionalFields.accountEmail as string | undefined) ??
+          (existingData.accountEmail ? String(existingData.accountEmail) : undefined),
+        accountUri:
+          (optionalFields.accountUri as string | undefined) ??
+          (existingData.accountUri ? String(existingData.accountUri) : undefined),
+        organizationUri:
+          (optionalFields.organizationUri as string | undefined) ??
+          (existingData.organizationUri ? String(existingData.organizationUri) : undefined),
+        schedulingUrl:
+          (optionalFields.schedulingUrl as string | undefined) ??
+          (existingData.schedulingUrl ? String(existingData.schedulingUrl) : undefined),
+        eventTypeUri:
+          (optionalFields.eventTypeUri as string | undefined) ??
+          (existingData.eventTypeUri ? String(existingData.eventTypeUri) : undefined),
+        eventTypeName:
+          (optionalFields.eventTypeName as string | undefined) ??
+          (existingData.eventTypeName ? String(existingData.eventTypeName) : undefined),
+        eventTypeDuration:
+          (optionalFields.eventTypeDuration as number | undefined) ??
+          (typeof existingData.eventTypeDuration === 'number'
+            ? existingData.eventTypeDuration
+            : undefined),
+        webhookUri:
+          (optionalFields.webhookUri as string | undefined) ??
+          (existingData.webhookUri ? String(existingData.webhookUri) : undefined),
+        sealedToken:
+          (optionalFields.sealedToken as string | undefined) ??
+          (existingData.sealedToken ? String(existingData.sealedToken) : undefined),
+        configValue:
+          (optionalFields.configValue as string | undefined) ??
+          (existingData.configValue ? String(existingData.configValue) : undefined),
+      };
+    } catch (error) {
+      if (isPermissionDeniedError(error)) {
+        return saveLocalFallback();
+      }
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  } else {
+    try {
+      await setDoc(docRef, {
+        id: integrationId,
+        workspaceId: workspace.id,
+        workspaceOwnerId: workspace.ownerId,
+        memberUids: workspace.memberUids,
+        createdBy: uid,
+        agentId: cleanAgentId,
+        provider: cleanProvider,
+        status: cleanStatus,
+        ...optionalFields,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return {
+        id: integrationId,
+        workspaceId: workspace.id,
+        workspaceOwnerId: workspace.ownerId,
+        memberUids: workspace.memberUids,
+        createdBy: uid,
+        agentId: cleanAgentId,
+        provider: cleanProvider,
+        status: cleanStatus,
+        ...(optionalFields as Partial<AgentIntegration>),
+      };
+    } catch (error) {
+      if (isPermissionDeniedError(error)) {
+        return saveLocalFallback();
+      }
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+  return saveLocalFallback();
+}
+
+export async function deleteAgentIntegrationInDb(
+  workspaceId: string,
+  integrationId: string
+) {
+  const existingList = readLocalIntegrations(workspaceId);
+  if (existingList.length > 0) {
+    writeLocalIntegrations(
+      workspaceId,
+      existingList.filter((item) => item.id !== integrationId)
+    );
+  }
+
+  const path = `workspaces/${workspaceId}/integrations/${integrationId}`;
+  try {
+    await deleteDoc(doc(db, path));
+  } catch (error) {
+    if (isPermissionDeniedError(error)) {
+      return;
+    }
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

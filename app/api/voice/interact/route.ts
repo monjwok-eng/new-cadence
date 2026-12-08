@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getCalendlyAgentRecord } from '@/lib/calendly-agent-store';
 import {
+  BOOKING_QUERY_RE,
+  buildChatBookingCard,
   fetchPublicWidgetConfig,
   fetchPublicWidgetKnowledge,
   fetchPublicWidgetTools,
   generateGroundedVoiceReply,
   generateGroundedVoiceReplyStream,
+  normalizeSafeBookingUrl,
   retrieveTopSnippets,
 } from '@/lib/rag-server';
 import { maybeDispatchChatSupportNotice } from '@/lib/support-notice-server';
@@ -48,20 +52,68 @@ export async function POST(req: NextRequest) {
           customInstructions: String(agentConfig.customInstructions || ''),
           language: String(agentConfig.language || 'English (US)'),
           websiteUrl: String(agentConfig.websiteUrl || ''),
+          fallbackMessage:
+            typeof agentConfig.fallbackMessage === 'string' &&
+            agentConfig.fallbackMessage.trim()
+              ? agentConfig.fallbackMessage.trim()
+              : publicWidget?.widgetConfig?.fallbackMessage,
+          promptId:
+            typeof agentConfig.promptId === 'string' && agentConfig.promptId.trim()
+              ? agentConfig.promptId.trim()
+              : publicWidget?.widgetConfig?.promptId,
+          humanSupportEnabled:
+            typeof agentConfig.humanSupportEnabled === 'boolean'
+              ? agentConfig.humanSupportEnabled
+              : Boolean(publicWidget?.widgetConfig?.humanSupportEnabled),
+          escalationPolicy:
+            typeof agentConfig.escalationPolicy === 'string'
+              ? agentConfig.escalationPolicy
+              : publicWidget?.widgetConfig?.humanSupport?.escalationPolicy,
+          leadCaptureEnabled:
+            typeof agentConfig.leadCaptureEnabled === 'boolean'
+              ? agentConfig.leadCaptureEnabled
+              : publicWidget?.leadCaptureEnabled,
+          bookingEnabled:
+            typeof agentConfig.bookingEnabled === 'boolean'
+              ? agentConfig.bookingEnabled
+              : Boolean(publicWidget?.widgetConfig?.leadCollection?.bookingEnabled),
+          bookingLink:
+            typeof agentConfig.bookingLink === 'string' && agentConfig.bookingLink.trim()
+              ? agentConfig.bookingLink.trim()
+              : publicWidget?.widgetConfig?.leadCollection?.bookingLink,
         }
-      : publicWidget || {
-          name: 'AI Voice Chatbot',
-          businessName: 'Business',
-          personality: 'Professional',
-          customInstructions: 'Be concise, helpful, and polite.',
-          language: 'English (US)',
-          websiteUrl: '',
-        };
+      : publicWidget
+        ? {
+            name: publicWidget.name,
+            businessName: publicWidget.businessName,
+            personality: publicWidget.personality,
+            customInstructions: publicWidget.customInstructions,
+            language: publicWidget.language,
+            websiteUrl: publicWidget.websiteUrl,
+            fallbackMessage: publicWidget.widgetConfig?.fallbackMessage,
+            promptId: publicWidget.widgetConfig?.promptId,
+            humanSupportEnabled: Boolean(
+              publicWidget.widgetConfig?.humanSupportEnabled ||
+                publicWidget.widgetConfig?.humanSupport?.showEscalationButtons
+            ),
+            leadCaptureEnabled: publicWidget.leadCaptureEnabled,
+            bookingEnabled: Boolean(
+              publicWidget.widgetConfig?.leadCollection?.bookingEnabled
+            ),
+            bookingLink: publicWidget.widgetConfig?.leadCollection?.bookingLink,
+          }
+        : {
+            name: 'AI Voice Chatbot',
+            businessName: 'Business',
+            personality: 'Professional',
+            customInstructions: '',
+            language: 'English (US)',
+            websiteUrl: '',
+          };
 
-    const items =
-      Array.isArray(knowledgeItems) && knowledgeItems.length > 0
-        ? knowledgeItems
-        : await fetchPublicWidgetKnowledge(String(agentId));
+    const items = Array.isArray(knowledgeItems)
+      ? knowledgeItems
+      : await fetchPublicWidgetKnowledge(String(agentId));
 
     const hasPassedTools =
       Array.isArray(passedActions) && Array.isArray(passedWidgets);
@@ -152,11 +204,53 @@ export async function POST(req: NextRequest) {
         };
       });
 
+      const calendlyRecord = getCalendlyAgentRecord(String(agentId));
+      const configuredBookingUrl =
+        'bookingEnabled' in agent && agent.bookingEnabled
+          ? normalizeSafeBookingUrl(
+              ('bookingLink' in agent ? agent.bookingLink : undefined) ||
+                calendlyRecord?.schedulingUrl
+            )
+          : '';
+      const shouldAttachBookingUrl =
+        Boolean(configuredBookingUrl) &&
+        (BOOKING_QUERY_RE.test(userMessage) ||
+          result.responseText.includes(configuredBookingUrl));
+      const bookingCard = shouldAttachBookingUrl
+        ? buildChatBookingCard({
+            schedulingUrl: configuredBookingUrl,
+            eventTypeName:
+              (typeof agentConfig?.calendlyEventTypeName === 'string' &&
+              agentConfig.calendlyEventTypeName.trim()
+                ? agentConfig.calendlyEventTypeName.trim()
+                : undefined) ||
+              calendlyRecord?.eventTypeName ||
+              publicWidget?.widgetConfig?.leadCollection?.calendlyEventTypeName,
+            eventTypeDuration:
+              (typeof agentConfig?.calendlyEventTypeDuration === 'number' &&
+              agentConfig.calendlyEventTypeDuration > 0
+                ? agentConfig.calendlyEventTypeDuration
+                : undefined) ||
+              calendlyRecord?.eventTypeDuration ||
+              publicWidget?.widgetConfig?.leadCollection?.calendlyEventTypeDuration,
+            liveSlotsEnabled: Boolean(
+              calendlyRecord?.sealedToken && calendlyRecord?.eventTypeUri
+            ),
+            calendlyConnected: Boolean(
+              agentConfig?.calendlyConnected ||
+                publicWidget?.widgetConfig?.leadCollection?.calendlyConnected ||
+                calendlyRecord?.sealedToken
+            ),
+          })
+        : null;
+
       return {
         success: true,
         responseText: result.responseText,
         sourcesUsed: result.sourcesUsed,
         followUpQuestions: result.followUpQuestions,
+        ...(shouldAttachBookingUrl ? { bookingUrl: configuredBookingUrl } : {}),
+        ...(bookingCard ? { bookingCard } : {}),
         ...(result.widgetAttachment
           ? { widgetAttachment: result.widgetAttachment }
           : {}),
@@ -168,6 +262,7 @@ export async function POST(req: NextRequest) {
       agent,
       model: configuredModel,
       snippets: topSnippets,
+      totalKnowledgeCount: items.length,
       userMessage,
       conversationHistory,
       followUpCount: resolvedFollowUpCount,

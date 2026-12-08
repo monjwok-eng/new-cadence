@@ -23,26 +23,6 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
-
-  @keyframes cadence-orb-breathe {
-    0%, 100% {
-      transform: scale(1);
-      filter: brightness(1);
-    }
-    50% {
-      transform: scale(1.06);
-      filter: brightness(1.08);
-    }
-  }
-
-  @keyframes cadence-orb-listening {
-    0%, 100% {
-      transform: scale(1);
-    }
-    50% {
-      transform: scale(1.03);
-    }
-  }
 }
 
 @utility bg-bg-surface-v2 {

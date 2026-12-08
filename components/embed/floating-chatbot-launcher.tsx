@@ -104,6 +104,7 @@ export function FloatingChatbotLauncher({
         .filter(
           (s) =>
             (s.agentId === agent.id || s.agentId === 'all' || !s.agentId) &&
+            s.processingStatus === 'ready' &&
             typeof s.content === 'string' &&
             s.content.trim().length > 0
         )
@@ -125,6 +126,8 @@ export function FloatingChatbotLauncher({
     : iconSizePx;
 
   const windowBottomOffset = bottomOffset + renderedIconPx + 14;
+
+  const bubbleIconSrc = cfg?.bubbleIconSrc?.trim() || cfg?.customIconSrc?.trim() || '';
 
   return (
     <>
@@ -191,6 +194,14 @@ export function FloatingChatbotLauncher({
               language: agent.language,
               websiteUrl: agent.websiteUrl,
               gptModel: agent.widgetConfig?.gptModel,
+              fallbackMessage: cfg?.fallbackMessage,
+              promptId: cfg?.promptId,
+              humanSupportEnabled: Boolean(
+                cfg?.humanSupportEnabled || cfg?.humanSupport?.showEscalationButtons
+              ),
+              leadCaptureEnabled: agent.leadCaptureEnabled,
+              bookingEnabled: Boolean(cfg?.leadCollection?.bookingEnabled),
+              bookingLink: cfg?.leadCollection?.bookingLink,
             },
             knowledgeItems: relevantKnowledgeItems,
             actions: actions.filter((a) => a.agentId === agent.id),
@@ -216,14 +227,14 @@ export function FloatingChatbotLauncher({
       {!open && !hideTooltip && !tooltipDismissed && (
         <div
           style={{
-            bottom: `${bottomOffset + renderedIconPx + 6}px`,
+            bottom: `${bottomOffset + renderedIconPx + 10}px`,
             [isLeft ? 'left' : 'right']: `${horizontalOffset}px`,
             maxWidth: `min(384px, calc(100vw - ${horizontalOffset * 2}px))`,
           }}
-          className="sitegpt-tooltip tooltip-wrapper !m-0 fixed z-[90] block cursor-pointer"
+          className="sitegpt-tooltip tooltip-wrapper !m-0 fixed z-[90] block w-fit cursor-pointer"
         >
-          <div className="group relative">
-            <span
+          <div className="group relative w-fit max-w-full">
+            <div
               role="button"
               tabIndex={0}
               onClick={() => setOpen(true)}
@@ -233,18 +244,14 @@ export function FloatingChatbotLauncher({
                   setOpen(true);
                 }
               }}
-              style={{
-                backgroundColor: primaryColor,
-                color: textColor,
-              }}
-              className={`tooltip-text block cursor-pointer select-none whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-sm font-medium leading-5 transition-opacity hover:opacity-95 ${
+              className={`chtl-hovering-message-container tooltip-text relative w-fit max-w-full cursor-pointer select-none whitespace-pre-wrap [word-break:break-word] rounded-[10px] border px-[15px] py-[10px] text-[15px] leading-[1.4] transition-opacity hover:opacity-95 ${
                 isDark
-                  ? 'ring-1 ring-white/10 shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_10px_15px_-3px_rgba(0,0,0,0.3),0_4px_6px_-4px_rgba(0,0,0,0.3)]'
-                  : 'ring-1 ring-zinc-200 shadow-[0_10px_15px_-3px_rgba(0,0,0,0.1),0_4px_6px_-2px_rgba(0,0,0,0.05)]'
+                  ? 'border-white/15 bg-zinc-900 text-white shadow-[-2px_0px_10px_rgba(0,0,0,0.3)]'
+                  : 'border-[#e6e9ee] bg-white text-black shadow-[-2px_0px_10px_rgba(0,0,0,0.05)]'
               }`}
             >
-              {tooltipText}
-            </span>
+              <p className="m-0">{tooltipText}</p>
+            </div>
             <button
               type="button"
               onClick={(e) => {
@@ -252,7 +259,7 @@ export function FloatingChatbotLauncher({
                 setTooltipDismissed(true);
               }}
               aria-label="Close tooltip"
-              className="tooltip-close-btn pointer-events-none absolute -right-[6px] -top-[6px] inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-red-500 text-white opacity-0 transition-all duration-100 hover:bg-red-600 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+              className="tooltip-close-btn pointer-events-none absolute -right-[6px] -top-[6px] inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-zinc-900/85 text-white opacity-0 shadow-sm transition-all duration-100 hover:bg-zinc-900 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
             >
               <X className="close-icon h-3 w-3" aria-hidden="true" />
             </button>
@@ -277,13 +284,13 @@ export function FloatingChatbotLauncher({
               iconBgTransparent && !open ? 'transparent' : iconBgColor,
             color: textColor,
           }}
-          className={`group !m-0 fixed z-[60] flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${
+          className={`group !m-0 fixed z-[60] flex items-center justify-center overflow-hidden transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${
             iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
           } ${iconBgTransparent && !open ? '' : 'shadow-lg'}`}
         >
           <span className="relative flex h-full w-full items-center justify-center">
             <div
-              className={`m-0 flex h-full w-full items-center justify-center bg-transparent z-[2147483646] ${
+              className={`m-0 flex h-full w-full items-center justify-center overflow-hidden bg-transparent z-[2147483646] ${
                 iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
               }`}
             >
@@ -294,6 +301,14 @@ export function FloatingChatbotLauncher({
                   style={{ color: textColor }}
                   strokeWidth={2.3}
                   aria-hidden="true"
+                />
+              ) : bubbleIconSrc ? (
+                <img
+                  src={bubbleIconSrc}
+                  alt={agent.name}
+                  className={`h-full w-full object-cover ${
+                    iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
+                  }`}
                 />
               ) : (
                 <BrandMark

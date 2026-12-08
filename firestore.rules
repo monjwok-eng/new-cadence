@@ -216,7 +216,7 @@ service cloud.firestore {
 
     function isValidLead(data, workspaceId, leadId) {
       return data.keys().hasAll(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'agentId', 'agentName', 'visitorName', 'visitorEmail', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'agentId', 'agentName', 'visitorName', 'visitorEmail', 'visitorPhone', 'company', 'inquirySummary', 'sourcePageUrl', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'agentId', 'agentName', 'visitorName', 'visitorEmail', 'visitorPhone', 'company', 'inquirySummary', 'sourcePageUrl', 'sessionId', 'status', 'starred', 'archived', 'createdAt', 'updatedAt'])
         && data.id == leadId
         && data.workspaceId == workspaceId
         && isValidId(data.workspaceOwnerId)
@@ -229,6 +229,9 @@ service cloud.firestore {
         && (!('company' in data) || (data.company is string && data.company.size() <= 120))
         && (!('inquirySummary' in data) || (data.inquirySummary is string && data.inquirySummary.size() <= 2000))
         && (!('sourcePageUrl' in data) || (data.sourcePageUrl is string && data.sourcePageUrl.size() <= 1000))
+        && (!('sessionId' in data) || (data.sessionId is string && data.sessionId.size() <= 128))
+        && (!('starred' in data) || data.starred is bool)
+        && (!('archived' in data) || data.archived is bool)
         && data.status in ['New', 'Contacted', 'Qualified']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -333,7 +336,7 @@ service cloud.firestore {
 
     function isValidPublicWidgetLead(data, leadId) {
       return data.keys().hasAll(['id', 'workspaceId', 'workspaceOwnerId', 'agentId', 'agentName', 'visitorName', 'visitorEmail', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'workspaceId', 'workspaceOwnerId', 'agentId', 'agentName', 'visitorName', 'visitorEmail', 'visitorPhone', 'company', 'inquirySummary', 'sourcePageUrl', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'workspaceOwnerId', 'agentId', 'agentName', 'visitorName', 'visitorEmail', 'visitorPhone', 'company', 'inquirySummary', 'sourcePageUrl', 'sessionId', 'status', 'starred', 'archived', 'createdAt', 'updatedAt'])
         && data.id == leadId
         && isValidId(data.workspaceId)
         && isValidId(data.workspaceOwnerId)
@@ -345,6 +348,9 @@ service cloud.firestore {
         && (!('company' in data) || (data.company is string && data.company.size() <= 120))
         && (!('inquirySummary' in data) || (data.inquirySummary is string && data.inquirySummary.size() <= 2000))
         && (!('sourcePageUrl' in data) || (data.sourcePageUrl is string && data.sourcePageUrl.size() <= 1000))
+        && (!('sessionId' in data) || (data.sessionId is string && data.sessionId.size() <= 128))
+        && (!('starred' in data) || data.starred is bool)
+        && (!('archived' in data) || data.archived is bool)
         && data.status in ['New', 'Contacted', 'Qualified']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -435,6 +441,32 @@ service cloud.firestore {
         && isValidId(data.workspaceId)
         && data.actions is list && data.actions.size() <= 30
         && data.widgets is list && data.widgets.size() <= 30
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentIntegration(data, workspaceId, integrationId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'createdBy', 'agentId', 'provider', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'createdBy', 'agentId', 'provider', 'status', 'accountName', 'accountEmail', 'accountUri', 'organizationUri', 'schedulingUrl', 'eventTypeUri', 'eventTypeName', 'eventTypeDuration', 'webhookUri', 'sealedToken', 'configValue', 'createdAt', 'updatedAt'])
+        && data.id == integrationId
+        && data.workspaceId == workspaceId
+        && isValidId(data.workspaceOwnerId)
+        && isValidMemberList(data.memberUids)
+        && isValidId(data.createdBy)
+        && isValidId(data.agentId)
+        && data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 60
+        && data.status in ['connected', 'disconnected']
+        && (!('accountName' in data) || (data.accountName is string && data.accountName.size() <= 160))
+        && (!('accountEmail' in data) || (data.accountEmail is string && data.accountEmail.size() <= 200))
+        && (!('accountUri' in data) || (data.accountUri is string && data.accountUri.size() <= 300))
+        && (!('organizationUri' in data) || (data.organizationUri is string && data.organizationUri.size() <= 300))
+        && (!('schedulingUrl' in data) || (data.schedulingUrl is string && data.schedulingUrl.size() <= 500))
+        && (!('eventTypeUri' in data) || (data.eventTypeUri is string && data.eventTypeUri.size() <= 300))
+        && (!('eventTypeName' in data) || (data.eventTypeName is string && data.eventTypeName.size() <= 160))
+        && (!('eventTypeDuration' in data) || (data.eventTypeDuration is number && data.eventTypeDuration >= 1 && data.eventTypeDuration <= 1440))
+        && (!('webhookUri' in data) || (data.webhookUri is string && data.webhookUri.size() <= 300))
+        && (!('sealedToken' in data) || (data.sealedToken is string && data.sealedToken.size() <= 4000))
+        && (!('configValue' in data) || (data.configValue is string && data.configValue.size() <= 1000))
+        && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
@@ -621,7 +653,7 @@ service cloud.firestore {
         allow update: if isVerified() && isValidId(workspaceId) && isValidId(leadId)
           && isValidLead(incoming(), workspaceId, leadId)
           && isWorkspaceMember(workspaceId)
-          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'inquirySummary', 'visitorPhone', 'company', 'updatedAt'])
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'starred', 'archived', 'inquirySummary', 'visitorPhone', 'company', 'updatedAt'])
           && incoming().id == existing().id
           && incoming().workspaceId == existing().workspaceId
           && incoming().workspaceOwnerId == existing().workspaceOwnerId
@@ -769,6 +801,34 @@ service cloud.firestore {
           && incoming().updatedAt == request.time;
         allow delete: if isVerified() && isValidId(workspaceId) && isValidId(actionId) && isWorkspaceMember(workspaceId);
       }
+
+      match /integrations/{integrationId} {
+        allow list: if isVerified() && (
+          existing().workspaceOwnerId == request.auth.uid ||
+          request.auth.uid in existing().memberUids
+        );
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(integrationId) && isWorkspaceMember(workspaceId);
+        allow create: if isVerified() && isValidId(workspaceId) && isValidId(integrationId)
+          && isValidAgentIntegration(incoming(), workspaceId, integrationId)
+          && isWorkspaceMember(workspaceId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().workspaceOwnerId == getWorkspace(workspaceId).ownerId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(workspaceId) && isValidId(integrationId)
+          && isValidAgentIntegration(incoming(), workspaceId, integrationId)
+          && isWorkspaceMember(workspaceId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'accountName', 'accountEmail', 'accountUri', 'organizationUri', 'schedulingUrl', 'eventTypeUri', 'eventTypeName', 'eventTypeDuration', 'webhookUri', 'sealedToken', 'configValue', 'updatedAt'])
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().workspaceOwnerId == existing().workspaceOwnerId
+          && incoming().createdBy == existing().createdBy
+          && incoming().agentId == existing().agentId
+          && incoming().provider == existing().provider
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(integrationId) && isWorkspaceMember(workspaceId);
+      }
     }
 
     // --- Public Embeddable Widget Projection (Zero PII) ---
@@ -836,7 +896,11 @@ service cloud.firestore {
         && isValidPublicWidgetLead(incoming(), leadId)
         && publicWidgetExists(incoming().agentId)
         && getPublicWidget(incoming().agentId).status == 'Active'
-        && getPublicWidget(incoming().agentId).leadCaptureEnabled == true
+        && (
+          getPublicWidget(incoming().agentId).leadCaptureEnabled == true ||
+          ('widgetConfigJson' in getPublicWidget(incoming().agentId) &&
+            getPublicWidget(incoming().agentId).widgetConfigJson.matches('.*"preChatCollect":"(MANDATORY|OPTIONAL)".*'))
+        )
         && getPublicWidget(incoming().agentId).workspaceId == incoming().workspaceId
         && getPublicWidget(incoming().agentId).workspaceOwnerId == incoming().workspaceOwnerId
         && incoming().status == 'New'
@@ -845,7 +909,7 @@ service cloud.firestore {
       allow update: if isVerified() && isValidId(leadId)
         && isValidPublicWidgetLead(incoming(), leadId)
         && isWorkspaceMember(existing().workspaceId)
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'inquirySummary', 'visitorPhone', 'company', 'updatedAt'])
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'starred', 'archived', 'inquirySummary', 'visitorPhone', 'company', 'updatedAt'])
         && incoming().id == existing().id
         && incoming().workspaceId == existing().workspaceId
         && incoming().workspaceOwnerId == existing().workspaceOwnerId

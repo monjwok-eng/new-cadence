@@ -30,6 +30,7 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
             s.agentId === selectedAgentId ||
             s.agentId === 'all' ||
             !s.agentId) &&
+          s.processingStatus === 'ready' &&
           typeof s.content === 'string' &&
           s.content.trim().length > 0
       )
@@ -57,6 +58,17 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
                 customInstructions: targetAgent.customInstructions,
                 language: targetAgent.language,
                 websiteUrl: targetAgent.websiteUrl,
+                gptModel: targetAgent.widgetConfig?.gptModel,
+                fallbackMessage: targetAgent.widgetConfig?.fallbackMessage,
+                promptId: targetAgent.widgetConfig?.promptId,
+                humanSupportEnabled: Boolean(
+                  targetAgent.widgetConfig?.humanSupportEnabled ||
+                    targetAgent.widgetConfig?.humanSupport?.showEscalationButtons
+                ),
+                bookingEnabled: Boolean(
+                  targetAgent.widgetConfig?.leadCollection?.bookingEnabled
+                ),
+                bookingLink: targetAgent.widgetConfig?.leadCollection?.bookingLink,
               }
             : undefined,
           knowledgeItems: items,

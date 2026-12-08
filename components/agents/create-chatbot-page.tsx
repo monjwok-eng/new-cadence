@@ -283,25 +283,42 @@ export function CreateChatbotPage() {
 
     const defaultVoice = VOICE_OPTIONS[0];
     const voiceLabel = `${defaultVoice.name} · ${defaultVoice.gender} · ${defaultVoice.language}`;
-    const workspaceLabel = activeWorkspace?.name?.trim() || cleanName;
     const cleanWebsiteUrl = externalLinkUrl.trim();
+    let derivedBrand = '';
+    if (cleanWebsiteUrl) {
+      try {
+        const normalized = /^https?:\/\//i.test(cleanWebsiteUrl)
+          ? cleanWebsiteUrl
+          : `https://${cleanWebsiteUrl}`;
+        derivedBrand = new URL(normalized).hostname.replace(/^www\./i, '');
+      } catch {
+        derivedBrand = '';
+      }
+    }
+    const workspaceName = activeWorkspace?.name?.trim() || '';
+    const isGenericWorkspace =
+      !workspaceName ||
+      /'s\s+workspace$/i.test(workspaceName) ||
+      /\bworkspace$/i.test(workspaceName);
+    const resolvedBusinessName =
+      derivedBrand || (!isGenericWorkspace ? workspaceName : '') || cleanName;
     const safeDescription =
       tooltip.trim() ||
       welcomeMessage.trim() ||
-      `AI website chatbot for ${workspaceLabel}`;
+      `AI website chatbot for ${resolvedBusinessName}`;
 
     setSubmitting(true);
     try {
       const newAgentId = await addAgent({
         name: cleanName,
-        businessName: workspaceLabel,
+        businessName: resolvedBusinessName,
         description: safeDescription.slice(0, 1000),
         websiteUrl: cleanWebsiteUrl,
         welcomeMessage: resolvedWelcomeMessage.slice(0, 500),
         status: 'Active',
         personality: 'Friendly',
         customInstructions:
-          'Greet website visitors politely, answer questions accurately using indexed knowledge, and invite them to leave their contact details if follow-up is needed.',
+          'Answer visitor questions strictly using the indexed Knowledge Base sources (website links, documents, and text snippets). Stay accurate and never invent details outside your trained knowledge.',
         voiceId: defaultVoice.id,
         voiceLabel,
         language: defaultVoice.language,

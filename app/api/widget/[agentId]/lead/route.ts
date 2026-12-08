@@ -32,6 +32,7 @@ export async function POST(
     const company = sanitizePlain(body?.company, 120);
     const inquirySummary = sanitizePlain(body?.inquirySummary, 2000);
     const sourcePageUrl = sanitizePlain(body?.sourcePageUrl, 1000);
+    const sessionId = sanitizePlain(body?.sessionId, 128);
     const hostParam = sanitizePlain(body?.host, 253);
 
     if (!visitorName || !visitorEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(visitorEmail)) {
@@ -54,7 +55,9 @@ export async function POST(
         { status: 403, headers: widgetCorsHeaders() }
       );
     }
-    if (!widget.leadCaptureEnabled) {
+    const preChatMode = widget.widgetConfig?.leadCollection?.preChatCollect;
+    const allowPreChat = preChatMode === 'MANDATORY' || preChatMode === 'OPTIONAL';
+    if (!widget.leadCaptureEnabled && !allowPreChat) {
       return NextResponse.json(
         { error: 'Lead capture is disabled for this chatbot.' },
         { status: 403, headers: widgetCorsHeaders() }
@@ -82,6 +85,8 @@ export async function POST(
       visitorName,
       visitorEmail,
       status: 'New',
+      starred: false,
+      archived: false,
       createdAt: now,
       updatedAt: now,
     };
@@ -90,6 +95,9 @@ export async function POST(
     if (company) payload.company = company;
     if (inquirySummary) payload.inquirySummary = inquirySummary;
     if (sourcePageUrl) payload.sourcePageUrl = sourcePageUrl;
+    if (sessionId && /^[a-zA-Z0-9_-]{4,128}$/.test(sessionId)) {
+      payload.sessionId = sessionId;
+    }
 
     await setDoc(doc(db, 'public_widget_leads', leadId), payload);
 

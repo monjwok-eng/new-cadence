@@ -48,6 +48,11 @@ export interface ChatbotWidgetConfig {
   brandTextColor?: string;
   iconBackgroundColor?: string;
   iconBackgroundTransparent?: boolean;
+  customIconSrc?: string;
+  bubbleIconSrc?: string;
+  botIconSrc?: string;
+  agentIconSrc?: string;
+  personIconSrc?: string;
   linkColor?: string;
   fontSize?: number;
   height?: number;
@@ -201,6 +206,9 @@ export interface ChatbotWidgetConfig {
     }[];
     bookingEnabled?: boolean;
     bookingLink?: string;
+    calendlyConnected?: boolean;
+    calendlyEventTypeName?: string;
+    calendlyEventTypeDuration?: number;
     notificationsEnabled?: boolean;
     notifyEverySubmission?: boolean;
     notificationEmails?: string[];
@@ -243,6 +251,7 @@ export interface VoiceOption {
   accent: string;
   tone: string;
   sampleLine: string;
+  audioPreviewUrl?: string;
 }
 
 export interface VoiceAgent {
@@ -435,9 +444,13 @@ export interface Lead {
   company?: string;
   inquirySummary?: string;
   sourcePageUrl?: string;
+  sessionId?: string;
   status: LeadStatus;
+  starred?: boolean;
+  archived?: boolean;
   storageCollection?: 'workspace' | 'public_widget';
   createdAt: string;
+  createdAtMs?: number;
   updatedAt: string;
 }
 
@@ -535,3 +548,34 @@ export interface InlineWidgetAttachment {
   data: Record<string, unknown>;
 }
 
+export interface ChatBookingCard {
+  provider: 'calendly' | 'link';
+  schedulingUrl: string;
+  eventTypeName?: string;
+  eventTypeDuration?: number;
+  liveSlotsEnabled: boolean;
+}
+
+export interface AgentIntegration {
+  id: string;
+  workspaceId: string;
+  workspaceOwnerId: string;
+  memberUids: string[];
+  createdBy: string;
+  agentId: string;
+  provider: string;
+  status: 'connected' | 'disconnected';
+  accountName?: string;
+  accountEmail?: string;
+  accountUri?: string;
+  organizationUri?: string;
+  schedulingUrl?: string;
+  eventTypeUri?: string;
+  eventTypeName?: string;
+  eventTypeDuration?: number;
+  webhookUri?: string;
+  sealedToken?: string;
+  configValue?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}

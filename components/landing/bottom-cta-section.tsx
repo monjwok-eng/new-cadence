@@ -45,7 +45,7 @@ export function BottomCtaSection() {
               Create agent
             </Link>
             <Link
-              href="/voice-test"
+              href="/docs/introduction/quickstart"
               className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 border border-gray-200 bg-white text-gray-900 shadow-xs hover:bg-gray-50 h-12 px-5 py-3 text-sm font-semibold whitespace-nowrap"
             >
               Get a demo

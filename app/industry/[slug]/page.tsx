@@ -351,10 +351,10 @@ export default async function IndustryPage({
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/voice-test"
+                href="/docs/guides/voice-agents"
                 className="inline-flex items-center gap-2 rounded-md border border-[#e4e4e7] bg-white px-5 py-2.5 text-sm font-medium text-[#18181b] transition-colors hover:bg-[#f4f4f5]"
               >
-                Try Live Voice Demo
+                Explore Voice Guide
               </Link>
             </div>
           </div>

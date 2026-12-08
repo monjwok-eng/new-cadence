@@ -217,7 +217,10 @@
         "company": { "type": "string", "maxLength": 120 },
         "inquirySummary": { "type": "string", "maxLength": 2000 },
         "sourcePageUrl": { "type": "string", "maxLength": 1000 },
+        "sessionId": { "type": "string", "maxLength": 128 },
         "status": { "type": "string", "enum": ["New", "Contacted", "Qualified"] },
+        "starred": { "type": "boolean" },
+        "archived": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -282,7 +285,10 @@
         "company": { "type": "string", "maxLength": 120 },
         "inquirySummary": { "type": "string", "maxLength": 2000 },
         "sourcePageUrl": { "type": "string", "maxLength": 1000 },
+        "sessionId": { "type": "string", "maxLength": 128 },
         "status": { "type": "string", "enum": ["New", "Contacted", "Qualified"] },
+        "starred": { "type": "boolean" },
+        "archived": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -389,6 +395,35 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["agentId", "workspaceId", "actions", "widgets", "updatedAt"]
+    },
+    "AgentIntegration": {
+      "title": "AgentIntegration",
+      "description": "Connected third-party integration credentials (server-sealed) and configuration scoped to a workspace and agent.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceOwnerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "provider": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["connected", "disconnected"] },
+        "accountName": { "type": "string", "maxLength": 160 },
+        "accountEmail": { "type": "string", "maxLength": 200 },
+        "accountUri": { "type": "string", "maxLength": 300 },
+        "organizationUri": { "type": "string", "maxLength": 300 },
+        "schedulingUrl": { "type": "string", "maxLength": 500 },
+        "eventTypeUri": { "type": "string", "maxLength": 300 },
+        "eventTypeName": { "type": "string", "maxLength": 160 },
+        "eventTypeDuration": { "type": "number" },
+        "webhookUri": { "type": "string", "maxLength": 300 },
+        "sealedToken": { "type": "string", "maxLength": 4000 },
+        "configValue": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "workspaceOwnerId", "memberUids", "createdBy", "agentId", "provider", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -423,6 +458,10 @@
     "/workspaces/{workspaceId}/agent_actions/{actionId}": {
       "schema": { "$ref": "#/entities/AgentAction" },
       "description": "Custom actions attached to chatbots and widgets belonging to a workspace."
+    },
+    "/workspaces/{workspaceId}/integrations/{integrationId}": {
+      "schema": { "$ref": "#/entities/AgentIntegration" },
+      "description": "Connected third-party channel and booking integrations belonging to a workspace."
     },
     "/workspaces/{workspaceId}/subscriptions/{subId}": {
       "schema": { "$ref": "#/entities/Subscription" },

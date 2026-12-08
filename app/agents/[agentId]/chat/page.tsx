@@ -23,6 +23,7 @@ export default function StandaloneAgentChatPage() {
         .filter(
           (s) =>
             (s.agentId === agentId || s.agentId === 'all' || !s.agentId) &&
+            s.processingStatus === 'ready' &&
             typeof s.content === 'string' &&
             s.content.trim().length > 0
         )
@@ -91,6 +92,7 @@ export default function StandaloneAgentChatPage() {
               agent.welcomeMessage || 'Hello! How can I assist you today?',
             accentColor: agent.accentColor || '#000000',
             widgetTheme: agent.widgetTheme,
+            leadCaptureEnabled: agent.leadCaptureEnabled,
             status: agent.status,
             widgetConfig: agent.widgetConfig,
           }}
@@ -108,6 +110,15 @@ export default function StandaloneAgentChatPage() {
               customInstructions: agent.customInstructions,
               language: agent.language,
               websiteUrl: agent.websiteUrl,
+              gptModel: wc?.gptModel,
+              fallbackMessage: wc?.fallbackMessage,
+              promptId: wc?.promptId,
+              humanSupportEnabled: Boolean(
+                wc?.humanSupportEnabled || wc?.humanSupport?.showEscalationButtons
+              ),
+              leadCaptureEnabled: agent.leadCaptureEnabled,
+              bookingEnabled: Boolean(wc?.leadCollection?.bookingEnabled),
+              bookingLink: wc?.leadCollection?.bookingLink,
             },
             knowledgeItems,
             actions: actions.filter((a) => a.agentId === agent.id),

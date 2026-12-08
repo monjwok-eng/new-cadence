@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   AudioLines,
+  Calendar,
   Check,
   ExternalLink,
   Home,
@@ -25,12 +26,14 @@ import {
 } from 'lucide-react';
 import { BrandMark } from '@/components/ui/brand-loader';
 import { pickBrowserVoice } from '@/lib/voice-speech';
+import { InlineCalendlyBooking } from '@/components/embed/inline-calendly-booking';
 import {
   AgentAction,
   AgentPersonality,
   AgentStatus,
   AgentWidget,
   ChatbotWidgetConfig,
+  ChatBookingCard,
   InlineWidgetAttachment,
   PromptButtonItem,
   WidgetTheme,
@@ -77,6 +80,53 @@ function normalizeExternalUrl(raw: string): string {
   if (!trimmed) return '#';
   if (/^(https?:\/\/|mailto:|tel:|\/)/i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
+}
+
+function normalizeBookingUrl(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+function renderMessageTextWithLinks(
+  text: string,
+  linkColor: string,
+  isUser: boolean
+): React.ReactNode {
+  const urlRe = /(https?:\/\/[^\s<>()]+)/gi;
+  const parts = text.split(urlRe);
+  if (parts.length <= 1) return text;
+  return parts.map((part, idx) => {
+    if (!/^https?:\/\//i.test(part)) {
+      return <React.Fragment key={idx}>{part}</React.Fragment>;
+    }
+    const clean = part.replace(/[.,!?;:]+$/, '');
+    const trailing = part.slice(clean.length);
+    return (
+      <React.Fragment key={idx}>
+        <a
+          href={clean}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={isUser ? undefined : { color: linkColor }}
+          className={`underline underline-offset-2 break-all hover:opacity-80 ${
+            isUser ? 'text-current' : ''
+          }`}
+        >
+          {clean}
+        </a>
+        {trailing}
+      </React.Fragment>
+    );
+  });
 }
 
 function extractPathname(urlOrPath?: string): string {
@@ -193,6 +243,8 @@ interface ChatTurn {
   followUps?: string[];
   feedback?: 'up' | 'down' | null;
   widget?: InlineWidgetAttachment;
+  bookingUrl?: string;
+  bookingCard?: ChatBookingCard | null;
   supportNotice?: {
     sent: boolean;
     visitorEmail?: string;
@@ -207,6 +259,7 @@ export interface ChatbotPanelAgent {
   welcomeMessage?: string;
   accentColor?: string;
   widgetTheme?: WidgetTheme;
+  leadCaptureEnabled?: boolean;
   status?: AgentStatus;
   voiceId?: string;
   language?: string;
@@ -222,6 +275,12 @@ export interface ChatbotFallbackContext {
     language: string;
     websiteUrl?: string;
     gptModel?: string;
+    fallbackMessage?: string;
+    promptId?: string;
+    humanSupportEnabled?: boolean;
+    leadCaptureEnabled?: boolean;
+    bookingEnabled?: boolean;
+    bookingLink?: string;
   };
   knowledgeItems: { sourceName: string; sourceType: string; content: string }[];
   actions?: AgentAction[];
@@ -265,6 +324,7 @@ export function ChatbotPanel({
     visitorPhone?: string;
     inquirySummary?: string;
     sourcePageUrl?: string;
+    sessionId?: string;
   }) => Promise<void> | void;
   className?: string;
 }) {
@@ -284,6 +344,9 @@ export function ChatbotPanel({
   const placeholderText = cfg?.placeholderText?.trim() || 'Ask me anything...';
   const externalLinkUrl = cfg?.externalLinkUrl?.trim() || '';
   const disclaimerText = cfg?.disclaimerText?.trim() || '';
+  const botIconSrc = cfg?.botIconSrc?.trim() || '';
+  const agentIconSrc = cfg?.agentIconSrc?.trim() || '';
+  const personIconSrc = cfg?.personIconSrc?.trim() || '';
 
   const hideFeedbackButtons = Boolean(cfg?.hideFeedbackButtons);
   const emailConversationToVisitor = Boolean(cfg?.emailConversationToVisitor);
@@ -331,6 +394,11 @@ export function ChatbotPanel({
   
   const leadCfg = cfg?.leadCollection;
   const leadFormCfg = cfg?.leadForm;
+  const resolvedBookingUrl =
+    (leadCfg?.bookingEnabled ? normalizeBookingUrl(leadCfg?.bookingLink) : '') ||
+    (fallbackInteractContext?.agentConfig.bookingEnabled
+      ? normalizeBookingUrl(fallbackInteractContext.agentConfig.bookingLink)
+      : '');
 
   const [leadSubmitted, setLeadSubmitted] = useState(false);
   const [leadName, setLeadName] = useState('');
@@ -341,8 +409,6 @@ export function ChatbotPanel({
   const [leadFormError, setLeadFormError] = useState<string | null>(null);
 
   const preChatMode = leadCfg?.preChatCollect || 'DO_NOT_COLLECT';
-  const showPreChatFirst =
-    (preChatMode === 'MANDATORY' || preChatMode === 'OPTIONAL') && !leadSubmitted;
 
   const customFieldsList = Array.isArray(leadCfg?.customFields)
     ? leadCfg.customFields
@@ -398,6 +464,13 @@ export function ChatbotPanel({
       return true;
     });
   })();
+
+  const hasAnyLeadField =
+    showName || showEmail || showPhone || otherCustomFields.length > 0;
+  const showPreChatFirst =
+    hasAnyLeadField &&
+    (preChatMode === 'MANDATORY' || preChatMode === 'OPTIONAL') &&
+    !leadSubmitted;
 
   const handleLeadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -464,6 +537,7 @@ export function ChatbotPanel({
           inquirySummary: summaryParts || 'Contact details submitted via chat lead form.',
           sourcePageUrl: sourcePageUrl || (typeof window !== 'undefined' ? window.location.href : ''),
           host: hostDomain || (typeof window !== 'undefined' ? window.location.hostname : ''),
+          sessionId,
           customFields: mergedCustomValues,
         }),
       });
@@ -481,6 +555,7 @@ export function ChatbotPanel({
         visitorPhone: leadPhone.trim() || undefined,
         inquirySummary: summaryParts,
         sourcePageUrl: sourcePageUrl || (typeof window !== 'undefined' ? window.location.href : ''),
+        sessionId,
       };
 
       if (onLeadCaptured) {
@@ -497,6 +572,7 @@ export function ChatbotPanel({
           id: `lead_sub_${turnCounterRef.current}`,
           speaker: 'system',
           content: successMsg,
+          ...(resolvedBookingUrl ? { bookingUrl: resolvedBookingUrl } : {}),
         },
       ]);
     } catch (err) {
@@ -535,6 +611,35 @@ export function ChatbotPanel({
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+
+  // In-chat Calendly booking drawer state
+  const [inlineEmbedDrawer, setInlineEmbedDrawer] = useState<{
+    open: boolean;
+    url: string;
+    slotLabel?: string;
+  }>({ open: false, url: '' });
+
+  useEffect(() => {
+    const handleCalendlyPostMessage = (event: MessageEvent) => {
+      if (!event.origin || !event.origin.includes('calendly.com')) return;
+      const data = event.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.event === 'calendly.event_scheduled') {
+        setInlineEmbedDrawer({ open: false, url: '' });
+        const confId = `turn_conf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: confId,
+            speaker: 'system',
+            content: '✓ Appointment successfully scheduled via Calendly!',
+          },
+        ]);
+      }
+    };
+    window.addEventListener('message', handleCalendlyPostMessage);
+    return () => window.removeEventListener('message', handleCalendlyPostMessage);
+  }, []);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -938,6 +1043,8 @@ export function ChatbotPanel({
     setSendingTranscriptEmail(false);
     setTranscriptEmailSentCount(0);
     setTranscriptEmailStatus(null);
+    setLeadSubmitted(false);
+    setLeadFormError(null);
     knownServerMsgIdsRef.current = new Set();
     setSessionId(createWidgetSessionId());
     setActiveTab(!hideHomePage && stayOnHomeIfNoThread ? 'home' : 'chat');
@@ -1032,7 +1139,7 @@ export function ChatbotPanel({
     const cleanText = `${rawText.trim()}${attachmentSuffix}`.trim();
     if (!cleanText || sending) return;
     if (requireTermsAcceptance && !termsAccepted) return;
-    if (preChatMode === 'MANDATORY' && !leadSubmitted) return;
+    if (preChatMode === 'MANDATORY' && hasAnyLeadField && !leadSubmitted) return;
     if (preChatMode === 'OPTIONAL' && !leadSubmitted) {
       setLeadSubmitted(true);
     }
@@ -1159,6 +1266,7 @@ export function ChatbotPanel({
         sourcesUsed?: string[];
         followUpQuestions?: unknown[];
         widgetAttachment?: unknown;
+        bookingUrl?: string;
         supportNotice?: ChatSupportNoticeSummary;
       } | null = null;
 
@@ -1182,7 +1290,7 @@ export function ChatbotPanel({
           const fullText =
             (typeof payload.responseText === 'string' && payload.responseText.trim()) ||
             bufferedText.trim() ||
-            `Thanks for reaching out to ${agent.businessName}. How can I help further?`;
+            "I'm sorry, I don't have enough information in my knowledge base to answer that question.";
 
           const nextFollowUps = Array.isArray(payload.followUpQuestions)
             ? payload.followUpQuestions.filter(
@@ -1219,6 +1327,31 @@ export function ChatbotPanel({
             }
           }
 
+          const payloadBookingUrl =
+            typeof payload.bookingUrl === 'string'
+              ? normalizeBookingUrl(payload.bookingUrl)
+              : '';
+          const payloadBookingCard = (payload as { bookingCard?: ChatBookingCard }).bookingCard || null;
+          const turnBookingUrl =
+            payloadBookingUrl ||
+            (resolvedBookingUrl &&
+            (fullText.includes(resolvedBookingUrl) ||
+              /\b(book|booking|schedule|appointment|calendly|acuity|meeting|consultation|demo)\b/i.test(
+                cleanText
+              ))
+              ? resolvedBookingUrl
+              : '');
+
+          const resolvedBookingCard =
+            payloadBookingCard ||
+            (turnBookingUrl
+              ? {
+                  provider: (/calendly\.com/i.test(turnBookingUrl) ? 'calendly' : 'link') as 'calendly' | 'link',
+                  schedulingUrl: turnBookingUrl,
+                  liveSlotsEnabled: false,
+                }
+              : null);
+
           setMessages((prev) => {
             const exists = prev.some((m) => m.id === agentMsgId);
             const nextTurn: ChatTurn = {
@@ -1231,6 +1364,8 @@ export function ChatbotPanel({
               followUps: nextFollowUps,
               feedback: null,
               widget: widgetAttachment,
+              ...(turnBookingUrl ? { bookingUrl: turnBookingUrl } : {}),
+              ...(resolvedBookingCard ? { bookingCard: resolvedBookingCard } : {}),
               supportNotice: supportSummary,
             };
             return exists
@@ -1489,11 +1624,10 @@ export function ChatbotPanel({
       cfg?.chatMessage?.switchedToAI?.trim() ||
       '🤖 Conversation switched back to AI mode';
     setIsEscalated(false);
-    turnCounterRef.current += 1;
     setMessages((prev) => [
       ...prev,
       {
-        id: `s_${turnCounterRef.current}`,
+        id: `s_resume_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         speaker: 'system',
         content: switchedBanner,
       },
@@ -2082,169 +2216,287 @@ export function ChatbotPanel({
     [messages]
   );
 
-  const isInChatTriggerMet = Boolean(
-    leadCfg?.trigger === 'after_x_messages' &&
-      userTurnsCount >= (leadCfg?.messageCountTrigger || 1)
-  );
+  const isInChatTriggerMet = useMemo(() => {
+    if (!agent.leadCaptureEnabled) return false;
+    const triggerMode = leadCfg?.trigger || 'intent';
+
+    if (triggerMode === 'after_x_messages') {
+      const targetCount = Math.max(1, Number(leadCfg?.messageCountTrigger) || 1);
+      return userTurnsCount >= targetCount;
+    }
+
+    if (triggerMode === 'unable_to_answer') {
+      const unableRegex =
+        /\b(don't know|do not know|not sure|unable to answer|can't answer|cannot answer|couldn't find|could not find|no information|don't have (?:that|enough) information|contact (?:our )?(?:team|support)|reach out to)\b/i;
+      return messages.some(
+        (m) => m.speaker === 'agent' && m.id !== 'welcome' && unableRegex.test(m.content)
+      );
+    }
+
+    // Default: 'intent' — match configured keywords or clear buying/contact intent
+    const defaultKeywords = [
+      'pricing',
+      'price',
+      'cost',
+      'quote',
+      'demo',
+      'consultation',
+      'appointment',
+      'contact',
+      'schedule',
+      'buy',
+      'purchase',
+      'book',
+      'meeting',
+      'trial',
+      'subscribe',
+      'sales',
+      'interested',
+      'hire',
+      'call me',
+      'reach out',
+      'talk to someone',
+      'speak with someone',
+    ];
+    const customKeywords = (leadCfg?.customTriggerKeywords || '')
+      .split(',')
+      .map((kw) => kw.trim().toLowerCase())
+      .filter(Boolean);
+    const activeKeywords =
+      customKeywords.length > 0
+        ? Array.from(new Set([...customKeywords, ...defaultKeywords]))
+        : defaultKeywords;
+
+    return messages.some((m) => {
+      if (m.speaker !== 'user') return false;
+      const lower = m.content.toLowerCase();
+      return activeKeywords.some((kw) => lower.includes(kw));
+    });
+  }, [
+    agent.leadCaptureEnabled,
+    leadCfg?.trigger,
+    leadCfg?.messageCountTrigger,
+    leadCfg?.customTriggerKeywords,
+    messages,
+    userTurnsCount,
+  ]);
 
   const showInChatForm =
+    !sending &&
     !leadSubmitted &&
     !showPreChatFirst &&
-    Boolean((agent as any).leadCaptureEnabled) &&
+    hasAnyLeadField &&
+    Boolean(agent.leadCaptureEnabled) &&
     (isEscalated || isInChatTriggerMet);
 
   const canSend =
     !sending &&
     (inputValue.trim().length > 0 || attachedFiles.length > 0) &&
     (!requireTermsAcceptance || termsAccepted) &&
-    (preChatMode !== 'MANDATORY' || leadSubmitted);
+    (preChatMode !== 'MANDATORY' || !hasAnyLeadField || leadSubmitted);
+
+  const inputFieldClasses = `block w-full text-[length:var(--chat-input-font-size)] caret-[var(--chat-accent-color)] shadow-sm ring-1 ring-inset transition-all duration-200 rounded-lg border-0 px-3 py-2 outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--chat-accent-color)] sm:text-sm ${
+    isDark
+      ? 'bg-gray-700 text-white ring-gray-600 placeholder:text-gray-400 hover:bg-gray-600'
+      : 'bg-white text-gray-950 ring-gray-300 placeholder:text-gray-400 hover:bg-gray-50 hover:ring-gray-400/60'
+  }`;
+
+  const labelBaseClasses = `block text-sm font-medium ${
+    isDark ? 'text-white' : 'text-gray-950'
+  }`;
 
   const renderLeadFormCard = (isPreChat: boolean) => (
     <div
-      className={`w-full rounded-[var(--cb-radius-bubble,20px)] p-4 border shadow-sm my-2 ${
+      className={`inline-flex w-full min-w-[calc(min(25rem,100%))] max-w-full flex-col gap-5 text-base font-normal rounded-xl border p-4 ${
         isDark
-          ? 'bg-zinc-900 border-zinc-700 text-zinc-100'
-          : 'bg-white border-zinc-200 text-zinc-900'
+          ? 'bg-gray-800 text-white border-gray-700'
+          : 'bg-white text-gray-900 border-gray-200'
       }`}
     >
-      <p className="text-sm font-bold">
+      <div
+        className={`text-base font-medium [&>p]:m-0 ${
+          isDark ? 'text-white' : 'text-gray-950'
+        }`}
+      >
         {leadFormCfg?.heading || 'Please provide your contact information:'}
-      </p>
-      <form onSubmit={handleLeadSubmit} className="mt-3 space-y-3">
+      </div>
+      <form onSubmit={handleLeadSubmit} className="space-y-5">
         {showName && (
           <div>
-            <label className="block text-xs font-medium mb-1">
-              {nameLabel} {isNameRequired ? '*' : ''}
-            </label>
-            <input
-              type="text"
-              required={isNameRequired}
-              placeholder={`Your ${nameLabel}`}
-              value={leadName}
-              onChange={(e) => setLeadName(e.target.value)}
-              className={`w-full rounded-lg border px-3 py-2 text-xs outline-none ${
-                isDark
-                  ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
-                  : 'bg-zinc-50 border-zinc-300 text-zinc-900'
+            <label
+              htmlFor="lead-form-name"
+              className={`${labelBaseClasses}${
+                isNameRequired ? " after:text-red-500 after:content-['*'] after:ml-0.5" : ''
               }`}
-            />
+            >
+              {nameLabel}
+            </label>
+            <div className="mt-1.5">
+              <input
+                id="lead-form-name"
+                type="text"
+                name="name"
+                required={isNameRequired}
+                aria-label={nameLabel}
+                placeholder={`Your ${nameLabel.toLowerCase()}`}
+                value={leadName}
+                onChange={(e) => setLeadName(e.target.value)}
+                className={inputFieldClasses}
+              />
+            </div>
           </div>
         )}
         {showEmail && (
           <div>
-            <label className="block text-xs font-medium mb-1">
-              {emailLabel} {isEmailRequired ? '*' : ''}
-            </label>
-            <input
-              type="email"
-              required={isEmailRequired}
-              placeholder="name@example.com"
-              value={leadEmail}
-              onChange={(e) => setLeadEmail(e.target.value)}
-              className={`w-full rounded-lg border px-3 py-2 text-xs outline-none ${
-                isDark
-                  ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
-                  : 'bg-zinc-50 border-zinc-300 text-zinc-900'
+            <label
+              htmlFor="lead-form-email"
+              className={`${labelBaseClasses}${
+                isEmailRequired ? " after:text-red-500 after:content-['*'] after:ml-0.5" : ''
               }`}
-            />
+            >
+              {emailLabel}
+            </label>
+            <div className="mt-1.5">
+              <input
+                id="lead-form-email"
+                type="email"
+                name="email"
+                required={isEmailRequired}
+                aria-label={emailLabel}
+                placeholder="name@example.com"
+                value={leadEmail}
+                onChange={(e) => setLeadEmail(e.target.value)}
+                className={inputFieldClasses}
+              />
+            </div>
           </div>
         )}
         {showPhone && (
           <div>
-            <label className="block text-xs font-medium mb-1">
-              {phoneLabel} {isPhoneRequired ? '*' : ''}
-            </label>
-            <input
-              type="tel"
-              required={isPhoneRequired}
-              placeholder="+1 (555) 000-0000"
-              value={leadPhone}
-              onChange={(e) => setLeadPhone(e.target.value)}
-              className={`w-full rounded-lg border px-3 py-2 text-xs outline-none ${
-                isDark
-                  ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
-                  : 'bg-zinc-50 border-zinc-300 text-zinc-900'
+            <label
+              htmlFor="lead-form-phone"
+              className={`${labelBaseClasses}${
+                isPhoneRequired ? " after:text-red-500 after:content-['*'] after:ml-0.5" : ''
               }`}
-            />
+            >
+              {phoneLabel}
+            </label>
+            <div className="mt-1.5">
+              <input
+                id="lead-form-phone"
+                type="tel"
+                name="phone"
+                required={isPhoneRequired}
+                aria-label={phoneLabel}
+                placeholder="+1 (555) 000-0000"
+                value={leadPhone}
+                onChange={(e) => setLeadPhone(e.target.value)}
+                className={inputFieldClasses}
+              />
+            </div>
           </div>
         )}
         {otherCustomFields.map((cf) => (
           <div key={cf.id}>
-            <label className="block text-xs font-medium mb-1">
-              {cf.label} {cf.required ? '*' : ''}
+            <label
+              htmlFor={`lead-cf-${cf.id}`}
+              className={`${labelBaseClasses}${
+                cf.required ? " after:text-red-500 after:content-['*'] after:ml-0.5" : ''
+              }`}
+            >
+              {cf.label}
             </label>
-            {cf.type === 'textarea' ? (
-              <textarea
-                required={cf.required}
-                placeholder={`Enter ${cf.label.toLowerCase()}`}
-                value={leadCustomValues[cf.id] || ''}
-                onChange={(e) =>
-                  setLeadCustomValues((prev) => ({
-                    ...prev,
-                    [cf.id]: e.target.value,
-                  }))
-                }
-                className={`w-full rounded-lg border px-3 py-2 text-xs outline-none resize-y min-h-[60px] ${
-                  isDark
-                    ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
-                    : 'bg-zinc-50 border-zinc-300 text-zinc-900'
-                }`}
-              />
-            ) : (
-              <input
-                type={
-                  cf.type === 'email'
-                    ? 'email'
-                    : cf.type === 'phone'
-                      ? 'tel'
-                      : 'text'
-                }
-                required={cf.required}
-                placeholder={`Enter ${cf.label.toLowerCase()}`}
-                value={leadCustomValues[cf.id] || ''}
-                onChange={(e) =>
-                  setLeadCustomValues((prev) => ({
-                    ...prev,
-                    [cf.id]: e.target.value,
-                  }))
-                }
-                className={`w-full rounded-lg border px-3 py-2 text-xs outline-none ${
-                  isDark
-                    ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
-                    : 'bg-zinc-50 border-zinc-300 text-zinc-900'
-                }`}
-              />
-            )}
+            <div className="mt-1.5">
+              {cf.type === 'textarea' ? (
+                <textarea
+                  id={`lead-cf-${cf.id}`}
+                  required={cf.required}
+                  aria-label={cf.label}
+                  placeholder={`Enter ${cf.label.toLowerCase()}`}
+                  value={leadCustomValues[cf.id] || ''}
+                  onChange={(e) =>
+                    setLeadCustomValues((prev) => ({
+                      ...prev,
+                      [cf.id]: e.target.value,
+                    }))
+                  }
+                  className={`${inputFieldClasses} resize-y min-h-[72px]`}
+                />
+              ) : (
+                <input
+                  id={`lead-cf-${cf.id}`}
+                  type={
+                    cf.type === 'email'
+                      ? 'email'
+                      : cf.type === 'phone'
+                        ? 'tel'
+                        : 'text'
+                  }
+                  required={cf.required}
+                  aria-label={cf.label}
+                  placeholder={`Enter ${cf.label.toLowerCase()}`}
+                  value={leadCustomValues[cf.id] || ''}
+                  onChange={(e) =>
+                    setLeadCustomValues((prev) => ({
+                      ...prev,
+                      [cf.id]: e.target.value,
+                    }))
+                  }
+                  className={inputFieldClasses}
+                />
+              )}
+            </div>
           </div>
         ))}
         {leadFormError && (
           <p className="text-xs text-rose-500 font-medium">{leadFormError}</p>
         )}
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex items-center gap-2.5">
           <button
             type="submit"
             disabled={leadSubmitting}
             style={{ backgroundColor: primaryColor, color: textColor }}
-            className="flex-1 rounded-lg px-4 py-2 text-xs font-semibold shadow-sm hover:opacity-90 disabled:opacity-50"
+            className="relative inline-flex flex-1 items-center justify-center gap-2 overflow-hidden rounded-lg px-3.5 py-2.5 text-sm font-semibold shadow-sm transition-all duration-150 hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--chat-accent-color)] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {leadSubmitting
-              ? leadFormCfg?.submittingText || 'Submitting...'
-              : leadFormCfg?.continueButton || 'Continue Chat'}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/[0.12] to-transparent"
+            />
+            <span className="relative">
+              {leadSubmitting
+                ? leadFormCfg?.submittingText || 'Submitting...'
+                : leadFormCfg?.continueButton || 'Continue Chat'}
+            </span>
           </button>
           {(isPreChat ? preChatMode === 'OPTIONAL' : true) && (
             <button
               type="button"
               onClick={() => setLeadSubmitted(true)}
-              className={`rounded-lg px-3 py-2 text-xs font-medium border ${
+              className={`rounded-lg px-3.5 py-2.5 text-sm font-medium ring-1 ring-inset transition-colors ${
                 isDark
-                  ? 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                  : 'border-zinc-300 bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                  ? 'bg-gray-700 text-gray-200 ring-gray-600 hover:bg-gray-600'
+                  : 'bg-white text-gray-700 ring-gray-300 hover:bg-gray-50'
               }`}
             >
               Skip
             </button>
           )}
         </div>
+        {resolvedBookingUrl && (
+          <a
+            href={resolvedBookingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ borderColor: primaryColor, color: isDark ? '#fff' : primaryColor }}
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+              isDark ? 'bg-gray-900/70 hover:bg-gray-900' : 'bg-gray-50 hover:bg-gray-100'
+            }`}
+          >
+            <Calendar className="size-3.5" />
+            <span>Schedule an Appointment Directly</span>
+            <ExternalLink className="size-3 opacity-75" />
+          </a>
+        )}
       </form>
     </div>
   );
@@ -2259,6 +2511,7 @@ export function ChatbotPanel({
       style={{
         fontSize: `${fontSizePx}px`,
         ['--cb-content-fs' as string]: `${fontSizePx}px`,
+        ['--chat-input-font-size' as string]: `${fontSizePx}px`,
         ['--cb-radius' as string]: '20px',
         ['--cb-radius-bubble' as string]: '20px',
         ['--cb-radius-input' as string]: '24px',
@@ -2283,8 +2536,20 @@ export function ChatbotPanel({
         >
           <div className="flex w-full items-center justify-between">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--cb-radius-control,9999px)] bg-white/15 p-1.5">
-                <BrandMark className="h-full w-full" />
+              <span
+                className={`relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--cb-radius-control,9999px)] ${
+                  botIconSrc ? 'bg-transparent p-0' : 'bg-white/15 p-1.5'
+                }`}
+              >
+                {botIconSrc ? (
+                  <img
+                    src={botIconSrc}
+                    alt={agent.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <BrandMark className="h-full w-full" />
+                )}
               </span>
               <h1
                 dir="auto"
@@ -2661,7 +2926,16 @@ export function ChatbotPanel({
                   isDark ? 'bg-zinc-900' : 'bg-zinc-100'
                 }`}
               >
-                <p className="text-base font-semibold">Welcome to {agent.name}</p>
+                <div className="flex items-center gap-2.5">
+                  {botIconSrc && (
+                    <img
+                      src={botIconSrc}
+                      alt={agent.name}
+                      className="size-8 shrink-0 rounded-full object-cover shadow-sm"
+                    />
+                  )}
+                  <p className="text-base font-semibold">Welcome to {agent.name}</p>
+                </div>
                 <p
                   className={`mt-1.5 text-sm leading-relaxed ${
                     isDark ? 'text-zinc-300' : 'text-zinc-600'
@@ -2720,7 +2994,7 @@ export function ChatbotPanel({
                     return (
                       <div
                         key={msg.id}
-                        className="flex w-full justify-center py-1"
+                        className="flex w-full flex-col items-center gap-2 py-1"
                       >
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-medium ${
@@ -2731,10 +3005,32 @@ export function ChatbotPanel({
                         >
                           {msg.content}
                         </span>
+                        {msg.bookingUrl && (
+                          <a
+                            href={msg.bookingUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              backgroundColor: primaryColor,
+                              color: textColor,
+                            }}
+                            className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold shadow-sm transition-opacity hover:opacity-90"
+                          >
+                            <Calendar className="size-3.5" />
+                            <span>Schedule an Appointment</span>
+                            <ExternalLink className="size-3 opacity-80" />
+                          </a>
+                        )}
                       </div>
                     );
                   }
                   const isUser = msg.speaker === 'user';
+                  const isHumanAgent = !isUser && Boolean(msg.senderName);
+                  const avatarSrc = isUser
+                    ? personIconSrc
+                    : isHumanAgent
+                      ? agentIconSrc || botIconSrc
+                      : botIconSrc;
                   return (
                     <div
                       key={msg.id}
@@ -2752,29 +3048,100 @@ export function ChatbotPanel({
                         </span>
                       )}
                       <div
-                        dir="auto"
-                        data-slot={isUser ? 'user-message' : 'assistant-message'}
-                        style={
-                          isUser
-                            ? {
-                                backgroundColor: primaryColor,
-                                color: textColor,
-                                fontSize: `${fontSizePx}px`,
-                              }
-                            : {
-                                fontSize: `${fontSizePx}px`,
-                              }
-                        }
-                        className={`relative flex w-fit max-w-[min(88%,65ch)] flex-col items-start gap-2 whitespace-pre-wrap break-words rounded-[var(--cb-radius-bubble,20px)] px-4 py-3 text-left leading-normal tracking-tight antialiased ${
-                          isUser
-                            ? ''
-                            : isDark
-                              ? 'bg-zinc-800 text-zinc-100'
-                              : 'bg-zinc-100 text-zinc-900'
+                        className={`flex w-full items-end gap-2 ${
+                          isUser ? 'justify-end' : 'justify-start'
                         }`}
                       >
-                        {msg.content}
+                        {!isUser && avatarSrc && (
+                          <img
+                            src={avatarSrc}
+                            alt={msg.senderName || agent.name}
+                            className="size-7 shrink-0 rounded-full object-cover shadow-sm"
+                          />
+                        )}
+                        <div
+                          dir="auto"
+                          data-slot={isUser ? 'user-message' : 'assistant-message'}
+                          style={
+                            isUser
+                              ? {
+                                  backgroundColor: primaryColor,
+                                  color: textColor,
+                                  fontSize: `${fontSizePx}px`,
+                                }
+                              : {
+                                  fontSize: `${fontSizePx}px`,
+                                }
+                          }
+                          className={`relative flex w-fit max-w-[min(88%,65ch)] flex-col items-start gap-2 whitespace-pre-wrap break-words rounded-[var(--cb-radius-bubble,20px)] px-4 py-3 text-left leading-normal tracking-tight antialiased ${
+                            isUser
+                              ? ''
+                              : isDark
+                                ? 'bg-zinc-800 text-zinc-100'
+                                : 'bg-zinc-100 text-zinc-900'
+                          }`}
+                        >
+                          {renderMessageTextWithLinks(msg.content, resolvedLinkColor, isUser)}
+                        </div>
+                        {isUser && avatarSrc && (
+                          <img
+                            src={avatarSrc}
+                            alt="User"
+                            className="size-7 shrink-0 rounded-full object-cover shadow-sm"
+                          />
+                        )}
                       </div>
+
+                      {!isUser && msg.bookingUrl && msg.id !== streamingMessageId && !msg.bookingCard && (
+                        <a
+                          href={msg.bookingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            borderColor: primaryColor,
+                            color: isDark ? '#FFFFFF' : primaryColor,
+                          }}
+                          className={`mt-1.5 inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                            isDark
+                              ? 'bg-zinc-900 hover:bg-zinc-800'
+                              : 'bg-white hover:bg-zinc-50'
+                          }`}
+                        >
+                          <Calendar className="size-3.5" />
+                          <span>Schedule an Appointment</span>
+                          <ExternalLink className="size-3 opacity-75" />
+                        </a>
+                      )}
+
+                      {!isUser && msg.bookingCard && msg.id !== streamingMessageId && (
+                        <div className="w-full max-w-sm">
+                          <InlineCalendlyBooking
+                            agentId={agent.id}
+                            bookingCard={msg.bookingCard}
+                            primaryColor={primaryColor}
+                            textColor={textColor}
+                            isDark={isDark}
+                            onBooked={(lead) => {
+                              if (onLeadCaptured) {
+                                void Promise.resolve(
+                                  onLeadCaptured({
+                                    agentId: agent.id,
+                                    agentName: agent.name,
+                                    visitorName: lead.visitorName,
+                                    visitorEmail: lead.visitorEmail,
+                                    inquirySummary: lead.inquirySummary,
+                                    sourcePageUrl: sourcePageUrl || (typeof window !== 'undefined' ? window.location.href : ''),
+                                    sessionId,
+                                  })
+                                ).catch(() => {});
+                              }
+                            }}
+                            onOpenInlineEmbed={(embedUrl) => {
+                              setInlineEmbedDrawer({ open: true, url: embedUrl });
+                            }}
+                          />
+                        </div>
+                      )}
 
                       {!isUser && msg.supportNotice?.sent && (
                         <div className="mt-1 inline-flex items-center gap-1.5 px-1 text-[11px] font-medium text-emerald-600">
@@ -2926,7 +3293,14 @@ export function ChatbotPanel({
                 })}
 
                 {sending && !streamingMessageId && (
-                  <div className="flex w-full items-start">
+                  <div className="flex w-full items-end gap-2">
+                    {(isEscalated ? agentIconSrc || botIconSrc : botIconSrc) && (
+                      <img
+                        src={isEscalated ? agentIconSrc || botIconSrc : botIconSrc}
+                        alt={agent.name}
+                        className="size-7 shrink-0 rounded-full object-cover shadow-sm"
+                      />
+                    )}
                     <div
                       role="status"
                       aria-label="Generating response"
@@ -3328,7 +3702,7 @@ export function ChatbotPanel({
                         rows={1}
                         tabIndex={0}
                         placeholder={
-                          preChatMode === 'MANDATORY' && !leadSubmitted
+                          preChatMode === 'MANDATORY' && hasAnyLeadField && !leadSubmitted
                             ? leadFormCfg?.disabledPlaceholder ||
                               'Please complete the form above to continue...'
                             : placeholderText
@@ -3337,7 +3711,7 @@ export function ChatbotPanel({
                         disabled={
                           sending ||
                           (requireTermsAcceptance && !termsAccepted) ||
-                          (preChatMode === 'MANDATORY' && !leadSubmitted)
+                          (preChatMode === 'MANDATORY' && hasAnyLeadField && !leadSubmitted)
                         }
                         value={inputValue}
                         onChange={(e) => setInputValue(e.target.value)}
@@ -3463,7 +3837,7 @@ export function ChatbotPanel({
               />
               <p
                 className={`text-lg font-bold mt-2 ${
-                  isDark ? 'text-zinc-100' : 'text-gray-900'
+                  isDark ? 'text-zinc-100' : 'gray-900'
                 }`}
               >
                 {cfg?.chatMessage?.escalationHeading?.trim() ||
@@ -3506,6 +3880,49 @@ export function ChatbotPanel({
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {inlineEmbedDrawer.open && (
+        <div className="absolute inset-0 z-50 flex flex-col bg-white dark:bg-zinc-900 animate-in fade-in duration-150">
+          <div
+            style={{ backgroundColor: primaryColor, color: textColor }}
+            className="flex items-center justify-between px-4 py-3 shadow-sm"
+          >
+            <div className="flex items-center gap-2">
+              <Calendar className="size-4" />
+              <span className="text-xs font-bold">Schedule Appointment</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {inlineEmbedDrawer.url && (
+                <a
+                  href={inlineEmbedDrawer.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold bg-black/10 hover:bg-black/20 transition-colors"
+                >
+                  <span>Open in tab</span>
+                  <ExternalLink className="size-3" />
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setInlineEmbedDrawer({ open: false, url: '' })}
+                className="grid size-7 place-items-center rounded-full bg-black/10 hover:bg-black/20 transition-colors"
+                aria-label="Close calendar"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+          </div>
+          <div className="relative flex-1 bg-white dark:bg-zinc-950">
+            <iframe
+              src={inlineEmbedDrawer.url}
+              title="Calendly Booking Scheduler"
+              className="absolute inset-0 h-full w-full border-0"
+              allow="payment"
+            />
           </div>
         </div>
       )}

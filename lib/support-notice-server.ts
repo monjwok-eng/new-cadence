@@ -148,6 +148,18 @@ export async function maybeDispatchChatSupportNotice(params: {
   sourcePageUrl?: string;
   hostDomain?: string;
 }): Promise<ChatSupportNoticeOutcome> {
+  const humanSupportEnabled = Boolean(
+    params.widget?.widgetConfig?.humanSupportEnabled
+  );
+  if (!humanSupportEnabled) {
+    return {
+      triggered: false,
+      sent: false,
+      leadSaved: false,
+      recipientsCount: 0,
+    };
+  }
+
   const history = Array.isArray(params.conversationHistory)
     ? params.conversationHistory
     : [];

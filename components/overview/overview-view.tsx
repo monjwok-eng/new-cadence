@@ -4,13 +4,9 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowRight,
   Check,
-  CirclePlay,
   Copy,
-  ExternalLink,
   Plus,
-  X,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import { BrandMark } from '@/components/ui/brand-loader';
@@ -21,7 +17,6 @@ export function OverviewView() {
   const router = useRouter();
   const { isLoading, agents, pushToast } = useApp();
   const [copiedAgentId, setCopiedAgentId] = useState<string | null>(null);
-  const [tutorialOpen, setTutorialOpen] = useState(false);
 
   const origin =
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
@@ -63,7 +58,7 @@ export function OverviewView() {
 
   return (
     <>
-      <div className="space-y-8 pb-16">
+      <div className="space-y-8 pb-16 pl-2 sm:pl-4">
       {/* Header Row — Exact layout, font sizes, and colors from reference */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-3">
@@ -173,104 +168,6 @@ export function OverviewView() {
           agent={featuredAgent}
           variant="dark"
         />
-      )}
-
-      {/* Quick Tutorial Modal */}
-      {tutorialOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/45 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="tutorial-dialog-title"
-          onClick={() => setTutorialOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-6 shadow-xl"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2
-                  id="tutorial-dialog-title"
-                  className="font-display text-lg font-semibold text-gray-950"
-                >
-                  Quick Start: Launch Your Voice Chatbot
-                </h2>
-                <p className="mt-1 text-xs text-gray-500">
-                  Go from setup to a live website voice assistant in three steps.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTutorialOpen(false)}
-                aria-label="Close tutorial"
-                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <ol className="mt-5 space-y-4">
-              <li className="flex items-start gap-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 font-mono text-xs font-semibold text-blue-600">
-                  1
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-gray-900">
-                    Create a dedicated chatbot
-                  </p>
-                  <p className="mt-0.5 text-xs text-gray-500">
-                    Enter your business website URL, system instructions, and preferred voice profile on the Create Chatbot page.
-                  </p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 font-mono text-xs font-semibold text-blue-600">
-                  2
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-gray-900">
-                    Train &amp; test inside its workspace
-                  </p>
-                  <p className="mt-0.5 text-xs text-gray-500">
-                    Click any chatbot card to open its workspace for Voice Playground, Knowledge Base, and Chat History &amp; Leads.
-                  </p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 font-mono text-xs font-semibold text-blue-600">
-                  3
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-gray-900">
-                    Embed on your website
-                  </p>
-                  <p className="mt-0.5 text-xs text-gray-500">
-                    Use Copy Embed on your chatbot card and paste the script before your site&apos;s closing &lt;/body&gt; tag.
-                  </p>
-                </div>
-              </li>
-            </ol>
-
-            <div className="mt-6 flex items-center justify-end gap-2.5 border-t border-gray-200 pt-4">
-              <button
-                type="button"
-                onClick={() => setTutorialOpen(false)}
-                className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
-              >
-                Close
-              </button>
-              <Link
-                href="/create-chatbot"
-                onClick={() => setTutorialOpen(false)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
-              >
-                Create New Chatbot
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </div>
-        </div>
       )}
     </>
   );

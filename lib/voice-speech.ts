@@ -6,6 +6,24 @@ export interface VoiceSpeechProfile {
 }
 
 const VOICE_SPEECH_MAP: Record<string, VoiceSpeechProfile> = {
+  voice_tom: {
+    langPrefixes: ['en-US', 'en'],
+    preferredNames: ['tom', 'alex', 'david', 'guy', 'aaron', 'male'],
+    pitch: 0.98,
+    rate: 1.0,
+  },
+  voice_wyman: {
+    langPrefixes: ['en-US', 'en'],
+    preferredNames: ['wyman', 'daniel', 'mark', 'guy', 'male'],
+    pitch: 0.92,
+    rate: 0.98,
+  },
+  voice_brian: {
+    langPrefixes: ['en-US', 'en'],
+    preferredNames: ['brian', 'david', 'alex', 'guy', 'male'],
+    pitch: 0.95,
+    rate: 1.01,
+  },
   voice_aria: {
     langPrefixes: ['en-US', 'en'],
     preferredNames: ['aria', 'samantha', 'victoria', 'karen', 'zira', 'google us english', 'female'],

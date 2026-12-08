@@ -5,22 +5,10 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   AlertTriangle,
-  BarChart3,
-  BookOpen,
-  Bot,
-  Code2,
-  LayoutDashboard,
-  LogOut,
   MailCheck,
-  Menu,
   MessageSquareMore,
   MessageSquareText,
-  Mic,
-  Puzzle,
   RefreshCw,
-  ScrollText,
-  Settings,
-  UserPlus,
   X,
 } from 'lucide-react';
 import {
@@ -28,29 +16,14 @@ import {
   PiChatTextFill,
   PiCpuDuotone,
   PiCreditCardDuotone,
-  PiGaugeDuotone,
   PiRobotDuotone,
   PiScrollDuotone,
-  PiTagDuotone,
   PiUserCircleDuotone,
 } from 'react-icons/pi';
 import { useApp } from '@/components/providers/app-provider';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { BrandLoader, BrandMark } from '@/components/ui/brand-loader';
 import { AccountDropdown } from '@/components/layout/account-dropdown';
-
-const NAV_ITEMS = [
-  { href: '/dashboard', label: 'Chatbots', icon: LayoutDashboard },
-  { href: '/agents', label: 'Voice Chatbots', icon: Bot },
-  { href: '/knowledge-base', label: 'Knowledge Sources', icon: BookOpen },
-  { href: '/voice-test', label: 'Voice Chat Test', icon: Mic },
-  { href: '/embed', label: 'Embed & Install', icon: Code2 },
-  { href: '/leads', label: 'Leads', icon: UserPlus },
-  { href: '/analytics', label: 'Analytics', icon: BarChart3 },
-  { href: '/integrations', label: 'Integrations', icon: Puzzle },
-  { href: '/docs', label: 'Docs', icon: ScrollText },
-  { href: '/settings', label: 'Settings', icon: Settings },
-] as const;
 
 type HubIconComponent = React.ComponentType<{
   className?: string;
@@ -94,14 +67,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     isEmailVerified,
     backendError,
     user,
-    activeWorkspace,
     logout,
     resendVerificationEmail,
     refreshAuthUser,
     pushToast,
   } = useApp();
 
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [supportMessage, setSupportMessage] = useState('');
@@ -273,123 +244,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <ErrorBoundary>{children}</ErrorBoundary>;
   }
 
-  const isHubRoute =
-    pathname === '/dashboard' ||
-    pathname === '/agents' ||
-    pathname === '/pricing' ||
-    pathname === '/analytics' ||
-    pathname === '/create-chatbot' ||
-    pathname === '/profile';
   const isChatbotWorkspaceRoute =
     pathname.startsWith('/agents/') && pathname !== '/agents';
-
-
-
-  const handleSignOut = async () => {
-    await logout();
-    router.push('/login');
-  };
-
-  const SidebarContent = (
-    <div className="flex h-full flex-col bg-white">
-      <div className="flex h-14 items-center justify-between border-b border-neutral-200 px-4">
-        <Link
-          href="/dashboard"
-          className="flex items-center gap-2 text-neutral-900 whitespace-nowrap shrink-0"
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          <BrandMark className="h-7 w-7 text-blue-600" />
-          <span className="font-display text-lg font-bold tracking-tight">
-            Cadence
-          </span>
-        </Link>
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(false)}
-          aria-label="Close navigation"
-          className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100 lg:hidden"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      <div className="border-b border-neutral-200 p-3">
-        <div className="flex w-full items-center gap-2.5 rounded-lg border border-neutral-200 bg-neutral-50/80 px-3 py-2 text-left">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-600 text-xs font-semibold text-white">
-            {activeWorkspace?.name?.[0]?.toUpperCase() || 'W'}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-neutral-900">
-              {activeWorkspace?.name || 'Workspace'}
-            </p>
-            <p className="truncate text-[11px] text-neutral-500">
-              {activeWorkspace ? `${activeWorkspace.planName} Plan` : 'Active'}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <nav
-        aria-label="Primary navigation"
-        className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3"
-      >
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active =
-            item.href === '/dashboard'
-              ? pathname === '/dashboard'
-              : pathname.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              target={item.href === '/docs' ? '_blank' : undefined}
-              rel={item.href === '/docs' ? 'noopener noreferrer' : undefined}
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
-                active
-                  ? 'bg-blue-50 text-blue-600'
-                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
-              }`}
-            >
-              <Icon
-                className={`h-4 w-4 shrink-0 ${
-                  active ? 'text-blue-600' : 'text-neutral-400'
-                }`}
-              />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="border-t border-neutral-200 p-3">
-        <div className="flex items-center justify-between gap-2 px-2 py-1">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">
-              {user?.initials || 'U'}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-neutral-900">
-                {user?.fullName || firebaseUser?.displayName || 'Account'}
-              </p>
-              <p className="truncate text-[11px] text-neutral-500">
-                {user?.email || firebaseUser?.email || ''}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            aria-label="Logout"
-            className="rounded-lg p-1.5 text-neutral-400 hover:bg-rose-50 hover:text-rose-600"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 
   return (
     <div className="min-h-screen bg-white text-neutral-900">
@@ -405,7 +261,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
           <ErrorBoundary>{children}</ErrorBoundary>
         </>
-      ) : isHubRoute ? (
+      ) : (
         <div className="flex min-h-screen flex-col bg-white text-gray-900">
           <header className="sticky top-0 z-30 shrink-0 border-b border-gray-200 bg-white">
             <div className="mx-auto max-w-[86rem] px-4 sm:px-6">
@@ -507,65 +363,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <ErrorBoundary>{children}</ErrorBoundary>
             </div>
           </main>
-        </div>
-      ) : (
-        <div className="flex min-h-screen bg-neutral-50 text-neutral-900">
-          <aside className="hidden w-64 shrink-0 border-r border-neutral-200 bg-white lg:block">
-            <div className="sticky top-0 h-screen">{SidebarContent}</div>
-          </aside>
-
-          {mobileMenuOpen && (
-            <div className="fixed inset-0 z-40 flex lg:hidden">
-              <div
-                className="fixed inset-0 bg-neutral-950/40"
-                onClick={() => setMobileMenuOpen(false)}
-              />
-              <aside className="relative z-50 w-72 max-w-[85vw] border-r border-neutral-200 bg-white">
-                {SidebarContent}
-              </aside>
-            </div>
-          )}
-
-          <div className="flex min-w-0 flex-1 flex-col">
-            <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8">
-              <div className="flex min-w-0 items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(true)}
-                  aria-label="Open navigation menu"
-                  className="-ml-1.5 inline-flex h-11 w-11 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 lg:hidden"
-                >
-                  <Menu className="h-5 w-5" />
-                </button>
-                <Link
-                  href="/dashboard"
-                  className="flex items-center gap-2 text-neutral-900 lg:hidden whitespace-nowrap shrink-0"
-                >
-                  <BrandMark className="h-7 w-7 text-blue-600" />
-                  <span className="font-display text-lg font-bold tracking-tight">
-                    Cadence
-                  </span>
-                </Link>
-              </div>
-
-              <AccountDropdown
-                onOpenSupport={() => setSupportModalOpen(true)}
-                onOpenFeedback={() => setFeedbackModalOpen(true)}
-              />
-            </header>
-
-            <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-              <div className="mx-auto max-w-6xl">
-                {backendError && (
-                  <div className="mb-6 flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <span>{backendError}</span>
-                  </div>
-                )}
-                <ErrorBoundary>{children}</ErrorBoundary>
-              </div>
-            </main>
-          </div>
         </div>
       )}
 

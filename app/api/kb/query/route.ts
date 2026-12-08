@@ -24,22 +24,64 @@ export async function POST(req: NextRequest) {
           customInstructions: String(agentConfig.customInstructions || ''),
           language: String(agentConfig.language || 'English (US)'),
           websiteUrl: String(agentConfig.websiteUrl || ''),
+          fallbackMessage:
+            typeof agentConfig.fallbackMessage === 'string' &&
+            agentConfig.fallbackMessage.trim()
+              ? agentConfig.fallbackMessage.trim()
+              : publicWidget?.widgetConfig?.fallbackMessage,
+          promptId:
+            typeof agentConfig.promptId === 'string' && agentConfig.promptId.trim()
+              ? agentConfig.promptId.trim()
+              : publicWidget?.widgetConfig?.promptId,
+          humanSupportEnabled:
+            typeof agentConfig.humanSupportEnabled === 'boolean'
+              ? agentConfig.humanSupportEnabled
+              : Boolean(
+                  publicWidget?.widgetConfig?.humanSupportEnabled ||
+                    publicWidget?.widgetConfig?.humanSupport?.showEscalationButtons
+                ),
+          bookingEnabled:
+            typeof agentConfig.bookingEnabled === 'boolean'
+              ? agentConfig.bookingEnabled
+              : Boolean(publicWidget?.widgetConfig?.leadCollection?.bookingEnabled),
+          bookingLink:
+            typeof agentConfig.bookingLink === 'string' && agentConfig.bookingLink.trim()
+              ? agentConfig.bookingLink.trim()
+              : publicWidget?.widgetConfig?.leadCollection?.bookingLink,
         }
-      : publicWidget || {
-          name: 'Voice Chatbot',
-          businessName: 'Business',
-          personality: 'Professional',
-          customInstructions: '',
-          language: 'English (US)',
-          websiteUrl: '',
-        };
+      : publicWidget
+        ? {
+            name: publicWidget.name,
+            businessName: publicWidget.businessName,
+            personality: publicWidget.personality,
+            customInstructions: publicWidget.customInstructions,
+            language: publicWidget.language,
+            websiteUrl: publicWidget.websiteUrl,
+            fallbackMessage: publicWidget.widgetConfig?.fallbackMessage,
+            promptId: publicWidget.widgetConfig?.promptId,
+            humanSupportEnabled: Boolean(
+              publicWidget.widgetConfig?.humanSupportEnabled ||
+                publicWidget.widgetConfig?.humanSupport?.showEscalationButtons
+            ),
+            bookingEnabled: Boolean(
+              publicWidget.widgetConfig?.leadCollection?.bookingEnabled
+            ),
+            bookingLink: publicWidget.widgetConfig?.leadCollection?.bookingLink,
+          }
+        : {
+            name: 'Voice Chatbot',
+            businessName: 'Business',
+            personality: 'Professional',
+            customInstructions: '',
+            language: 'English (US)',
+            websiteUrl: '',
+          };
 
-    const items =
-      Array.isArray(knowledgeItems) && knowledgeItems.length > 0
-        ? knowledgeItems
-        : agentId && agentId !== 'all'
-          ? await fetchPublicWidgetKnowledge(String(agentId))
-          : [];
+    const items = Array.isArray(knowledgeItems)
+      ? knowledgeItems
+      : agentId && agentId !== 'all'
+        ? await fetchPublicWidgetKnowledge(String(agentId))
+        : [];
 
     const retrievedChunks = retrieveTopSnippets(items, cleanQuestion, 5);
     const configuredModel =
@@ -50,6 +92,7 @@ export async function POST(req: NextRequest) {
       agent,
       model: configuredModel,
       snippets: retrievedChunks,
+      totalKnowledgeCount: items.length,
       userMessage: cleanQuestion,
     });
 

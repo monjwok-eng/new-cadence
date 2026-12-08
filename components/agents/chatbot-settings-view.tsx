@@ -43,6 +43,90 @@ function toHexForPicker(value: string, fallback: string): string {
   return fallback;
 }
 
+async function compressIconFileToDataUrl(
+  file: File,
+  maxDataUrlLen = 850
+): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Please choose a valid image file (PNG, JPG, WebP, or SVG).');
+  }
+
+  if (file.type === 'image/svg+xml') {
+    if (file.size > 2048) {
+      throw new Error('SVG icon must be 2 KB or smaller to save inside widget settings.');
+    }
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          resolve(reader.result.trim());
+        } else {
+          reject(new Error('Failed to read SVG file.'));
+        }
+      };
+      reader.onerror = () => reject(new Error('Failed to read SVG file.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  return await new Promise<string>((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const steps: Array<[number, number]> = [
+          [96, 0.78],
+          [80, 0.7],
+          [64, 0.62],
+          [56, 0.54],
+          [48, 0.45],
+          [40, 0.36],
+        ];
+        let bestUrl = '';
+
+        for (const [maxSide, quality] of steps) {
+          const scale = Math.min(
+            1,
+            maxSide / Math.max(img.width || maxSide, img.height || maxSide)
+          );
+          const width = Math.max(1, Math.round((img.width || maxSide) * scale));
+          const height = Math.max(1, Math.round((img.height || maxSide) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error('Unable to process image in browser.'));
+            return;
+          }
+          ctx.clearRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          const webpUrl = canvas.toDataURL('image/webp', quality);
+          const candidate = webpUrl.startsWith('data:image/webp')
+            ? webpUrl
+            : canvas.toDataURL('image/jpeg', quality);
+          bestUrl = candidate;
+          if (candidate.length <= maxDataUrlLen) {
+            break;
+          }
+        }
+
+        URL.revokeObjectURL(objectUrl);
+        resolve(bestUrl);
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error('Unable to resize uploaded icon.'));
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Could not decode the selected image file.'));
+    };
+    img.src = objectUrl;
+  });
+}
+
 export type SettingsSubTab =
   | 'general'
   | 'chat-modes'
@@ -150,6 +234,36 @@ const PERSONA_LIST = [
 
 const VOICE_OPTIONS: VoiceOption[] = [
   {
+    id: 'voice_tom',
+    name: 'Tom',
+    gender: 'Male',
+    language: 'English (US)',
+    accent: 'Conversational & Warm',
+    tone: 'Easygoing & Natural',
+    sampleLine: "G'day. I'm Tom. This is a quick sample of my voice, easygoing, warm, and perfect for natural conversations.",
+    audioPreviewUrl: '/public/assets/aistudio/voice_preview_tom_-_conversations___books_08842875.mp3',
+  },
+  {
+    id: 'voice_wyman',
+    name: 'Wyman',
+    gender: 'Male',
+    language: 'English (US)',
+    accent: 'Relaxed Podcast',
+    tone: 'Conversational & Relaxed',
+    sampleLine: 'Hey there, you caught me just kicking back. If you need a voice that sounds like an old friend instead of a machine, I got you.',
+    audioPreviewUrl: '/public/assets/aistudio/voice_preview_wyman_-_conversational__relaxed__podcast_d9a9e053.mp3',
+  },
+  {
+    id: 'voice_brian',
+    name: 'Brian',
+    gender: 'Male',
+    language: 'English (US)',
+    accent: 'Relatable Everyman',
+    tone: 'Friendly & Grounded',
+    sampleLine: 'Hey, I am Brian. Your go-to guy for stories, ads, and anything that needs to sound like a real human actually said it.',
+    audioPreviewUrl: '/public/assets/aistudio/voice_preview_brian_-_relatable_everyman_33fb8f13.mp3',
+  },
+  {
     id: 'voice_aria',
     name: 'Aria',
     gender: 'Female',
@@ -243,10 +357,14 @@ export function ChatbotSettingsView({
   agent,
   onRequestDelete,
   forcedSubTab,
+  onAppearanceDraftChange,
 }: {
   agent: VoiceAgent;
   onRequestDelete: () => void;
   forcedSubTab?: SettingsSubTab;
+  onAppearanceDraftChange?: (
+    draft: (Partial<ChatbotWidgetConfig> & { name?: string; welcomeMessage?: string }) | null
+  ) => void;
 }) {
   const {
     user,
@@ -291,7 +409,7 @@ export function ChatbotSettingsView({
     Boolean(initialCfg?.emailConversationToVisitor)
   );
   const [gptModel, setGptModel] = useState(
-    initialCfg?.gptModel || 'stealth/tinsel-alpha'
+    initialCfg?.gptModel || 'openrouter/free'
   );
   const [rateLimitThreadEnabled, setRateLimitThreadEnabled] = useState(
     Boolean(initialCfg?.rateLimitThreadEnabled)
@@ -373,6 +491,41 @@ export function ChatbotSettingsView({
   const [disclaimerText, setDisclaimerText] = useState(
     initialCfg?.disclaimerText || ''
   );
+  const [botIconSrc, setBotIconSrc] = useState(
+    initialCfg?.botIconSrc || ''
+  );
+  const [personIconSrc, setPersonIconSrc] = useState(
+    initialCfg?.personIconSrc || ''
+  );
+  const [agentIconSrc, setAgentIconSrc] = useState(
+    initialCfg?.agentIconSrc || ''
+  );
+  const [bubbleIconSrc, setBubbleIconSrc] = useState(
+    initialCfg?.bubbleIconSrc || initialCfg?.customIconSrc || ''
+  );
+
+  const handleFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: (val: string) => void,
+    maxDataUrlLen = 850
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const optimizedDataUrl = await compressIconFileToDataUrl(file, maxDataUrlLen);
+      setter(optimizedDataUrl);
+    } catch (err) {
+      pushToast({
+        title: 'Invalid icon image',
+        description:
+          err instanceof Error
+            ? err.message
+            : 'Please pick a smaller PNG, JPG, WebP, or SVG image.',
+        variant: 'error',
+      });
+    }
+  };
   const [enableDarkMode, setEnableDarkMode] = useState(
     Boolean(initialCfg?.enableDarkMode || agent.widgetTheme === 'dark')
   );
@@ -535,6 +688,101 @@ export function ChatbotSettingsView({
     return () => window.clearTimeout(timer);
   }, [previewingVoiceId]);
 
+  useEffect(() => {
+    if (!onAppearanceDraftChange || activeSubTab !== 'appearance') return;
+    onAppearanceDraftChange({
+      name: name.trim() || agent.name,
+      welcomeMessage: welcomeMessage.trim() || agent.welcomeMessage,
+      tooltip: tooltip.trim() || undefined,
+      placeholderText: placeholderText.trim() || undefined,
+      brandColor: brandColor.trim() || '#000000',
+      brandTextColor: brandTextColor.trim() || '#FFFFFF',
+      iconBackgroundColor: iconBackgroundColor.trim() || undefined,
+      iconBackgroundTransparent,
+      customIconSrc: undefined,
+      bubbleIconSrc: bubbleIconSrc.trim() || undefined,
+      botIconSrc: botIconSrc.trim() || undefined,
+      agentIconSrc: agentIconSrc.trim() || undefined,
+      personIconSrc: personIconSrc.trim() || undefined,
+      linkColor: linkColor.trim() || undefined,
+      fontSize: Number(fontSize) || 16,
+      height: Number(height) || 85,
+      externalLinkUrl: externalLinkUrl.trim() || undefined,
+      disclaimerText: disclaimerText.trim() || undefined,
+      enableDarkMode,
+      hideSources,
+      hideTooltip,
+      hideFeedbackButtons,
+      hideBottomNavigation,
+      showMessagesTabForAnonymous,
+      hideRefreshButton,
+      hideExpandButton,
+      hideHomePage,
+      rtl,
+      stayOnHomeIfNoThread,
+      requireTermsAcceptance,
+      distanceFromBottom: Number(distanceFromBottom) || 16,
+      distanceFromBottomInMobile: distanceFromBottomInMobile
+        ? Number(distanceFromBottomInMobile)
+        : undefined,
+      horizontalDistance: Number(horizontalDistance) || 16,
+      horizontalDistanceInMobile: horizontalDistanceInMobile
+        ? Number(horizontalDistanceInMobile)
+        : undefined,
+      iconSize,
+      iconPosition,
+      iconShape,
+    });
+  }, [
+    onAppearanceDraftChange,
+    activeSubTab,
+    agent.name,
+    agent.welcomeMessage,
+    name,
+    welcomeMessage,
+    tooltip,
+    placeholderText,
+    brandColor,
+    brandTextColor,
+    iconBackgroundColor,
+    iconBackgroundTransparent,
+    bubbleIconSrc,
+    botIconSrc,
+    agentIconSrc,
+    personIconSrc,
+    linkColor,
+    fontSize,
+    height,
+    externalLinkUrl,
+    disclaimerText,
+    enableDarkMode,
+    hideSources,
+    hideTooltip,
+    hideFeedbackButtons,
+    hideBottomNavigation,
+    showMessagesTabForAnonymous,
+    hideRefreshButton,
+    hideExpandButton,
+    hideHomePage,
+    rtl,
+    stayOnHomeIfNoThread,
+    requireTermsAcceptance,
+    distanceFromBottom,
+    distanceFromBottomInMobile,
+    horizontalDistance,
+    horizontalDistanceInMobile,
+    iconSize,
+    iconPosition,
+    iconShape,
+  ]);
+
+  useEffect(() => {
+    if (!onAppearanceDraftChange) return;
+    return () => {
+      onAppearanceDraftChange(null);
+    };
+  }, [onAppearanceDraftChange]);
+
   const handleCopyChatbotId = async () => {
     try {
       await navigator.clipboard.writeText(agent.id);
@@ -637,6 +885,11 @@ export function ChatbotSettingsView({
       brandTextColor: brandTextColor.trim() || '#FFFFFF',
       iconBackgroundColor: iconBackgroundColor.trim() || undefined,
       iconBackgroundTransparent,
+      customIconSrc: undefined,
+      bubbleIconSrc: bubbleIconSrc.trim() || undefined,
+      botIconSrc: botIconSrc.trim() || undefined,
+      agentIconSrc: agentIconSrc.trim() || undefined,
+      personIconSrc: personIconSrc.trim() || undefined,
       linkColor: linkColor.trim() || undefined,
       fontSize: Number(fontSize) || 16,
       height: Number(height) || 85,
@@ -800,8 +1053,8 @@ export function ChatbotSettingsView({
         widgetConfig: updatedWidgetConfig,
       });
       pushToast({
-        title: 'Settings saved',
-        description: `${safeName} configuration updated in Firestore.`,
+        title: 'Changes saved',
+        description: `${safeName} settings have been updated.`,
         variant: 'success',
       });
     } catch (err) {
@@ -1257,15 +1510,7 @@ export function ChatbotSettingsView({
                         onChange={() => {}}
                       />
                     </div>
-                    <div>
-                      <label htmlFor="watermarkIconSrc" className="block text-sm font-medium leading-6 text-gray-900">Select Watermark Icon</label>
-                      <div className="flex items-center gap-x-3 mt-2">
-                        <svg className="h-12 w-12 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M18.685 19.097A9.723 9.723 0 0021.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 003.065 7.097A9.716 9.716 0 0012 21.75a9.716 9.716 0 006.685-2.653zm-12.54-1.285A7.486 7.486 0 0112 15a7.486 7.486 0 015.855 2.812A8.224 8.224 0 0112 20.25a8.224 8.224 0 01-5.855-2.438zM15.75 9a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" clipRule="evenodd"></path></svg>
-                        <div className="relative">
-                          <input id="watermarkIconSrc" type="file" className="min-w-0 bg-white text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 rounded-md px-1.5 py-1 file:cursor-pointer file:font-semibold file:transition-all file:duration-200 file:mr-4 file:rounded-lg file:border-0 file:px-2 file:py-1 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50" accept="image/*" aria-label="Select Watermark Icon" disabled />
-                        </div>
-                      </div>
-                    </div>
+
                     <div className="flex items-start justify-between gap-6">
                       <label htmlFor="hideSources" className="min-w-0 flex-1 cursor-pointer">
                         <p className="text-base font-medium text-gray-900">Hide Sources</p>
@@ -1662,38 +1907,100 @@ export function ChatbotSettingsView({
                   <div className="mt-6 space-y-6">
                     <div>
                       <label htmlFor="iconSrc" className="block text-sm font-medium leading-6 text-gray-900">Select Bot Icon</label>
-                      <div className="flex items-center gap-x-3 mt-2">
-                        <svg className="h-12 w-12 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M18.685 19.097A9.723 9.723 0 0021.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 003.065 7.097A9.716 9.716 0 0012 21.75a9.716 9.716 0 006.685-2.653zm-12.54-1.285A7.486 7.486 0 0112 15a7.486 7.486 0 015.855 2.812A8.224 8.224 0 0112 20.25a8.224 8.224 0 01-5.855-2.438zM15.75 9a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" clipRule="evenodd"></path></svg>
+                      <div className="flex flex-wrap items-center gap-3 mt-2">
+                        {botIconSrc ? (
+                          <img src={botIconSrc} alt="Bot Icon" className="h-12 w-12 rounded-full object-cover shadow-sm" />
+                        ) : (
+                          <svg className="h-12 w-12 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M18.685 19.097A9.723 9.723 0 0021.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 003.065 7.097A9.716 9.716 0 0012 21.75a9.716 9.716 0 006.685-2.653zm-12.54-1.285A7.486 7.486 0 0112 15a7.486 7.486 0 015.855 2.812A8.224 8.224 0 0112 20.25a8.224 8.224 0 01-5.855-2.438zM15.75 9a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" clipRule="evenodd"></path></svg>
+                        )}
                         <div className="relative">
-                          <input id="iconSrc" type="file" className="min-w-0 bg-white text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 rounded-md px-1.5 py-1 file:cursor-pointer file:font-semibold file:transition-all file:duration-200 file:mr-4 file:rounded-lg file:border-0 file:px-2 file:py-1 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50" accept="image/*" aria-label="Select Bot Icon" />
+                          <input id="iconSrc" type="file" onChange={(e) => { void handleFileChange(e, setBotIconSrc, 750); }} className="min-w-0 bg-white text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 rounded-md px-1.5 py-1 file:cursor-pointer file:font-semibold file:transition-all file:duration-200 file:mr-4 file:rounded-lg file:border-0 file:px-2 file:py-1 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50" accept="image/*" aria-label="Select Bot Icon" />
                         </div>
+                        {botIconSrc && (
+                          <button
+                            type="button"
+                            onClick={() => setBotIconSrc('')}
+                            className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            Remove
+                          </button>
+                        )}
                       </div>
                     </div>
                     <div>
                       <label htmlFor="personIconSrc" className="block text-sm font-medium leading-6 text-gray-900">Select User Icon</label>
-                      <div className="flex items-center gap-x-3 mt-2">
-                        <svg className="h-12 w-12 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M18.685 19.097A9.723 9.723 0 0021.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 003.065 7.097A9.716 9.716 0 0012 21.75a9.716 9.716 0 006.685-2.653zm-12.54-1.285A7.486 7.486 0 0112 15a7.486 7.486 0 015.855 2.812A8.224 8.224 0 0112 20.25a8.224 8.224 0 01-5.855-2.438zM15.75 9a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" clipRule="evenodd"></path></svg>
+                      <div className="flex flex-wrap items-center gap-3 mt-2">
+                        {personIconSrc ? (
+                          <img src={personIconSrc} alt="User Icon" className="h-12 w-12 rounded-full object-cover shadow-sm" />
+                        ) : (
+                          <svg className="h-12 w-12 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M18.685 19.097A9.723 9.723 0 0021.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 003.065 7.097A9.716 9.716 0 0012 21.75a9.716 9.716 0 006.685-2.653zm-12.54-1.285A7.486 7.486 0 0112 15a7.486 7.486 0 015.855 2.812A8.224 8.224 0 0112 20.25a8.224 8.224 0 01-5.855-2.438zM15.75 9a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" clipRule="evenodd"></path></svg>
+                        )}
                         <div className="relative">
-                          <input id="personIconSrc" type="file" className="min-w-0 bg-white text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 rounded-md px-1.5 py-1 file:cursor-pointer file:font-semibold file:transition-all file:duration-200 file:mr-4 file:rounded-lg file:border-0 file:px-2 file:py-1 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50" accept="image/*" aria-label="Select User Icon" />
+                          <input id="personIconSrc" type="file" onChange={(e) => { void handleFileChange(e, setPersonIconSrc, 750); }} className="min-w-0 bg-white text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 rounded-md px-1.5 py-1 file:cursor-pointer file:font-semibold file:transition-all file:duration-200 file:mr-4 file:rounded-lg file:border-0 file:px-2 file:py-1 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50" accept="image/*" aria-label="Select User Icon" />
                         </div>
+                        {personIconSrc && (
+                          <button
+                            type="button"
+                            onClick={() => setPersonIconSrc('')}
+                            className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            Remove
+                          </button>
+                        )}
                       </div>
                     </div>
                     <div>
                       <label htmlFor="agentIconSrc" className="block text-sm font-medium leading-6 text-gray-900">Select Agent Icon</label>
-                      <div className="flex items-center gap-x-3 mt-2">
-                        <svg className="h-12 w-12 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M18.685 19.097A9.723 9.723 0 0021.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 003.065 7.097A9.716 9.716 0 0012 21.75a9.716 9.716 0 006.685-2.653zm-12.54-1.285A7.486 7.486 0 0112 15a7.486 7.486 0 015.855 2.812A8.224 8.224 0 0112 20.25a8.224 8.224 0 01-5.855-2.438zM15.75 9a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" clipRule="evenodd"></path></svg>
+                      <div className="flex flex-wrap items-center gap-3 mt-2">
+                        {agentIconSrc ? (
+                          <img src={agentIconSrc} alt="Agent Icon" className="h-12 w-12 rounded-full object-cover shadow-sm" />
+                        ) : (
+                          <svg className="h-12 w-12 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M18.685 19.097A9.723 9.723 0 0021.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 003.065 7.097A9.716 9.716 0 0012 21.75a9.716 9.716 0 006.685-2.653zm-12.54-1.285A7.486 7.486 0 0112 15a7.486 7.486 0 015.855 2.812A8.224 8.224 0 0112 20.25a8.224 8.224 0 01-5.855-2.438zM15.75 9a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" clipRule="evenodd"></path></svg>
+                        )}
                         <div className="relative">
-                          <input id="agentIconSrc" type="file" className="min-w-0 bg-white text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 rounded-md px-1.5 py-1 file:cursor-pointer file:font-semibold file:transition-all file:duration-200 file:mr-4 file:rounded-lg file:border-0 file:px-2 file:py-1 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50" accept="image/*" aria-label="Select Agent Icon" />
+                          <input id="agentIconSrc" type="file" onChange={(e) => { void handleFileChange(e, setAgentIconSrc, 750); }} className="min-w-0 bg-white text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 rounded-md px-1.5 py-1 file:cursor-pointer file:font-semibold file:transition-all file:duration-200 file:mr-4 file:rounded-lg file:border-0 file:px-2 file:py-1 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50" accept="image/*" aria-label="Select Agent Icon" />
                         </div>
+                        {agentIconSrc && (
+                          <button
+                            type="button"
+                            onClick={() => setAgentIconSrc('')}
+                            className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            Remove
+                          </button>
+                        )}
                       </div>
                     </div>
                     <div>
                       <label htmlFor="bubbleIconSrc" className="block text-sm font-medium leading-6 text-gray-900">Select Chat Bubble Icon</label>
-                      <div className="flex items-center gap-x-3 mt-2">
-                        <svg className="h-12 w-12 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M18.685 19.097A9.723 9.723 0 0021.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 003.065 7.097A9.716 9.716 0 0012 21.75a9.716 9.716 0 006.685-2.653zm-12.54-1.285A7.486 7.486 0 0112 15a7.486 7.486 0 015.855 2.812A8.224 8.224 0 0112 20.25a8.224 8.224 0 01-5.855-2.438zM15.75 9a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" clipRule="evenodd"></path></svg>
+                      <div className="flex flex-wrap items-center gap-3 mt-2">
+                        {bubbleIconSrc ? (
+                          <img
+                            src={bubbleIconSrc}
+                            alt="Bubble Icon"
+                            className={`h-12 w-12 object-cover shadow-sm ${
+                              iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-xl'
+                            }`}
+                          />
+                        ) : (
+                          <svg className="h-12 w-12 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M18.685 19.097A9.723 9.723 0 0021.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 003.065 7.097A9.716 9.716 0 0012 21.75a9.716 9.716 0 006.685-2.653zm-12.54-1.285A7.486 7.486 0 0112 15a7.486 7.486 0 015.855 2.812A8.224 8.224 0 0112 20.25a8.224 8.224 0 01-5.855-2.438zM15.75 9a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" clipRule="evenodd"></path></svg>
+                        )}
                         <div className="relative">
-                          <input id="bubbleIconSrc" type="file" className="min-w-0 bg-white text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 rounded-md px-1.5 py-1 file:cursor-pointer file:font-semibold file:transition-all file:duration-200 file:mr-4 file:rounded-lg file:border-0 file:px-2 file:py-1 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50" accept="image/*" aria-label="Select Chat Bubble Icon" />
+                          <input id="bubbleIconSrc" type="file" onChange={(e) => { void handleFileChange(e, setBubbleIconSrc, 950); }} className="min-w-0 bg-white text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 rounded-md px-1.5 py-1 file:cursor-pointer file:font-semibold file:transition-all file:duration-200 file:mr-4 file:rounded-lg file:border-0 file:px-2 file:py-1 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50" accept="image/*" aria-label="Select Chat Bubble Icon" />
                         </div>
+                        {bubbleIconSrc && (
+                          <button
+                            type="button"
+                            onClick={() => setBubbleIconSrc('')}
+                            className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            Remove
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1713,7 +2020,7 @@ export function ChatbotSettingsView({
               <div className="w-full overflow-hidden bg-gray-100 rounded-xl p-4 sm:p-6 xl:sticky xl:max-w-md xl:self-start xl:top-8 2xl:max-w-lg">
                 <p className="text-sm font-semibold text-gray-500">Your Chatbot</p>
                 <div className="mt-6">
-                  <div className="sitegpt-chat-widget w-full overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm" data-sitegpt-id={agent.id} style={{ height: '85vh' }}>
+                  <div className="sitegpt-chat-widget w-full overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm" data-sitegpt-id={agent.id} style={{ height: '74vh' }}>
                     <ChatbotPanel
                       agent={{
                         id: agent.id,
@@ -1722,6 +2029,7 @@ export function ChatbotSettingsView({
                         welcomeMessage: welcomeMessage || agent.welcomeMessage,
                         accentColor: brandColor || agent.accentColor,
                         widgetTheme: enableDarkMode ? 'dark' : 'light',
+                        leadCaptureEnabled: agent.leadCaptureEnabled,
                         status: agent.status,
                         widgetConfig: {
                           ...initialCfg,
@@ -1731,6 +2039,14 @@ export function ChatbotSettingsView({
                           brandTextColor: brandTextColor.trim() || '#FFFFFF',
                           iconBackgroundColor: iconBackgroundColor.trim() || undefined,
                           iconBackgroundTransparent,
+                          customIconSrc: undefined,
+                          bubbleIconSrc: bubbleIconSrc.trim() || undefined,
+                          botIconSrc: botIconSrc.trim() || undefined,
+                          agentIconSrc: agentIconSrc.trim() || undefined,
+                          personIconSrc: personIconSrc.trim() || undefined,
+                          iconSize,
+                          iconPosition,
+                          iconShape,
                           linkColor: linkColor.trim() || undefined,
                           fontSize: Number(fontSize) || 16,
                           height: Number(height) || 85,
@@ -1760,19 +2076,28 @@ export function ChatbotSettingsView({
                       fallbackInteractContext={{
                         agentConfig: {
                           name: name || agent.name,
-                          businessName: agent.businessName,
+                          businessName: businessName || agent.businessName,
                           personality,
                           customInstructions,
                           language,
                           websiteUrl,
                           gptModel,
+                          fallbackMessage: fallbackMessage.trim() || undefined,
+                          promptId,
+                          humanSupportEnabled: Boolean(
+                            humanSupportEnabled ||
+                              initialCfg?.humanSupport?.showEscalationButtons
+                          ),
+                          leadCaptureEnabled: agent.leadCaptureEnabled,
+                          bookingEnabled: Boolean(initialCfg?.leadCollection?.bookingEnabled),
+                          bookingLink: initialCfg?.leadCollection?.bookingLink,
                         },
                         knowledgeItems: knowledgeSources
                           .filter(
                             (k) =>
-                              k.agentId === agent.id &&
+                              (k.agentId === agent.id || k.agentId === 'all' || !k.agentId) &&
                               k.processingStatus === 'ready' &&
-                              Boolean(k.content)
+                              Boolean(k.content?.trim())
                           )
                           .map((k) => ({
                             sourceName: k.sourceName,
@@ -2295,6 +2620,7 @@ export function ChatbotSettingsView({
                             {CHATBOT_MODEL_OPTIONS.map((modelOption) => (
                               <option key={modelOption.id} value={modelOption.id}>
                                 {modelOption.label} ({modelOption.provider})
+                                {modelOption.badge ? ` — ${modelOption.badge}` : ''}
                               </option>
                             ))}
                           </select>

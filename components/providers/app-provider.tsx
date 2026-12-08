@@ -48,6 +48,7 @@ import {
   createVoiceAgentInDb,
   createWorkspaceInDb,
   deleteAgentActionInDb,
+  deleteAgentIntegrationInDb,
   deleteAgentWidgetInDb,
   deleteApiKeyInDb,
   deleteConversationLogInDb,
@@ -65,6 +66,7 @@ import {
   subscribePublicWidgetTurns,
   subscribeWorkspaceAgents,
   subscribeWorkspaceApiKeys,
+  subscribeWorkspaceIntegrations,
   subscribeWorkspaceKnowledge,
   subscribeWorkspaceLeads,
   subscribeWorkspaceMembers,
@@ -73,6 +75,7 @@ import {
   updateAgentActionInDb,
   updateAgentWidgetInDb,
   updateKnowledgeSourceInDb,
+  updateLeadFieldsInDb,
   updateLeadStatusInDb,
   updateUserProfileInDb,
   updateVoiceAgentInDb,
@@ -80,11 +83,13 @@ import {
   updateWorkspaceMemberRoleInDb,
   uploadKnowledgeDocumentInDb,
   uploadUserAvatarInDb,
+  upsertAgentIntegrationInDb,
 } from '@/lib/services/workspace-service';
 import {
   ActionHeaderEntry,
   AgentAction,
   AgentActionType,
+  AgentIntegration,
   AgentStatus,
   AgentWidget,
   ApiKeyItem,
@@ -205,7 +210,16 @@ interface AppContextValue {
       processingStatus?: 'queued' | 'crawling' | 'processing' | 'ready' | 'failed';
     }
   ) => Promise<void>;
-  uploadKnowledgeFile: (agentId: string, file: File) => Promise<string | undefined>;
+  uploadKnowledgeFile: (
+    agentId: string,
+    file: File,
+    options?: {
+      sourceName?: string;
+      sourceUrl?: string;
+      content?: string;
+      processingStatus?: 'queued' | 'crawling' | 'processing' | 'ready' | 'failed';
+    }
+  ) => Promise<string | undefined>;
   deleteKnowledgeSource: (source: KnowledgeSource) => Promise<void>;
   syncPublicWidgets: () => Promise<void>;
   widgets: AgentWidget[];
@@ -262,6 +276,24 @@ interface AppContextValue {
     }>
   ) => Promise<void>;
   deleteAction: (actionId: string) => Promise<void>;
+  integrations: AgentIntegration[];
+  upsertAgentIntegration: (input: {
+    agentId: string;
+    provider: string;
+    status: 'connected' | 'disconnected';
+    accountName?: string;
+    accountEmail?: string;
+    accountUri?: string;
+    organizationUri?: string;
+    schedulingUrl?: string;
+    eventTypeUri?: string;
+    eventTypeName?: string;
+    eventTypeDuration?: number;
+    webhookUri?: string;
+    sealedToken?: string;
+    configValue?: string;
+  }) => Promise<string>;
+  deleteAgentIntegration: (integrationId: string) => Promise<void>;
   calls: CallRecord[];
   deleteConversationLog: (sessionId: string) => Promise<void>;
   leads: Lead[];
@@ -274,9 +306,14 @@ interface AppContextValue {
     company?: string;
     inquirySummary?: string;
     sourcePageUrl?: string;
+    sessionId?: string;
     status?: LeadStatus;
   }) => Promise<string | undefined>;
   updateLeadStatus: (leadId: string, status: LeadStatus) => Promise<void>;
+  updateLead: (
+    leadId: string,
+    updates: { status?: LeadStatus; starred?: boolean; archived?: boolean }
+  ) => Promise<void>;
   deleteLead: (leadId: string) => Promise<void>;
   teamMembers: TeamMember[];
   inviteTeamMember: (email: string, role: 'admin' | 'member') => Promise<void>;
@@ -321,6 +358,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [widgetLeads, setWidgetLeads] = useState<Lead[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>([]);
+  const [integrations, setIntegrations] = useState<AgentIntegration[]>([]);
   const [widgets] = useState<AgentWidget[]>([]);
   const [actions] = useState<AgentAction[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -472,6 +510,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setWidgetLeads([]);
           setTeamMembers([]);
           setApiKeys([]);
+          setIntegrations([]);
           setLoadedAgentsWorkspaceId(null);
           setIsReady(true);
           setAuthReady(true);
@@ -647,12 +686,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       subscribePublicWidgetLeads(wsId, ownerId, uid, setWidgetLeads),
       subscribeWorkspaceMembers(wsId, uid, setTeamMembers),
       subscribeWorkspaceApiKeys(wsId, uid, setApiKeys),
+      subscribeWorkspaceIntegrations(wsId, uid, setIntegrations),
     ];
 
     return () => {
       unsubs.forEach((u) => u());
     };
   }, [authReady, firebaseUser, isEmailVerified, activeWorkspace]);
+
+  const syncedCalendlyKeysRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
     if (!authReady || !firebaseUser || !isEmailVerified || !activeWorkspace || rawAgents.length === 0) {
@@ -665,6 +707,58 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       syncPublicWidgetKnowledgeBundle(wsId, agent.id, knowledgeSources).catch(() => {});
     });
   }, [authReady, firebaseUser, isEmailVerified, activeWorkspace, rawAgents, knowledgeSources]);
+
+  useEffect(() => {
+    if (!authReady || !firebaseUser || !isEmailVerified || integrations.length === 0) {
+      return;
+    }
+    const connectedCalendly = integrations.filter(
+      (item) =>
+        item.provider === 'calendly' &&
+        item.status === 'connected' &&
+        Boolean(item.sealedToken)
+    );
+    if (connectedCalendly.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      const idToken = await firebaseUser.getIdToken().catch(() => '');
+      if (!idToken || cancelled) return;
+
+      for (const item of connectedCalendly) {
+        const fingerprint = `${item.sealedToken || ''}|${item.eventTypeUri || ''}|${item.schedulingUrl || ''}|${item.eventTypeName || ''}|${item.eventTypeDuration || 30}`;
+        if (syncedCalendlyKeysRef.current.get(item.agentId) === fingerprint) {
+          continue;
+        }
+        try {
+          const res = await fetch('/api/integrations/calendly/register-agent', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              agentId: item.agentId,
+              sealedToken: item.sealedToken,
+              eventTypeUri: item.eventTypeUri || '',
+              eventTypeName: item.eventTypeName || '',
+              eventTypeDuration: item.eventTypeDuration || 30,
+              schedulingUrl: item.schedulingUrl || item.configValue || '',
+            }),
+          });
+          if (res.ok) {
+            syncedCalendlyKeysRef.current.set(item.agentId, fingerprint);
+          }
+        } catch {
+          // Best-effort background sync
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, firebaseUser, isEmailVerified, integrations]);
 
   const calls = useMemo(() => {
     const bySession = new Map<string, CallRecord>();
@@ -1032,9 +1126,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const uploadKnowledgeFile = useCallback(
-    async (agentId: string, file: File): Promise<string | undefined> => {
+    async (
+      agentId: string,
+      file: File,
+      options?: {
+        sourceName?: string;
+        sourceUrl?: string;
+        content?: string;
+        processingStatus?: 'queued' | 'crawling' | 'processing' | 'ready' | 'failed';
+      }
+    ): Promise<string | undefined> => {
       if (!firebaseUser || !activeWorkspace) throw new Error('Workspace not ready.');
-      return await uploadKnowledgeDocumentInDb(activeWorkspace, firebaseUser.uid, agentId, file);
+      return await uploadKnowledgeDocumentInDb(
+        activeWorkspace,
+        firebaseUser.uid,
+        agentId,
+        file,
+        options
+      );
     },
     [firebaseUser, activeWorkspace]
   );
@@ -1178,6 +1287,66 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [activeWorkspace]
   );
 
+  const upsertAgentIntegration = useCallback(
+    async (input: {
+      agentId: string;
+      provider: string;
+      status: 'connected' | 'disconnected';
+      accountName?: string;
+      accountEmail?: string;
+      accountUri?: string;
+      organizationUri?: string;
+      schedulingUrl?: string;
+      eventTypeUri?: string;
+      eventTypeName?: string;
+      eventTypeDuration?: number;
+      webhookUri?: string;
+      sealedToken?: string;
+      configValue?: string;
+    }) => {
+      if (!firebaseUser || !activeWorkspace) throw new Error('Workspace not ready.');
+      const saved = await upsertAgentIntegrationInDb(
+        activeWorkspace,
+        firebaseUser.uid,
+        input
+      );
+      setIntegrations((prev) => [
+        ...prev.filter((item) => item.id !== saved.id),
+        saved,
+      ]);
+      return saved.id;
+    },
+    [firebaseUser, activeWorkspace]
+  );
+
+  const deleteAgentIntegration = useCallback(
+    async (integrationId: string) => {
+      if (!activeWorkspace) throw new Error('Workspace not ready.');
+      const target = integrations.find((item) => item.id === integrationId);
+      await deleteAgentIntegrationInDb(activeWorkspace.id, integrationId);
+      setIntegrations((prev) => prev.filter((item) => item.id !== integrationId));
+      if (target?.provider === 'calendly' && firebaseUser) {
+        syncedCalendlyKeysRef.current.delete(target.agentId);
+        try {
+          const idToken = await firebaseUser.getIdToken();
+          if (idToken) {
+            await fetch('/api/integrations/calendly/register-agent', {
+              method: 'DELETE',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${idToken}`,
+              },
+              body: JSON.stringify({ agentId: target.agentId }),
+            });
+          }
+        } catch {
+          // Best-effort server cleanup
+        }
+      }
+    },
+    [activeWorkspace, integrations, firebaseUser]
+  );
+
   const inviteTeamMember = useCallback(
     async (email: string, role: 'admin' | 'member') => {
       if (!activeWorkspace) throw new Error('Workspace not ready.');
@@ -1248,6 +1417,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       company?: string;
       inquirySummary?: string;
       sourcePageUrl?: string;
+      sessionId?: string;
       status?: LeadStatus;
     }) => {
       if (!activeWorkspace) throw new Error('Workspace not ready.');
@@ -1264,6 +1434,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         activeWorkspace.id,
         leadId,
         status,
+        target?.storageCollection || 'workspace'
+      );
+    },
+    [activeWorkspace, leads]
+  );
+
+  const updateLead = useCallback(
+    async (
+      leadId: string,
+      updates: { status?: LeadStatus; starred?: boolean; archived?: boolean }
+    ) => {
+      if (!activeWorkspace) throw new Error('Workspace not ready.');
+      const target = leads.find((l) => l.id === leadId);
+      await updateLeadFieldsInDb(
+        activeWorkspace.id,
+        leadId,
+        updates,
         target?.storageCollection || 'workspace'
       );
     },
@@ -1357,11 +1544,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addAction,
         updateAction,
         deleteAction,
+        integrations,
+        upsertAgentIntegration,
+        deleteAgentIntegration,
         calls,
         deleteConversationLog,
         leads,
         addLead,
         updateLeadStatus,
+        updateLead,
         deleteLead,
         teamMembers,
         inviteTeamMember,

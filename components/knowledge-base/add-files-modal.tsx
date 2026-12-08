@@ -18,7 +18,7 @@ import {
   RefreshCw,
   Search,
   Settings,
-  UploadCloud,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -65,10 +65,20 @@ interface AddFilesModalProps {
   open: boolean;
   onClose: () => void;
   existingFilesCount: number;
+  existingPagesUsed?: number;
   selectedAgentId: string;
   fallbackAgentId: string;
   activeWorkspaceId?: string;
-  uploadKnowledgeFile: (agentId: string, file: File) => Promise<string | undefined>;
+  uploadKnowledgeFile: (
+    agentId: string,
+    file: File,
+    options?: {
+      sourceName?: string;
+      sourceUrl?: string;
+      content?: string;
+      processingStatus?: 'queued' | 'crawling' | 'processing' | 'ready' | 'failed';
+    }
+  ) => Promise<string | undefined>;
   updateKnowledgeSource: (
     sourceId: string,
     updates: {
@@ -90,8 +100,26 @@ interface AddFilesModalProps {
   }) => void;
 }
 
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_EXTENSIONS = ['.pdf', '.txt', '.md', '.docx'];
+const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = [
+  '.pdf',
+  '.docx',
+  '.pptx',
+  '.xlsx',
+  '.csv',
+  '.tsv',
+  '.doc',
+  '.txt',
+  '.md',
+  '.json',
+  '.html',
+  '.htm',
+  '.xml',
+  '.rtf',
+  '.yaml',
+  '.yml',
+  '.log',
+];
 
 function providerDisplayLabel(source: AddFileSource): string {
   switch (source) {
@@ -292,6 +320,7 @@ export function AddFilesModal({
   open,
   onClose,
   existingFilesCount,
+  existingPagesUsed = 0,
   selectedAgentId,
   fallbackAgentId,
   activeWorkspaceId,
@@ -300,11 +329,11 @@ export function AddFilesModal({
   pushToast,
 }: AddFilesModalProps) {
   const [addFileSource, setAddFileSource] = useState<AddFileSource | null>(null);
+  const remainingPages = Math.max(0, 100000 - existingPagesUsed);
 
   // Local files upload state
   const localInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [folderName, setFolderName] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [docError, setDocError] = useState('');
   const [uploadingDocs, setUploadingDocs] = useState(false);
@@ -342,7 +371,6 @@ export function AddFilesModal({
   const resetModalState = () => {
     setAddFileSource(null);
     setSelectedFiles([]);
-    setFolderName('');
     setDocError('');
     setIsDragging(false);
     setConnectionDropdownOpen(false);
@@ -528,18 +556,19 @@ export function AddFilesModal({
 
     for (const file of Array.from(incoming)) {
       const lower = file.name.toLowerCase();
-      const validExt = ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext));
+      const validExt =
+        ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext)) || file.type.startsWith('text/');
       if (!validExt) {
-        errors.push(`"${file.name}" is not a supported format (PDF, TXT, DOCX, MD).`);
+        errors.push(
+          `"${file.name}" is not a supported format (PDF, DOCX, PPTX, XLSX, CSV, DOC, TXT, MD, JSON).`
+        );
         continue;
       }
       if (file.size <= 0 || file.size > MAX_FILE_SIZE_BYTES) {
-        errors.push(`"${file.name}" exceeds the 10 MB file size limit.`);
+        errors.push(`"${file.name}" must be between 1 byte and 25 MB.`);
         continue;
       }
-      const duplicate = nextList.some(
-        (f) => f.name === file.name && f.size === file.size
-      );
+      const duplicate = nextList.some((f) => f.name === file.name && f.size === file.size);
       if (!duplicate) {
         nextList.push(file);
       }
@@ -551,38 +580,70 @@ export function AddFilesModal({
     setSelectedFiles(nextList);
   };
 
+  const extractLocalFileText = async (file: File): Promise<string> => {
+    const lower = file.name.toLowerCase();
+    if (
+      lower.endsWith('.txt') ||
+      lower.endsWith('.md') ||
+      lower.endsWith('.csv') ||
+      lower.endsWith('.tsv') ||
+      lower.endsWith('.json') ||
+      lower.endsWith('.yaml') ||
+      lower.endsWith('.yml') ||
+      lower.endsWith('.log')
+    ) {
+      const rawText = await file.text().catch(() => '');
+      const clean = rawText.replace(/\u0000/g, '').replace(/[<>]/g, '').trim();
+      if (clean.length > 0) {
+        return clean.slice(0, 19500);
+      }
+    }
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/kb/extract', {
+        method: 'POST',
+        body: formData,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data?.extractedText === 'string' && data.extractedText.trim().length > 0) {
+          return data.extractedText.slice(0, 19500);
+        }
+      }
+    } catch {
+      // Fall back to local extraction below
+    }
+
+    const rawFallback = await file.text().catch(() => '');
+    const asciiRuns = rawFallback
+      .replace(/[^\x20-\x7E\n\r\t]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/[<>]/g, '')
+      .trim();
+    return asciiRuns.length >= 60
+      ? asciiRuns.slice(0, 19500)
+      : `Document uploaded: ${file.name} (${file.size} bytes). Official uploaded knowledge file.`;
+  };
+
   const handleUploadLocalFiles = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedFiles.length === 0 || uploadingDocs) return;
     setDocError('');
     setUploadingDocs(true);
     const targetAgentId = selectedAgentId === 'all' ? fallbackAgentId || 'all' : selectedAgentId;
-    const folderPrefix = folderName.trim();
 
     try {
       let uploadedCount = 0;
       for (const file of selectedFiles) {
-        let fileText = '';
-        if (
-          file.type === 'text/plain' ||
-          file.type === 'text/markdown' ||
-          file.name.toLowerCase().endsWith('.md') ||
-          file.name.toLowerCase().endsWith('.txt')
-        ) {
-          fileText = await file.text();
-        } else {
-          const rawFallback = await file.text().catch(() => '');
-          const asciiRuns = rawFallback
-            .replace(/[^\x20-\x7E\n\r]/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim();
-          fileText =
-            asciiRuns.length >= 60
-              ? asciiRuns.slice(0, 18000)
-              : `Document uploaded: ${file.name} (${file.size} bytes). Official business reference document.`;
-        }
+        const fileText = await extractLocalFileText(file);
+        const uploadedId = await uploadKnowledgeFile(targetAgentId, file, {
+          sourceName: file.name.slice(0, 200),
+          content: fileText.slice(0, 19500),
+          processingStatus: 'ready',
+        });
 
-        const uploadedId = await uploadKnowledgeFile(targetAgentId, file);
         if (uploadedId) {
           if (activeWorkspaceId && fileText.trim().length >= 10) {
             await fetch('/api/kb/process', {
@@ -596,14 +657,12 @@ export function AddFilesModal({
               }),
             }).catch(() => null);
           }
-
-          await updateKnowledgeSource(uploadedId, {
-            ...(folderPrefix ? { sourceName: `${folderPrefix} / ${file.name}`.slice(0, 200) } : {}),
-            content: fileText.slice(0, 19500),
-            processingStatus: 'ready',
-          });
           uploadedCount += 1;
         }
+      }
+
+      if (uploadedCount === 0) {
+        throw new Error('Could not save uploaded files to your knowledge base.');
       }
 
       if (localInputRef.current) localInputRef.current.value = '';
@@ -731,7 +790,12 @@ export function AddFilesModal({
         const safeFileName = String(data.fileName || `${item.name}.txt`);
         const fileBlob = new File([extractedText], safeFileName, { type: 'text/plain' });
 
-        const uploadedId = await uploadKnowledgeFile(targetAgentId, fileBlob);
+        const uploadedId = await uploadKnowledgeFile(targetAgentId, fileBlob, {
+          sourceName: `${providerDisplayLabel(activeExternalSource)}: ${data.originalName || item.name}`.slice(0, 200),
+          ...(data.sourceUrl ? { sourceUrl: String(data.sourceUrl).slice(0, 1000) } : {}),
+          content: extractedText,
+          processingStatus: 'ready',
+        });
         if (uploadedId) {
           if (activeWorkspaceId && extractedText.trim().length >= 10) {
             await fetch('/api/kb/process', {
@@ -745,13 +809,6 @@ export function AddFilesModal({
               }),
             }).catch(() => null);
           }
-
-          await updateKnowledgeSource(uploadedId, {
-            sourceName: `${providerDisplayLabel(activeExternalSource)}: ${data.originalName || item.name}`.slice(0, 200),
-            ...(data.sourceUrl ? { sourceUrl: String(data.sourceUrl).slice(0, 1000) } : {}),
-            content: extractedText,
-            processingStatus: 'ready',
-          });
           importedCount += 1;
         }
       }
@@ -855,7 +912,22 @@ export function AddFilesModal({
                 onClick={handleBackToPicker}
                 className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 transition-all duration-200 hover:text-gray-950"
               >
-                <ChevronLeft aria-hidden="true" className="size-5" />
+                <svg
+                  aria-hidden="true"
+                  className="size-5"
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 20 20"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeMiterlimit={16}
+                    strokeWidth={1.5}
+                    d="m12.5 5-5 5 5 5"
+                  />
+                </svg>
                 Back
               </button>
               <h3 className="text-base font-medium text-gray-950 mt-2 sm:text-lg" id="add-files-modal-title">
@@ -876,6 +948,9 @@ export function AddFilesModal({
               <p className="text-sm font-normal text-gray-600 mt-1">
                 Manually upload important documents and organize them into folders.
               </p>
+              <p className="text-sm font-normal text-gray-600 mt-1 tabular-nums">
+                You have {remainingPages.toLocaleString()} pages left. Every 2,500 characters of text is one page, so one long document can use many pages.
+              </p>
             </div>
             <button
               type="button"
@@ -887,103 +962,101 @@ export function AddFilesModal({
             </button>
           </div>
 
-          <div className="max-h-[55vh] overflow-y-auto space-y-6 border-y border-gray-200 p-6">
-            <div>
-              <label htmlFor="kb-folder-name" className="block text-sm font-medium text-gray-900">
-                Folder Name <span className="font-normal text-gray-400">(optional)</span>
-              </label>
-              <input
-                id="kb-folder-name"
-                type="text"
-                value={folderName}
-                onChange={(e) => setFolderName(e.target.value)}
-                placeholder="e.g. Onboarding Guides, Product Specs"
-                className="mt-1.5 block w-full rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
+          <div className="h-[50vh] overflow-y-auto space-y-6 border-y border-gray-200 p-6">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                  handleQueueFiles(e.dataTransfer.files);
+                }
+              }}
+              onClick={() => localInputRef.current?.click()}
+              className={`w-full border-dashed shadow-xs transition-all duration-200 space-y-4 rounded-xl border p-8 text-center cursor-pointer ${
+                isDragging
+                  ? 'border-blue-500 bg-blue-50/60'
+                  : 'border-gray-300 bg-gray-50 hover:bg-white'
+              }`}
+            >
+              <svg
+                aria-hidden="true"
+                className="size-8 text-gray-600 mx-auto"
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 32 32"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M23.303 12.015h.03c3.314 0 6 2.691 6 6.01A6.008 6.008 0 0 1 24 24m-.697-11.985c.02-.22.03-.443.03-.668C23.333 7.289 20.05 4 16 4c-3.836 0-6.984 2.95-7.306 6.71m14.61 1.305a7.32 7.32 0 0 1-1.647 4.007M8.694 10.71a6.675 6.675 0 0 0-6.027 6.649A6.678 6.678 0 0 0 8 23.903m.694-13.194a6.63 6.63 0 0 1 4.64 1.305M12.667 21.334 16 18l3.333 3.334M16 28v-9.188"
+                />
+              </svg>
+              <div>
+                <p className="text-sm font-medium text-gray-950">
+                  Choose one or more files to upload
+                </p>
+                <p className="text-xs font-normal text-gray-600 mt-1">
+                  PDF, DOCX, PPTX and XLSX files up to 1 GB, other formats (CSV, DOC, etc.) up to 25 MB each.
+                </p>
+              </div>
               <input
                 ref={localInputRef}
+                name="files"
                 type="file"
+                className="hidden"
+                aria-label="Files"
                 multiple
-                accept=".pdf,.txt,.docx,.md"
+                accept=".pdf,.docx,.pptx,.xlsx,.csv,.tsv,.doc,.txt,.md,.json,.html,.htm,.xml,.rtf,.yaml,.yml,.log"
                 onChange={(e) => {
                   if (e.target.files && e.target.files.length > 0) {
                     handleQueueFiles(e.target.files);
                   }
                   e.target.value = '';
                 }}
-                className="hidden"
               />
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  localInputRef.current?.click();
                 }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setIsDragging(false);
-                  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                    handleQueueFiles(e.dataTransfer.files);
-                  }
-                }}
-                onClick={() => localInputRef.current?.click()}
-                className={`cursor-pointer rounded-xl border-2 border-dashed p-8 text-center transition-colors ${
-                  isDragging
-                    ? 'border-blue-500 bg-blue-50/70'
-                    : 'border-gray-300 bg-gray-50/60 hover:border-blue-400 hover:bg-gray-50'
-                }`}
+                className="relative inline-flex items-center justify-center gap-2 bg-white text-base font-medium tracking-tight text-gray-950 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-200 rounded-lg px-2.5 py-1.5 hover:bg-gray-50 sm:text-sm"
               >
-                <UploadCloud aria-hidden="true" className="mx-auto size-10 text-blue-500" />
-                <p className="mt-3 text-sm font-medium text-gray-950">
-                  Choose one or more files to upload
-                </p>
-                <p className="mt-1 text-xs text-gray-500">
-                  Drag and drop files here, or click to browse. Supports PDF, TXT, DOCX, and Markdown (.md) up to 10 MB each.
-                </p>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    localInputRef.current?.click();
-                  }}
-                  className="mt-4 inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-50"
-                >
-                  Browse File
-                </button>
-              </div>
-              <p className="mt-2.5 text-xs text-gray-500">
-                {existingFilesCount} file{existingFilesCount === 1 ? '' : 's'} currently stored in this chatbot&apos;s files library.
-              </p>
+                <span className="relative">Browse File</span>
+              </button>
             </div>
 
-            {selectedFiles.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    Files Ready to Upload ({selectedFiles.length})
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedFiles([])}
-                    className="text-xs font-medium text-gray-500 hover:text-gray-900"
-                  >
-                    Clear all
-                  </button>
+            <div className="space-y-4">
+              {docError && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                  <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                  <span>{docError}</span>
                 </div>
-                <ul className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
+              )}
+
+              {selectedFiles.length > 0 && (
+                <div className="space-y-2.5">
                   {selectedFiles.map((file, idx) => (
-                    <li
+                    <div
                       key={`${file.name}-${file.size}-${idx}`}
-                      className="flex items-center justify-between gap-3 px-4 py-2.5"
+                      className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-xs"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <FileText className="size-4 shrink-0 text-blue-500" />
+                        <div className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                          <FileText aria-hidden="true" className="size-4" />
+                        </div>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-gray-900">{file.name}</p>
-                          <p className="text-xs text-gray-500">{formatBytes(file.size)}</p>
+                          <p className="truncate text-sm font-medium text-gray-950">{file.name}</p>
+                          <p className="text-xs text-gray-500 tabular-nums">
+                            {formatBytes(file.size)}
+                          </p>
                         </div>
                       </div>
                       <button
@@ -992,38 +1065,33 @@ export function AddFilesModal({
                           setSelectedFiles((prev) => prev.filter((_, i) => i !== idx))
                         }
                         aria-label={`Remove ${file.name}`}
-                        className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                        className="rounded-lg p-1.5 text-red-600 transition-colors hover:bg-red-50"
                       >
-                        <X className="size-4" />
+                        <Trash2 aria-hidden="true" className="size-4" />
                       </button>
-                    </li>
+                    </div>
                   ))}
-                </ul>
-              </div>
-            )}
-
-            {docError && (
-              <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
-                <AlertCircle className="size-4 shrink-0 mt-0.5" />
-                <span>{docError}</span>
-              </div>
-            )}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center justify-between gap-6 bg-gray-50 px-6 py-4">
-            <p className="text-xs text-gray-500">
-              {selectedFiles.length === 0
-                ? 'No files selected'
-                : `${selectedFiles.length} ${selectedFiles.length === 1 ? 'file' : 'files'} selected`}
-            </p>
-            <button
-              type="submit"
-              disabled={selectedFiles.length === 0 || uploadingDocs}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {uploadingDocs && <Loader2 className="size-4 animate-spin" />}
-              {uploadingDocs ? 'Uploading Files...' : 'Upload Files'}
-            </button>
+          <div className="flex items-center justify-between gap-6 bg-gray-50 px-6 py-5">
+            <div className="text-xs text-gray-500 tabular-nums">
+              {selectedFiles.length > 0
+                ? `${selectedFiles.length} ${selectedFiles.length === 1 ? 'file' : 'files'} selected · ${existingFilesCount} stored`
+                : ''}
+            </div>
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="submit"
+                disabled={selectedFiles.length === 0 || uploadingDocs}
+                className="relative inline-flex items-center justify-center gap-2 bg-blue-500 text-base font-medium text-white shadow-sm transition-all duration-200 rounded-lg px-3 py-2 hover:bg-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+              >
+                {uploadingDocs && <Loader2 className="size-4 animate-spin" />}
+                {uploadingDocs ? 'Uploading Files...' : 'Upload Files'}
+              </button>
+            </div>
           </div>
         </form>
       )}

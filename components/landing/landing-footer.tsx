@@ -24,8 +24,8 @@ const TOP_ROW_GROUPS: FooterGroup[] = [
     heading: 'Features',
     links: [
       { label: 'Product overview', href: '/docs/introduction/what-is-cadence' },
-      { label: 'Widgets', href: '/embed' },
-      { label: 'Helpdesk', href: '/leads' },
+      { label: 'Widgets', href: '/docs/guides/embed-sdk' },
+      { label: 'Helpdesk', href: '/docs/introduction/what-is-cadence' },
       { label: 'Procedures', href: '/docs/guides/voice-agents' },
       { label: 'Backstage', href: '/dashboard' },
     ],
@@ -43,9 +43,9 @@ const TOP_ROW_GROUPS: FooterGroup[] = [
   {
     heading: 'Channels',
     links: [
-      { label: 'Chat', href: '/widget' },
-      { label: 'Email', href: '/leads' },
-      { label: 'Voice', href: '/voice-test' },
+      { label: 'Chat', href: '/docs/guides/embed-sdk' },
+      { label: 'Email', href: '/docs/introduction/what-is-cadence' },
+      { label: 'Voice', href: '/docs/guides/voice-agents' },
     ],
   },
 ];
@@ -53,7 +53,7 @@ const TOP_ROW_GROUPS: FooterGroup[] = [
 const BOTTOM_ROW_GROUPS: FooterGroup[] = [
   {
     heading: 'Integrations',
-    links: [{ label: 'Slack', href: '/integrations' }],
+    links: [{ label: 'Slack', href: '/docs/guides/embed-sdk' }],
   },
   {
     heading: 'Resources',
@@ -64,7 +64,7 @@ const BOTTOM_ROW_GROUPS: FooterGroup[] = [
       { label: 'Docs', href: '/docs/introduction/what-is-cadence' },
       { label: 'Changelog', href: '/docs' },
       { label: 'Guide', href: '/docs/introduction/quickstart' },
-      { label: 'Contact us', href: '/voice-test' },
+      { label: 'Contact us', href: '/docs/introduction/quickstart' },
     ],
   },
   {
@@ -190,7 +190,7 @@ function SocialLinksRow() {
         </svg>
       </Link>
       <Link
-        href="/voice-test"
+        href="/docs/introduction/quickstart"
         aria-label="Cadence on YouTube"
         className="text-icons-paragraph-3-v2 transition-colors hover:text-icons-paragraph-4-v2"
       >

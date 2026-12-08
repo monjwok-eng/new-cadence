@@ -476,7 +476,7 @@ export function PricingView() {
                     billingCycle === 'yearly' ? tier.yearlyPrice : tier.monthlyPrice;
                   const ctaHref =
                     tier.id === 'Enterprise'
-                      ? '/voice-test'
+                      ? '/signup?plan=Enterprise'
                       : `/signup?plan=${encodeURIComponent(tier.id)}`;
 
                   return (

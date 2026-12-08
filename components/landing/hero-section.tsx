@@ -368,7 +368,7 @@ export function HeroSection() {
                 Start free trial
               </Link>
               <Link
-                href="/voice-test"
+                href="/docs/introduction/quickstart"
                 className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-[calc(var(--cornerL)*1px)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50 active:!bg-bg-surface-raised-v2 border border-border-subtle-v2 bg-[image:linear-gradient(0deg,rgba(228,228,231,0)_50%,rgba(228,228,231,0.2)_100%)] bg-bg-surface-raised-v2 text-black shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:[@media(hover:hover)]:bg-bg-brand-subtler-v2 h-12 px-5 py-3 text-desktop-body-m-medium w-full md:w-auto whitespace-nowrap"
               >
                 Get a demo

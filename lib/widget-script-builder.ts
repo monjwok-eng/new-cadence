@@ -10,6 +10,19 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     return fallback;
   }
 
+  function sanitizeImageSrc(raw) {
+    if (typeof raw !== 'string') return '';
+    var trimmed = raw.trim();
+    if (!trimmed) return '';
+    if (/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+      return trimmed;
+    }
+    if (/^https?:\/\//i.test(trimmed)) {
+      return trimmed;
+    }
+    return '';
+  }
+
   function numOr(val, fallback) {
     return typeof val === 'number' && isFinite(val) ? val : fallback;
   }
@@ -103,6 +116,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     var textColor = sanitizeColor(wc.brandTextColor, '#FFFFFF');
     var iconBgColor = sanitizeColor(wc.iconBackgroundColor, primaryColor);
     var iconBgTransparent = Boolean(wc.iconBackgroundTransparent);
+    var bubbleIconSrc = sanitizeImageSrc(wc.bubbleIconSrc || wc.customIconSrc);
     var isDark = Boolean(wc.enableDarkMode || cfg.widgetTheme === 'dark');
 
     var isLeft = wc.iconPosition ? wc.iconPosition === 'LEFT' : cfg.widgetPosition === 'bottom-left';
@@ -164,32 +178,47 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       tooltipWrap.style.position = 'fixed';
       tooltipWrap.style.zIndex = '2147483000';
       tooltipWrap.style.display = 'block';
+      tooltipWrap.style.width = 'fit-content';
       tooltipWrap.style.cursor = 'pointer';
       tooltipWrap.style.fontFamily = root.style.fontFamily;
 
       var tooltipGroup = document.createElement('div');
       tooltipGroup.className = 'group';
       tooltipGroup.style.position = 'relative';
+      tooltipGroup.style.width = 'fit-content';
+      tooltipGroup.style.maxWidth = '100%';
 
-      var tooltipBtn = document.createElement('span');
-      tooltipBtn.className = 'tooltip-text';
+      var tooltipBtn = document.createElement('div');
+      tooltipBtn.className = 'chtl-hovering-message-container tooltip-text';
       tooltipBtn.setAttribute('role', 'button');
       tooltipBtn.setAttribute('tabindex', '0');
-      tooltipBtn.textContent = tooltipText;
-      tooltipBtn.style.display = 'block';
-      tooltipBtn.style.borderRadius = '8px';
-      tooltipBtn.style.background = primaryColor;
-      tooltipBtn.style.color = textColor;
-      tooltipBtn.style.padding = '8px 12px';
-      tooltipBtn.style.fontSize = '14px';
-      tooltipBtn.style.lineHeight = '20px';
-      tooltipBtn.style.fontWeight = '500';
+      tooltipBtn.style.cursor = 'pointer';
+      tooltipBtn.style.padding = '10px 15px';
+      tooltipBtn.style.position = 'relative';
+      tooltipBtn.style.borderRadius = '10px';
+      tooltipBtn.style.width = 'fit-content';
+      tooltipBtn.style.maxWidth = '100%';
       tooltipBtn.style.whiteSpace = 'pre-wrap';
       tooltipBtn.style.wordBreak = 'break-word';
-      tooltipBtn.style.cursor = 'pointer';
+      tooltipBtn.style.boxSizing = 'border-box';
+      tooltipBtn.style.backgroundColor = isDark ? 'rgb(24, 24, 27)' : 'rgb(255, 255, 255)';
+      tooltipBtn.style.fontSize = '15px';
+      tooltipBtn.style.lineHeight = '1.4';
+      tooltipBtn.style.fontWeight = '400';
+      tooltipBtn.style.color = isDark ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)';
+      tooltipBtn.style.border = isDark
+        ? '1px solid rgba(255, 255, 255, 0.15)'
+        : '1px solid rgb(230, 233, 238)';
       tooltipBtn.style.boxShadow = isDark
-        ? '0 0 0 1px rgba(255, 255, 255, 0.1), 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -4px rgba(0, 0, 0, 0.3)'
-        : '0 0 0 1px rgb(228, 228, 231), 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)';
+        ? 'rgba(0, 0, 0, 0.3) -2px 0px 10px'
+        : 'rgba(0, 0, 0, 0.05) -2px 0px 10px';
+
+      var tooltipParagraph = document.createElement('p');
+      tooltipParagraph.textContent = tooltipText;
+      tooltipParagraph.style.margin = '0';
+      tooltipParagraph.style.padding = '0';
+      tooltipBtn.appendChild(tooltipParagraph);
+
       tooltipBtn.addEventListener('click', function () {
         userInteracted = true;
         openPanel();
@@ -221,7 +250,8 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       tooltipCloseBtn.style.borderRadius = '9999px';
       tooltipCloseBtn.style.border = 'none';
       tooltipCloseBtn.style.padding = '0';
-      tooltipCloseBtn.style.background = 'rgb(239, 68, 68)';
+      tooltipCloseBtn.style.background = 'rgba(24, 24, 27, 0.85)';
+      tooltipCloseBtn.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.16)';
       tooltipCloseBtn.style.color = '#ffffff';
       tooltipCloseBtn.style.opacity = '0';
       tooltipCloseBtn.style.pointerEvents = 'none';
@@ -269,6 +299,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     button.style.border = 'none';
     button.style.padding = '0';
     button.style.borderRadius = borderRadiusValue;
+    button.style.overflow = 'hidden';
     button.style.color = textColor;
     button.style.cursor = 'pointer';
     button.style.outline = 'none';
@@ -301,8 +332,21 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
         button.setAttribute('aria-label', 'Close ' + agentName);
         button.title = 'Close ' + agentName;
       } else {
-        var svgSize = renderedIconPx >= 96 ? 48 : renderedIconPx >= 72 ? 36 : 24;
-        button.innerHTML = buildCadenceLogoSvg(svgSize);
+        if (bubbleIconSrc) {
+          button.innerHTML = '';
+          var img = document.createElement('img');
+          img.src = bubbleIconSrc;
+          img.alt = agentName;
+          img.style.width = '100%';
+          img.style.height = '100%';
+          img.style.objectFit = 'cover';
+          img.style.display = 'block';
+          img.style.borderRadius = borderRadiusValue;
+          button.appendChild(img);
+        } else {
+          var svgSize = renderedIconPx >= 96 ? 48 : renderedIconPx >= 72 ? 36 : 24;
+          button.innerHTML = buildCadenceLogoSvg(svgSize);
+        }
         button.setAttribute('aria-expanded', 'false');
         button.setAttribute('aria-label', 'Open ' + agentName);
         button.title = 'Chat with ' + agentName;
@@ -329,7 +373,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       syncButtonAppearance(vp.renderedIconPx);
 
       if (tooltipWrap) {
-        tooltipWrap.style.bottom = vp.bottomOffset + vp.renderedIconPx + 6 + 'px';
+        tooltipWrap.style.bottom = vp.bottomOffset + vp.renderedIconPx + 10 + 'px';
         tooltipWrap.style[sideProp] = vp.horizontalOffset + 'px';
         tooltipWrap.style[clearSideProp] = 'auto';
         tooltipWrap.style.maxWidth = 'min(384px, calc(100vw - ' + (vp.horizontalOffset * 2) + 'px))';

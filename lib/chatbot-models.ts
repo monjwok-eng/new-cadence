@@ -10,16 +10,39 @@ export interface ChatbotModelOption {
   runtimeModel: RuntimeGeminiModel;
   openAiModel?: RuntimeOpenAiModel;
   openRouterModel?: string;
+  supportsTools?: boolean;
 }
 
 export const CHATBOT_MODEL_OPTIONS: ChatbotModelOption[] = [
+  {
+    id: 'openrouter/free',
+    label: 'OpenRouter Free',
+    provider: 'OpenRouter',
+    badge: 'Free',
+    description:
+      'Automatically routes to an available free conversational and tool-calling model on OpenRouter (openrouter/free).',
+    runtimeModel: 'gemini-4-hydrogen',
+    openRouterModel: 'openrouter/free',
+    supportsTools: true,
+  },
+  {
+    id: 'scaledown/toolcall',
+    label: 'ScaleDown: Toolcall',
+    provider: 'OpenRouter',
+    badge: 'Free • Tools',
+    description:
+      'Fast free tool-calling router (scaledown/toolcall) paired with OpenRouter Free for conversational replies.',
+    runtimeModel: 'gemini-4-hydrogen',
+    openRouterModel: 'scaledown/toolcall',
+    supportsTools: true,
+  },
   {
     id: 'stealth/tinsel-alpha',
     label: 'Tinsel Alpha',
     provider: 'OpenRouter',
     badge: 'Free',
     description:
-      'Fast, free conversational model served via OpenRouter (stealth/tinsel-alpha).',
+      'Conversational model served via OpenRouter (stealth/tinsel-alpha) with automatic free fallback.',
     runtimeModel: 'gemini-4-hydrogen',
     openRouterModel: 'stealth/tinsel-alpha',
   },
@@ -32,6 +55,7 @@ export const CHATBOT_MODEL_OPTIONS: ChatbotModelOption[] = [
       'Fast, balanced accuracy for everyday customer support and knowledge Q&A.',
     runtimeModel: 'gemini-4-hydrogen',
     openRouterModel: 'google/gemini-2.5-flash',
+    supportsTools: true,
   },
   {
     id: 'gemini-3.1-flash-lite',
@@ -42,6 +66,7 @@ export const CHATBOT_MODEL_OPTIONS: ChatbotModelOption[] = [
       'Ultra-low latency responses for quick replies and high-volume chat.',
     runtimeModel: 'gemini-3.1-flash-lite',
     openRouterModel: 'google/gemini-2.5-flash-lite',
+    supportsTools: true,
   },
   {
     id: 'gpt-4',
@@ -52,6 +77,7 @@ export const CHATBOT_MODEL_OPTIONS: ChatbotModelOption[] = [
     runtimeModel: 'gemini-4-hydrogen',
     openAiModel: 'gpt-4.1',
     openRouterModel: 'openai/gpt-4.1',
+    supportsTools: true,
   },
   {
     id: 'gpt-3.5-turbo',
@@ -62,6 +88,7 @@ export const CHATBOT_MODEL_OPTIONS: ChatbotModelOption[] = [
     runtimeModel: 'gemini-3.1-flash-lite',
     openAiModel: 'gpt-4.1-mini',
     openRouterModel: 'openai/gpt-4.1-mini',
+    supportsTools: true,
   },
   {
     id: 'gpt-4o',
@@ -72,6 +99,7 @@ export const CHATBOT_MODEL_OPTIONS: ChatbotModelOption[] = [
     runtimeModel: 'gemini-4-hydrogen',
     openAiModel: 'gpt-4o',
     openRouterModel: 'openai/gpt-4o',
+    supportsTools: true,
   },
   {
     id: 'claude-3-7-sonnet',
@@ -81,6 +109,7 @@ export const CHATBOT_MODEL_OPTIONS: ChatbotModelOption[] = [
       'Natural, nuanced tone for consultative and brand-sensitive replies.',
     runtimeModel: 'gemini-4-hydrogen',
     openRouterModel: 'anthropic/claude-3.7-sonnet',
+    supportsTools: true,
   },
 ];
 
@@ -93,7 +122,7 @@ export function getModelOption(modelId?: string | null): ChatbotModelOption {
 }
 
 export function getModelDisplayLabel(modelId?: string | null): string {
-  if (!modelId || !modelId.trim()) return 'Tinsel Alpha';
+  if (!modelId || !modelId.trim()) return CHATBOT_MODEL_OPTIONS[0].label;
   const match = CHATBOT_MODEL_OPTIONS.find((m) => m.id === modelId.trim());
   return match ? match.label : modelId.trim();
 }
@@ -118,7 +147,16 @@ export function resolveOpenRouterModel(
   modelId?: string | null
 ): string | null {
   const normalized = typeof modelId === 'string' ? modelId.trim() : '';
-  if (!normalized) return 'stealth/tinsel-alpha';
+  if (!normalized) return 'openrouter/free';
   const match = CHATBOT_MODEL_OPTIONS.find((m) => m.id === normalized);
   return match?.openRouterModel ?? normalized;
+}
+
+export function supportsOpenRouterTools(modelId?: string | null): boolean {
+  const normalized = typeof modelId === 'string' ? modelId.trim() : '';
+  if (!normalized) return true;
+  const match = CHATBOT_MODEL_OPTIONS.find(
+    (m) => m.id === normalized || m.openRouterModel === normalized
+  );
+  return match ? Boolean(match.supportsTools) : false;
 }

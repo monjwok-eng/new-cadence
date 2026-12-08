@@ -18,19 +18,19 @@ const PRODUCT_ITEMS: NavDropdownItem[] = [
     href: '/create-chatbot',
   },
   {
-    label: 'Voice Playground',
-    description: 'Test natural, low-latency conversational voice interactions live.',
-    href: '/voice-test',
+    label: 'Voice Agents Guide',
+    description: 'Learn how Cadence handles natural, low-latency conversational voice interactions.',
+    href: '/docs/guides/voice-agents',
   },
   {
     label: 'Knowledge Base',
-    description: 'Manage synced web pages, PDFs, DOCX files, and custom FAQs.',
-    href: '/knowledge-base',
+    description: 'Manage synced web pages, PDFs, DOCX files, and custom FAQs inside your workspace.',
+    href: '/dashboard',
   },
   {
     label: 'Integrations & Embed',
     description: 'Deploy across websites, voice, Slack, and CRM tools.',
-    href: '/integrations',
+    href: '/docs/guides/embed-sdk',
   },
 ];
 
@@ -309,7 +309,7 @@ export function LandingNavbar({
                 Login
               </Link>
               <Link
-                href="/voice-test"
+                href="/docs/introduction/quickstart"
                 className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-[var(--nav-cta-border)] bg-[color:var(--nav-cta-bg)] bg-[image:var(--nav-cta-sheen)] px-4 py-2 text-desktop-body-s-medium text-black shadow-[var(--nav-cta-shadow)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-[color:var(--nav-cta-bg)] disabled:pointer-events-none disabled:opacity-50 hover:[@media(hover:hover)]:bg-[color:var(--nav-cta-hover-bg)] hover:[@media(hover:hover)]:text-black"
               >
                 Get a demo
@@ -531,7 +531,7 @@ export function LandingNavbar({
                 </Link>
                 <div className="grid grid-cols-2 gap-2.5">
                   <Link
-                    href="/voice-test"
+                    href="/docs/introduction/quickstart"
                     onClick={closeMobile}
                     className="flex min-h-[44px] items-center justify-center rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50 active:bg-gray-100"
                   >

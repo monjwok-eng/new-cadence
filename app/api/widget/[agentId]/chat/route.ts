@@ -5,11 +5,15 @@ import {
   filterValidEmails,
   sendNewConversationNotificationEmail,
 } from '@/lib/email-server';
+import { getCalendlyAgentRecord } from '@/lib/calendly-agent-store';
 import {
+  BOOKING_QUERY_RE,
+  buildChatBookingCard,
   fetchPublicWidgetConfig,
   fetchPublicWidgetKnowledge,
   fetchPublicWidgetTools,
   generateGroundedVoiceReply,
+  normalizeSafeBookingUrl,
   retrieveTopSnippets,
 } from '@/lib/rag-server';
 import {
@@ -93,9 +97,19 @@ export async function POST(
           customInstructions: widget.customInstructions,
           language: widget.language,
           websiteUrl: widget.websiteUrl,
+          fallbackMessage: widget.widgetConfig?.fallbackMessage,
+          promptId: widget.widgetConfig?.promptId,
+          humanSupportEnabled: Boolean(
+            widget.widgetConfig?.humanSupportEnabled ||
+              widget.widgetConfig?.humanSupport?.showEscalationButtons
+          ),
+          leadCaptureEnabled: widget.leadCaptureEnabled,
+          bookingEnabled: Boolean(widget.widgetConfig?.leadCollection?.bookingEnabled),
+          bookingLink: widget.widgetConfig?.leadCollection?.bookingLink,
         },
         model: widget.widgetConfig?.gptModel,
         snippets: topSnippets,
+        totalKnowledgeCount: knowledgeItems.length,
         userMessage,
         conversationHistory,
         followUpCount,
@@ -152,6 +166,36 @@ export async function POST(
       }
     }
 
+    const calendlyRecord = getCalendlyAgentRecord(agentId);
+    const configuredBookingUrl = widget.widgetConfig?.leadCollection?.bookingEnabled
+      ? normalizeSafeBookingUrl(
+          widget.widgetConfig.leadCollection.bookingLink ||
+            calendlyRecord?.schedulingUrl
+        )
+      : '';
+    const shouldAttachBookingUrl =
+      Boolean(configuredBookingUrl) &&
+      (BOOKING_QUERY_RE.test(userMessage) ||
+        responseText.includes(configuredBookingUrl));
+    const bookingCard = shouldAttachBookingUrl
+      ? buildChatBookingCard({
+          schedulingUrl: configuredBookingUrl,
+          eventTypeName:
+            calendlyRecord?.eventTypeName ||
+            widget.widgetConfig?.leadCollection?.calendlyEventTypeName,
+          eventTypeDuration:
+            calendlyRecord?.eventTypeDuration ||
+            widget.widgetConfig?.leadCollection?.calendlyEventTypeDuration,
+          liveSlotsEnabled: Boolean(
+            calendlyRecord?.sealedToken && calendlyRecord?.eventTypeUri
+          ),
+          calendlyConnected: Boolean(
+            widget.widgetConfig?.leadCollection?.calendlyConnected ||
+              calendlyRecord?.sealedToken
+          ),
+        })
+      : null;
+
     return NextResponse.json(
       {
         success: true,
@@ -160,6 +204,8 @@ export async function POST(
         responseText,
         sourcesUsed,
         followUpQuestions,
+        ...(shouldAttachBookingUrl ? { bookingUrl: configuredBookingUrl } : {}),
+        ...(bookingCard ? { bookingCard } : {}),
         ...(widgetAttachment ? { widgetAttachment } : {}),
       },
       { headers: widgetCorsHeaders() }

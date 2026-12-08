@@ -7,6 +7,13 @@ import {
   sealJsonPayload,
   unsealJsonPayload,
 } from '@/lib/integrations-oauth';
+import {
+  exchangeCalendlyCode,
+  fetchCalendlyEventTypes,
+  fetchCalendlyUser,
+  getCalendlyCredentials,
+  sealCalendlyTokenPayload,
+} from '@/lib/calendly-oauth';
 
 function escapeHtml(text: string): string {
   return text
@@ -181,12 +188,6 @@ export async function GET(
   context: { params: Promise<{ provider: string }> }
 ) {
   const { provider } = await context.params;
-  if (!isExternalProviderId(provider)) {
-    return renderCallbackHtml(
-      { type: 'CADENCE_OAUTH_ERROR', provider, error: 'Unsupported provider.' },
-      'Unsupported provider.'
-    );
-  }
 
   const errorParam = req.nextUrl.searchParams.get('error');
   const errorDesc = req.nextUrl.searchParams.get('error_description');
@@ -210,6 +211,7 @@ export async function GET(
   const statePayload = unsealJsonPayload<{
     provider: string;
     baseUrl?: string;
+    codeVerifier?: string;
     exp: number;
   }>(stateToken);
   if (
@@ -221,6 +223,83 @@ export async function GET(
     return renderCallbackHtml(
       { type: 'CADENCE_OAUTH_ERROR', provider, error: 'Invalid or expired authorization session.' },
       'Invalid or expired authorization session. Please try connecting again.'
+    );
+  }
+
+  if (provider === 'calendly') {
+    const { configured, clientId, clientSecret } = getCalendlyCredentials();
+    if (!configured) {
+      return renderCallbackHtml(
+        { type: 'CADENCE_OAUTH_ERROR', provider: 'calendly', error: 'Calendly credentials are not configured.' },
+        'Calendly credentials are not configured on the server.'
+      );
+    }
+    if (!statePayload.codeVerifier) {
+      return renderCallbackHtml(
+        { type: 'CADENCE_OAUTH_ERROR', provider: 'calendly', error: 'Missing PKCE code verifier.' },
+        'Missing PKCE verification state. Please try connecting again.'
+      );
+    }
+
+    const baseUrl = statePayload.baseUrl || resolveAppBaseUrl(req.nextUrl.origin);
+    const redirectUri = `${baseUrl}/api/integrations/calendly/callback`;
+
+    try {
+      const tokens = await exchangeCalendlyCode({
+        code,
+        redirectUri,
+        codeVerifier: statePayload.codeVerifier,
+        clientId,
+        clientSecret,
+      });
+
+      const user = await fetchCalendlyUser(tokens.accessToken);
+      const userUri = user.uri || tokens.owner;
+      const organizationUri = user.current_organization || tokens.organization;
+      const eventTypes = userUri
+        ? await fetchCalendlyEventTypes(tokens.accessToken, userUri).catch(() => [])
+        : [];
+
+      const sealedSession = sealCalendlyTokenPayload({
+        provider: 'calendly',
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        expiresAt: Date.now() + tokens.expiresIn * 1000,
+        userUri,
+        organizationUri,
+        accountName: user.name,
+        accountEmail: user.email,
+        schedulingUrl: user.scheduling_url,
+      });
+
+      return renderCallbackHtml(
+        {
+          type: 'CADENCE_OAUTH_SUCCESS',
+          provider: 'calendly',
+          accountLabel: user.name || user.email || 'Calendly Account',
+          accountName: user.name,
+          accountEmail: user.email,
+          userUri,
+          organizationUri,
+          schedulingUrl: user.scheduling_url,
+          eventTypes,
+          sealedSession,
+        },
+        'Calendly connected successfully. You can close this window.'
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Calendly OAuth connection failed.';
+      return renderCallbackHtml(
+        { type: 'CADENCE_OAUTH_ERROR', provider: 'calendly', error: message },
+        message
+      );
+    }
+  }
+
+  if (!isExternalProviderId(provider)) {
+    return renderCallbackHtml(
+      { type: 'CADENCE_OAUTH_ERROR', provider, error: 'Unsupported provider.' },
+      'Unsupported provider.'
     );
   }
 

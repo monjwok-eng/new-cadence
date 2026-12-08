@@ -5,29 +5,41 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
+  Archive,
   ArrowLeft,
   ArrowUpRight,
   BookOpen,
+  Building2,
+  Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   CirclePause,
   Code2,
   Copy,
   Download,
+  ExternalLink,
+  Eye,
   FileEdit,
+  Filter,
+  Globe,
   Headset,
   Info,
   Lock,
+  Mail,
   Menu,
   MessageSquare,
+  MoreHorizontal,
   Paperclip,
   PenLine,
+  Phone,
   Plus,
   RefreshCw,
   Search,
   Send,
   Sparkles,
+  Star,
   Trash2,
   UserPlus,
   X,
@@ -62,7 +74,9 @@ import {
   AgentStatus,
   CallOutcome,
   CallRecord,
+  ChatbotWidgetConfig,
   KnowledgeSource,
+  Lead,
   LeadStatus,
 } from '@/lib/types';
 
@@ -196,6 +210,49 @@ function getQnaStatus(source: KnowledgeSource): 'open' | 'updated' {
     : 'open';
 }
 
+type LeadFilterMode = 'all' | 'open' | 'archived' | 'starred' | 'not_starred';
+
+function formatLeadRelativeTime(createdAtMs?: number, fallback?: string): string {
+  if (!createdAtMs || !Number.isFinite(createdAtMs)) {
+    return fallback || 'Just now';
+  }
+  const diffSec = Math.max(0, Math.floor((Date.now() - createdAtMs) / 1000));
+  if (diffSec < 60) return 'just now';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins} minute${mins === 1 ? '' : 's'} ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} day${days === 1 ? '' : 's'} ago`;
+  return new Date(createdAtMs).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+function formatLeadFullTimestamp(createdAtMs?: number, fallback?: string): string {
+  if (!createdAtMs || !Number.isFinite(createdAtMs)) {
+    return fallback || 'Just now';
+  }
+  return new Date(createdAtMs).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+function getLeadAvatarInitials(name?: string): string {
+  const clean = (name || '').trim();
+  if (!clean) return 'V';
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return (parts[0][0] || 'V').toUpperCase();
+  return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase() || 'V';
+}
+
 const INSTALL_ORIGIN =
   process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
   'https://new-cadence-gamma.vercel.app';
@@ -216,6 +273,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     toggleAgentStatus,
     updateAgent,
     updateLeadStatus,
+    updateLead,
+    deleteLead,
     deleteAgent,
     addWebsiteOrTextKnowledge,
     updateKnowledgeSource,
@@ -281,6 +340,9 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const [copiedDashKey, setCopiedDashKey] = useState<'id' | 'embed' | null>(null);
   const appOrigin = INSTALL_ORIGIN;
   const [pagesInfoOpen, setPagesInfoOpen] = useState(false);
+  const [appearanceDraft, setAppearanceDraft] = useState<
+    (Partial<ChatbotWidgetConfig> & { name?: string; welcomeMessage?: string }) | null
+  >(null);
   const [textDraftState, setTextDraftState] = useState<{
     key: string;
     value: string;
@@ -313,6 +375,13 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     'overview' | 'settings' | 'human-support'
   >('overview');
   const [leadsSearch, setLeadsSearch] = useState('');
+  const [leadFilter, setLeadFilter] = useState<LeadFilterMode>('open');
+  const [leadFilterMenuOpen, setLeadFilterMenuOpen] = useState(false);
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+  const [viewingLead, setViewingLead] = useState<Lead | null>(null);
+  const [leadRowMenuId, setLeadRowMenuId] = useState<string | null>(null);
+  const [deletingLeadTarget, setDeletingLeadTarget] = useState<Lead | null>(null);
+  const [deletingLeadAction, setDeletingLeadAction] = useState(false);
   const [leadSettingsDraft, setLeadSettingsDraft] = useState<{
     key: string;
     enabled: boolean;
@@ -394,32 +463,80 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     [agents, agentId]
   );
 
+  const launcherAgent = useMemo(() => {
+    if (!agent) return null;
+    if (activeTab !== 'appearance' || !appearanceDraft) return agent;
+    const { name: draftName, welcomeMessage: draftWelcome, ...draftWidgetFields } =
+      appearanceDraft;
+    return {
+      ...agent,
+      name: draftName || agent.name,
+      welcomeMessage: draftWelcome ?? agent.welcomeMessage,
+      accentColor: draftWidgetFields.brandColor || agent.accentColor,
+      widgetPosition:
+        draftWidgetFields.iconPosition === 'LEFT'
+          ? ('bottom-left' as const)
+          : draftWidgetFields.iconPosition === 'RIGHT'
+            ? ('bottom-right' as const)
+            : agent.widgetPosition,
+      widgetTheme:
+        draftWidgetFields.enableDarkMode !== undefined
+          ? draftWidgetFields.enableDarkMode
+            ? ('dark' as const)
+            : ('light' as const)
+          : agent.widgetTheme,
+      widgetConfig: {
+        ...agent.widgetConfig,
+        ...draftWidgetFields,
+      },
+    };
+  }, [agent, activeTab, appearanceDraft]);
+
   const agentCalls = useMemo(
     () => calls.filter((c) => c.agentId === agentId),
     [calls, agentId]
   );
 
   const agentLeads = useMemo(
-    () => leads.filter((l) => l.agentId === agentId),
+    () =>
+      leads
+        .filter((l) => l.agentId === agentId)
+        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)),
     [leads, agentId]
+  );
+
+  const leadFilterCounts = useMemo(
+    () => ({
+      all: agentLeads.length,
+      open: agentLeads.filter((l) => !l.archived).length,
+      archived: agentLeads.filter((l) => Boolean(l.archived)).length,
+      starred: agentLeads.filter((l) => Boolean(l.starred)).length,
+      not_starred: agentLeads.filter((l) => !l.starred).length,
+    }),
+    [agentLeads]
   );
 
   const filteredLeads = useMemo(() => {
     const q = leadsSearch.trim().toLowerCase();
-    if (!q) return agentLeads;
-    return agentLeads.filter((lead) =>
-      [
+    return agentLeads.filter((lead) => {
+      if (leadFilter === 'open' && lead.archived) return false;
+      if (leadFilter === 'archived' && !lead.archived) return false;
+      if (leadFilter === 'starred' && !lead.starred) return false;
+      if (leadFilter === 'not_starred' && lead.starred) return false;
+      if (!q) return true;
+      return [
         lead.visitorName,
         lead.visitorEmail,
         lead.visitorPhone,
+        lead.company,
         lead.inquirySummary,
         lead.sourcePageUrl,
         lead.status,
       ]
         .filter(Boolean)
-        .some((val) => String(val).toLowerCase().includes(q))
-    );
-  }, [agentLeads, leadsSearch]);
+        .some((val) => String(val).toLowerCase().includes(q));
+    });
+  }, [agentLeads, leadsSearch, leadFilter]);
 
   const defaultOwnerEmail =
     user?.email || firebaseUser?.email || '';
@@ -467,7 +584,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
           phoneField: lc?.phoneField ?? ('off' as const),
           preChatCollect: lc?.preChatCollect ?? ('DO_NOT_COLLECT' as const),
           industryTemplate: lc?.industryTemplate ?? 'custom',
-          trigger: lc?.trigger ?? ('after_x_messages' as const),
+          trigger: lc?.trigger ?? ('intent' as const),
           messageCountTrigger: lc?.messageCountTrigger ?? 1,
           customTriggerKeywords: lc?.customTriggerKeywords ?? '',
           customFields: deduplicateCustomFields(lc?.customFields ?? []),
@@ -1295,6 +1412,177 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     } finally {
       setSavingLeadsConfig(false);
     }
+  };
+
+  const leadFilterLabelMap: Record<LeadFilterMode, string> = {
+    all: 'All',
+    open: 'Open',
+    archived: 'Archived',
+    starred: 'Starred',
+    not_starred: 'Not Starred',
+  };
+
+  const handleExportLeadsCsv = () => {
+    const sourceRows =
+      selectedLeadIds.length > 0
+        ? filteredLeads.filter((l) => selectedLeadIds.includes(l.id))
+        : filteredLeads;
+    if (sourceRows.length === 0) return;
+    const escCsv = (val: unknown) =>
+      `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvLines = [
+      [
+        'Name',
+        'Email',
+        'Phone',
+        'Company',
+        'Status',
+        'Starred',
+        'Archived',
+        'Summary',
+        'Source URL',
+        'Captured At',
+      ].join(','),
+      ...sourceRows.map((lead) =>
+        [
+          escCsv(lead.visitorName),
+          escCsv(lead.visitorEmail),
+          escCsv(lead.visitorPhone || ''),
+          escCsv(lead.company || ''),
+          escCsv(lead.status),
+          escCsv(lead.starred ? 'Yes' : 'No'),
+          escCsv(lead.archived ? 'Yes' : 'No'),
+          escCsv(lead.inquirySummary || ''),
+          escCsv(lead.sourcePageUrl || ''),
+          escCsv(formatLeadFullTimestamp(lead.createdAtMs, lead.createdAt)),
+        ].join(',')
+      ),
+    ];
+    const blob = new Blob([csvLines.join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const safeName = (agent?.name || 'chatbot')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-');
+    link.download = `${safeName}-leads.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    pushToast({
+      title: 'Leads CSV exported',
+      description: `Downloaded ${sourceRows.length} lead${sourceRows.length === 1 ? '' : 's'}.`,
+      variant: 'success',
+    });
+  };
+
+  const handleToggleLeadStar = async (lead: Lead) => {
+    const nextStarred = !lead.starred;
+    try {
+      await updateLead(lead.id, { starred: nextStarred });
+      if (viewingLead?.id === lead.id) {
+        setViewingLead({ ...viewingLead, starred: nextStarred });
+      }
+      pushToast({
+        title: nextStarred ? 'Marked as important' : 'Removed important mark',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Update failed',
+        description: err instanceof Error ? err.message : 'Unable to update lead.',
+        variant: 'error',
+      });
+    }
+  };
+
+  const handleToggleLeadArchive = async (lead: Lead) => {
+    const nextArchived = !lead.archived;
+    try {
+      await updateLead(lead.id, { archived: nextArchived });
+      if (viewingLead?.id === lead.id) {
+        setViewingLead({ ...viewingLead, archived: nextArchived });
+      }
+      setSelectedLeadIds((prev) => prev.filter((id) => id !== lead.id));
+      pushToast({
+        title: nextArchived ? 'Lead archived' : 'Lead reopened',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Update failed',
+        description: err instanceof Error ? err.message : 'Unable to update lead.',
+        variant: 'error',
+      });
+    }
+  };
+
+  const handleConfirmDeleteLead = async () => {
+    if (!deletingLeadTarget || deletingLeadAction) return;
+    setDeletingLeadAction(true);
+    try {
+      await deleteLead(deletingLeadTarget.id);
+      setSelectedLeadIds((prev) =>
+        prev.filter((id) => id !== deletingLeadTarget.id)
+      );
+      if (viewingLead?.id === deletingLeadTarget.id) {
+        setViewingLead(null);
+      }
+      setDeletingLeadTarget(null);
+      pushToast({
+        title: 'Lead deleted',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Delete failed',
+        description: err instanceof Error ? err.message : 'Unable to delete lead.',
+        variant: 'error',
+      });
+    } finally {
+      setDeletingLeadAction(false);
+    }
+  };
+
+  const handleShowLeadConversations = (lead: Lead) => {
+    setLeadRowMenuId(null);
+    setViewingLead(null);
+    const emailLower = (lead.visitorEmail || '').trim().toLowerCase();
+    const nameLower = (lead.visitorName || '').trim().toLowerCase();
+    const matchedCall =
+      (lead.sessionId
+        ? agentCalls.find((c) => c.id === lead.sessionId)
+        : undefined) ||
+      agentCalls.find((c) => {
+        const transcriptLower = (c.transcript || '').toLowerCase();
+        const callerLower = (c.callerName || '').toLowerCase();
+        return (
+          (emailLower &&
+            emailLower !== 'anonymous@visitor.local' &&
+            (transcriptLower.includes(emailLower) || callerLower.includes(emailLower))) ||
+          (nameLower &&
+            nameLower !== 'anonymous visitor' &&
+            (callerLower.includes(nameLower) || transcriptLower.includes(nameLower)))
+        );
+      }) ||
+      null;
+
+    setChatHistoryTab('All');
+    if (matchedCall) {
+      setChatSearch('');
+      setSelectedCall(matchedCall);
+    } else {
+      setSelectedCall(null);
+      setChatSearch(
+        lead.visitorEmail && lead.visitorEmail !== 'anonymous@visitor.local'
+          ? lead.visitorEmail
+          : lead.visitorName
+      );
+    }
+    handleSelectTab('logs');
   };
 
   const accountEmail = user?.email || firebaseUser?.email || 'Workspace';
@@ -6683,128 +6971,489 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
                     <div className={activeTab === 'human-support' ? '' : 'mt-6'}>
                       {activeTab === 'leads' && leadsSubTab === 'overview' && (
-                        <div className="flex-1 overflow-y-auto">
-                          <div className="sticky z-[10] bg-white top-0 px-4 py-6 sm:px-6 sm:py-8">
-                            <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-                              <div className="flex items-center gap-3">
-                                <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
-                                  Leads ({filteredLeads.length})
-                                </h1>
-                              </div>
-                              <div className="flex items-center justify-end gap-3">
-                                <label htmlFor="leads-search" className="sr-only">
-                                  Search leads
-                                </label>
-                                <div className="relative">
-                                  <div className="pointer-events-none absolute flex items-center inset-y-0 left-0 pl-3">
-                                    <svg
-                                      aria-hidden="true"
-                                      className="h-5 w-5 text-gray-400"
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      fill="currentColor"
-                                      viewBox="0 0 256 256"
-                                    >
-                                      <path d="M232.49,215.51,185,168a92.12,92.12,0,1,0-17,17l47.53,47.54a12,12,0,0,0,17-17ZM44,112a68,68,0,1,1,68,68A68.07,68.07,0,0,1,44,112Z" />
-                                    </svg>
-                                  </div>
-                                  <input
-                                    id="leads-search"
-                                    type="search"
-                                    placeholder="Search leads..."
-                                    value={leadsSearch}
-                                    onChange={(e) => setLeadsSearch(e.target.value)}
-                                    className="block w-full appearance-none bg-white text-sm text-gray-900 caret-blue-600 rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-600 focus:border-blue-600"
-                                    aria-label="Search"
+                        <div className="space-y-6">
+                          {/* Header row with count, search, export */}
+                          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                            <div className="flex items-center gap-3">
+                              <h2 className="text-xl font-bold text-gray-900 sm:text-2xl">
+                                Leads ({filteredLeads.length})
+                              </h2>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-end gap-3">
+                              <label htmlFor="leads-search" className="sr-only">
+                                Search leads
+                              </label>
+                              <div className="relative flex-1 sm:flex-initial">
+                                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                                  <Search
+                                    aria-hidden="true"
+                                    className="h-4 w-4 text-gray-400"
                                   />
                                 </div>
+                                <input
+                                  id="leads-search"
+                                  type="search"
+                                  placeholder="Search leads..."
+                                  value={leadsSearch}
+                                  onChange={(e) => setLeadsSearch(e.target.value)}
+                                  className="block w-full appearance-none rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 caret-blue-600 placeholder:text-gray-500 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 sm:w-64"
+                                  aria-label="Search leads"
+                                />
                               </div>
+                              <button
+                                type="button"
+                                onClick={handleExportLeadsCsv}
+                                disabled={filteredLeads.length === 0}
+                                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 shadow-xs transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <Download className="h-4 w-4 text-gray-500" />
+                                <span>Export CSV</span>
+                              </button>
                             </div>
                           </div>
+
+                          {/* Filter controls & Clear Filters */}
+                          {agentLeads.length > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex flex-wrap items-center gap-2.5">
+                                <div className="relative">
+                                  <button
+                                    type="button"
+                                    aria-haspopup="menu"
+                                    aria-expanded={leadFilterMenuOpen}
+                                    onClick={() =>
+                                      setLeadFilterMenuOpen((prev) => !prev)
+                                    }
+                                    className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-xs transition-colors hover:bg-gray-50"
+                                  >
+                                    <Filter className="h-3.5 w-3.5 text-gray-500" />
+                                    <span>
+                                      {leadFilterLabelMap[leadFilter]} (
+                                      {leadFilterCounts[leadFilter]})
+                                    </span>
+                                    <ChevronDown className="h-4 w-4 text-gray-400" />
+                                  </button>
+
+                                  {leadFilterMenuOpen && (
+                                    <>
+                                      <div
+                                        className="fixed inset-0 z-20"
+                                        onClick={() => setLeadFilterMenuOpen(false)}
+                                        aria-hidden="true"
+                                      />
+                                      <div
+                                        role="menu"
+                                        className="absolute left-0 z-30 mt-1.5 w-48 rounded-xl border border-gray-200 bg-white p-1 shadow-lg"
+                                      >
+                                        {(
+                                          [
+                                            'all',
+                                            'open',
+                                            'archived',
+                                            'starred',
+                                            'not_starred',
+                                          ] as const
+                                        ).map((mode) => (
+                                          <button
+                                            key={mode}
+                                            type="button"
+                                            role="menuitem"
+                                            onClick={() => {
+                                              setLeadFilter(mode);
+                                              setSelectedLeadIds([]);
+                                              setLeadFilterMenuOpen(false);
+                                            }}
+                                            className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                                              leadFilter === mode
+                                                ? 'bg-blue-50 font-semibold text-blue-700'
+                                                : 'text-gray-700 hover:bg-gray-50'
+                                            }`}
+                                          >
+                                            <span>{leadFilterLabelMap[mode]}</span>
+                                            <span className="text-xs text-gray-400">
+                                              {leadFilterCounts[mode]}
+                                            </span>
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+
+                                {(leadFilter !== 'all' || leadsSearch.trim() !== '') && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setLeadFilter('all');
+                                      setLeadsSearch('');
+                                      setSelectedLeadIds([]);
+                                    }}
+                                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                    <span>Clear Filters</span>
+                                  </button>
+                                )}
+                              </div>
+
+                              {selectedLeadIds.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-xs font-medium text-gray-500">
+                                    {selectedLeadIds.length} selected
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const ids = [...selectedLeadIds];
+                                      const shouldArchive = leadFilter !== 'archived';
+                                      await Promise.all(
+                                        ids.map((id) =>
+                                          updateLead(id, { archived: shouldArchive }).catch(
+                                            () => {}
+                                          )
+                                        )
+                                      );
+                                      setSelectedLeadIds([]);
+                                      pushToast({
+                                        title: shouldArchive
+                                          ? `${ids.length} lead${ids.length === 1 ? '' : 's'} archived`
+                                          : `${ids.length} lead${ids.length === 1 ? '' : 's'} reopened`,
+                                        variant: 'success',
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                  >
+                                    <Archive className="h-3.5 w-3.5" />
+                                    <span>
+                                      {leadFilter === 'archived'
+                                        ? 'Unarchive'
+                                        : 'Archive'}
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const ids = [...selectedLeadIds];
+                                      await Promise.all(
+                                        ids.map((id) => deleteLead(id).catch(() => {}))
+                                      );
+                                      setSelectedLeadIds([]);
+                                      pushToast({
+                                        title: `Deleted ${ids.length} lead${ids.length === 1 ? '' : 's'}`,
+                                        variant: 'success',
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    <span>Delete</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
 
                           {filteredLeads.length === 0 ? (
                             <div className="flex items-center justify-center py-16 lg:p-24">
                               <div className="w-full max-w-xs text-center">
                                 <Image
-                                  className="h-auto w-64 mx-auto"
+                                  className="mx-auto h-auto w-64"
                                   src="https://b-cdn.sitegpt.ai/images/illustration-no-contacts.svg"
                                   alt=""
                                   width={256}
                                   height={256}
                                   referrerPolicy="no-referrer"
                                 />
-                                <p className="text-lg font-semibold text-gray-900 mt-4">
+                                <p className="mt-4 text-lg font-semibold text-gray-900">
                                   {agentLeads.length === 0
                                     ? 'There are no leads yet!'
                                     : 'No matching leads found'}
                                 </p>
-                                <p className="text-sm font-normal text-gray-600 mt-1">
+                                <p className="mt-1 text-sm font-normal text-gray-600">
                                   {agentLeads.length === 0
                                     ? 'Your registered users list will be displayed here.'
-                                    : 'Try adjusting your search query.'}
+                                    : 'Try adjusting your search or filter settings.'}
                                 </p>
+                                {agentLeads.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setLeadFilter('all');
+                                      setLeadsSearch('');
+                                    }}
+                                    className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                  >
+                                    Show all leads ({agentLeads.length})
+                                  </button>
+                                )}
                               </div>
                             </div>
                           ) : (
-                            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
-                              <div className="overflow-x-auto">
-                                <table className="w-full text-left text-sm">
-                                  <thead>
-                                    <tr className="border-b border-gray-200 bg-gray-50 text-xs font-medium text-gray-500">
-                                      <th className="px-4 py-3">Visitor</th>
-                                      <th className="px-4 py-3">Summary</th>
-                                      <th className="px-4 py-3">Status</th>
-                                      <th className="px-4 py-3 text-right">
-                                        Captured
-                                      </th>
-                                    </tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-gray-200">
-                                    {filteredLeads.map((lead) => (
-                                      <tr key={lead.id}>
-                                        <td className="px-4 py-3">
-                                          <p className="font-medium text-gray-900">
-                                            {lead.visitorName}
-                                          </p>
-                                          <p className="text-xs text-gray-500">
-                                            {lead.visitorEmail}
-                                            {lead.visitorPhone
-                                              ? ` · ${lead.visitorPhone}`
-                                              : ''}
-                                          </p>
+                            <div className="overflow-visible rounded-xl border border-gray-200 bg-white shadow-xs">
+                              <table className="min-w-full divide-y divide-gray-200">
+                                <thead className="bg-gray-50">
+                                  <tr>
+                                    <th
+                                      scope="col"
+                                      className="w-12 py-3.5 pl-4 pr-2 sm:pl-6"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        aria-label="Select all leads"
+                                        checked={
+                                          filteredLeads.length > 0 &&
+                                          filteredLeads.every((l) =>
+                                            selectedLeadIds.includes(l.id)
+                                          )
+                                        }
+                                        onChange={(e) => {
+                                          if (e.target.checked) {
+                                            setSelectedLeadIds(
+                                              filteredLeads.map((l) => l.id)
+                                            );
+                                          } else {
+                                            setSelectedLeadIds([]);
+                                          }
+                                        }}
+                                        className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600"
+                                      />
+                                    </th>
+                                    <th
+                                      scope="col"
+                                      className="py-3.5 pl-2 pr-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500"
+                                    >
+                                      Name
+                                    </th>
+                                    <th
+                                      scope="col"
+                                      className="px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500"
+                                    >
+                                      Captured At
+                                    </th>
+                                    <th
+                                      scope="col"
+                                      className="relative py-3.5 pl-3 pr-4 sm:pr-6"
+                                    >
+                                      <span className="sr-only">Actions</span>
+                                    </th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-200 bg-white">
+                                  {filteredLeads.map((lead) => {
+                                    const isSelected = selectedLeadIds.includes(
+                                      lead.id
+                                    );
+                                    const menuOpen = leadRowMenuId === lead.id;
+                                    return (
+                                      <tr
+                                        key={lead.id}
+                                        className={`transition-colors hover:bg-gray-50/75 ${
+                                          isSelected ? 'bg-blue-50/35' : ''
+                                        }`}
+                                      >
+                                        <td className="w-12 py-4 pl-4 pr-2 sm:pl-6">
+                                          <input
+                                            type="checkbox"
+                                            aria-label={`Select ${lead.visitorName}`}
+                                            checked={isSelected}
+                                            onChange={(e) => {
+                                              if (e.target.checked) {
+                                                setSelectedLeadIds((prev) =>
+                                                  Array.from(
+                                                    new Set([...prev, lead.id])
+                                                  )
+                                                );
+                                              } else {
+                                                setSelectedLeadIds((prev) =>
+                                                  prev.filter(
+                                                    (id) => id !== lead.id
+                                                  )
+                                                );
+                                              }
+                                            }}
+                                            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600"
+                                          />
                                         </td>
-                                        <td className="px-4 py-3 text-xs text-gray-600">
-                                          {lead.inquirySummary ||
-                                            lead.sourcePageUrl ||
-                                            '—'}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                          <select
-                                            value={lead.status}
-                                            onChange={(e) =>
-                                              updateLeadStatus(
-                                                lead.id,
-                                                e.target.value as LeadStatus
-                                              )
-                                            }
-                                            className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-800 focus:border-blue-500 focus:outline-none"
+
+                                        <td className="py-4 pl-2 pr-3">
+                                          <button
+                                            type="button"
+                                            onClick={() => setViewingLead(lead)}
+                                            className="flex items-center gap-3.5 text-left focus:outline-none"
                                           >
-                                            <option value="New">New</option>
-                                            <option value="Contacted">
-                                              Contacted
-                                            </option>
-                                            <option value="Qualified">
-                                              Qualified
-                                            </option>
-                                          </select>
+                                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-lg font-bold text-blue-600">
+                                              {getLeadAvatarInitials(
+                                                lead.visitorName
+                                              )}
+                                            </div>
+                                            <div className="min-w-0">
+                                              <p className="truncate text-base font-medium text-gray-900">
+                                                {lead.visitorName}
+                                              </p>
+                                              <p className="mt-px truncate text-sm text-gray-600">
+                                                {lead.visitorEmail}
+                                              </p>
+                                            </div>
+                                          </button>
                                         </td>
-                                        <td className="px-4 py-3 text-right text-xs text-gray-500">
-                                          {lead.createdAt}
+
+                                        <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-600">
+                                          <time
+                                            dateTime={
+                                              lead.createdAtMs
+                                                ? new Date(
+                                                    lead.createdAtMs
+                                                  ).toISOString()
+                                                : undefined
+                                            }
+                                            title={formatLeadFullTimestamp(
+                                              lead.createdAtMs,
+                                              lead.createdAt
+                                            )}
+                                          >
+                                            {formatLeadRelativeTime(
+                                              lead.createdAtMs,
+                                              lead.createdAt
+                                            )}
+                                          </time>
+                                        </td>
+
+                                        <td className="whitespace-nowrap py-4 pl-3 pr-4 text-right sm:pr-6">
+                                          <div className="inline-flex items-center justify-end gap-1">
+                                            <button
+                                              type="button"
+                                              title="View Details"
+                                              aria-label="View Details"
+                                              onClick={() => setViewingLead(lead)}
+                                              className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+                                            >
+                                              <Eye className="h-4 w-4" />
+                                            </button>
+
+                                            <button
+                                              type="button"
+                                              title={
+                                                lead.starred
+                                                  ? 'Unmark Important'
+                                                  : 'Mark as Important'
+                                              }
+                                              aria-label="Mark as Important"
+                                              onClick={() =>
+                                                void handleToggleLeadStar(lead)
+                                              }
+                                              className={`rounded-lg p-2 transition-colors hover:bg-gray-100 ${
+                                                lead.starred
+                                                  ? 'text-amber-500 hover:text-amber-600'
+                                                  : 'text-gray-400 hover:text-gray-700'
+                                              }`}
+                                            >
+                                              <Star
+                                                className={`h-4 w-4 ${
+                                                  lead.starred ? 'fill-amber-400' : ''
+                                                }`}
+                                              />
+                                            </button>
+
+                                            <button
+                                              type="button"
+                                              title={
+                                                lead.archived
+                                                  ? 'Unarchive'
+                                                  : 'Mark as Archived'
+                                              }
+                                              aria-label="Mark as Archived"
+                                              onClick={() =>
+                                                void handleToggleLeadArchive(lead)
+                                              }
+                                              className={`rounded-lg p-2 transition-colors hover:bg-gray-100 ${
+                                                lead.archived
+                                                  ? 'text-blue-600 hover:text-blue-700'
+                                                  : 'text-gray-400 hover:text-gray-700'
+                                              }`}
+                                            >
+                                              <Archive className="h-4 w-4" />
+                                            </button>
+
+                                            <button
+                                              type="button"
+                                              title="Delete"
+                                              aria-label="Delete"
+                                              onClick={() =>
+                                                setDeletingLeadTarget(lead)
+                                              }
+                                              className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                                            >
+                                              <Trash2 className="h-4 w-4" />
+                                            </button>
+
+                                            <div className="relative">
+                                              <button
+                                                type="button"
+                                                title="More Options"
+                                                aria-label="More Options"
+                                                aria-haspopup="menu"
+                                                aria-expanded={menuOpen}
+                                                onClick={() =>
+                                                  setLeadRowMenuId((prev) =>
+                                                    prev === lead.id ? null : lead.id
+                                                  )
+                                                }
+                                                className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+                                              >
+                                                <MoreHorizontal className="h-4 w-4" />
+                                              </button>
+
+                                              {menuOpen && (
+                                                <>
+                                                  <div
+                                                    className="fixed inset-0 z-20"
+                                                    onClick={() =>
+                                                      setLeadRowMenuId(null)
+                                                    }
+                                                    aria-hidden="true"
+                                                  />
+                                                  <div
+                                                    role="menu"
+                                                    className="absolute right-0 z-30 mt-1 w-48 rounded-xl border border-gray-200 bg-white p-1 text-left shadow-lg"
+                                                  >
+                                                    <button
+                                                      type="button"
+                                                      role="menuitem"
+                                                      onClick={() =>
+                                                        handleShowLeadConversations(
+                                                          lead
+                                                        )
+                                                      }
+                                                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
+                                                    >
+                                                      <MessageSquare className="h-4 w-4 text-gray-500" />
+                                                      <span>
+                                                        Show Conversations
+                                                      </span>
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      role="menuitem"
+                                                      onClick={() => {
+                                                        setLeadRowMenuId(null);
+                                                        setViewingLead(lead);
+                                                      }}
+                                                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
+                                                    >
+                                                      <Eye className="h-4 w-4 text-gray-500" />
+                                                      <span>View Details</span>
+                                                    </button>
+                                                  </div>
+                                                </>
+                                              )}
+                                            </div>
+                                          </div>
                                         </td>
                                       </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
                             </div>
                           )}
                         </div>
@@ -7358,19 +8007,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   }
                                   className="inline-flex shrink-0 items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-sm font-medium text-white shadow-sm transition-all duration-200 rounded-lg px-4 py-2 hover:from-blue-700 hover:to-indigo-700 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
                                 >
-                                  <svg
-                                    className="h-4 w-4"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                  >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      strokeWidth={2}
-                                      d="M12 4v16m8-8H4"
-                                    />
-                                  </svg>
+                                  <Plus className="h-4 w-4" aria-hidden="true" />
                                   Add Field
                                 </button>
                               </div>
@@ -7608,13 +8245,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                           </div>
 
                           {/* Optional Booking Integration */}
-                          <div
-                            className={`bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 ${
-                              effectiveLeadSettings.enabled
-                                ? 'hover:shadow-md'
-                                : 'pointer-events-none opacity-50'
-                            }`}
-                          >
+                          <div className="bg-white shadow-sm transition-all duration-200 mb-6 rounded-xl border border-gray-200 p-6 hover:shadow-md">
                             <div className="mb-6">
                               <h2 className="flex items-center gap-3 text-lg font-semibold text-gray-900">
                                 <span className="text-2xl">📅</span>Optional Booking Integration
@@ -7642,7 +8273,6 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                       id="bookingEnabledSwitch"
                                       type="checkbox"
                                       name="bookingEnabledSwitch"
-                                      disabled={!effectiveLeadSettings.enabled}
                                       checked={effectiveLeadSettings.bookingEnabled}
                                       onChange={(e) =>
                                         setLeadSettingsDraft({
@@ -7650,7 +8280,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                           bookingEnabled: e.target.checked,
                                         })
                                       }
-                                      className="peer sr-only opacity-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                      className="peer sr-only opacity-0"
                                       aria-label="Enable booking integration"
                                     />
                                     <label
@@ -7675,12 +8305,11 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 </div>
                                 <div className="mt-2">
                                   <input
-                                    className="disabled:cursor-not-allowed disabled:opacity-50 block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600"
+                                    className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600"
                                     name="bookingLink"
                                     id="bookingLink"
                                     aria-label="Booking System URL"
                                     type="url"
-                                    disabled={!effectiveLeadSettings.enabled}
                                     value={effectiveLeadSettings.bookingLink}
                                     onChange={(e) =>
                                       setLeadSettingsDraft({
@@ -8744,6 +9373,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     agent={agent}
                     onRequestDelete={() => setConfirmDeleteOpen(true)}
                     forcedSubTab="appearance"
+                    onAppearanceDraftChange={setAppearanceDraft}
                   />
                 )}
 
@@ -8807,8 +9437,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
       </div>
 
       {/* Floating Bottom-Right Interactive Chatbot Launcher */}
-      {agent && activeTab !== 'logs' && (
-        <FloatingChatbotLauncher key={agent.id} agent={agent} />
+      {launcherAgent && activeTab !== 'logs' && (
+        <FloatingChatbotLauncher key={launcherAgent.id} agent={launcherAgent} />
       )}
 
       <ConfirmDialog
@@ -9062,6 +9692,226 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
           </div>
         </div>
       )}
+
+      {viewingLead && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="lead-details-title"
+          onClick={() => setViewingLead(null)}
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-gray-200 px-6 py-5">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-lg font-bold text-blue-600">
+                  {getLeadAvatarInitials(viewingLead.visitorName)}
+                </div>
+                <div className="min-w-0">
+                  <h3
+                    id="lead-details-title"
+                    className="truncate text-lg font-semibold text-gray-900"
+                  >
+                    {viewingLead.visitorName}
+                  </h3>
+                  <p className="truncate text-sm text-gray-600">
+                    {viewingLead.visitorEmail}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingLead(null)}
+                aria-label="Close lead details"
+                className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 px-6 py-5 text-sm">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                    <Mail className="h-3.5 w-3.5" />
+                    Email
+                  </p>
+                  <p className="mt-1 truncate font-medium text-gray-900">
+                    {viewingLead.visitorEmail || '—'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                    <Phone className="h-3.5 w-3.5" />
+                    Phone
+                  </p>
+                  <p className="mt-1 truncate font-medium text-gray-900">
+                    {viewingLead.visitorPhone || '—'}
+                  </p>
+                </div>
+
+                {viewingLead.company && (
+                  <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                      <Building2 className="h-3.5 w-3.5" />
+                      Company
+                    </p>
+                    <p className="mt-1 truncate font-medium text-gray-900">
+                      {viewingLead.company}
+                    </p>
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                    <Calendar className="h-3.5 w-3.5" />
+                    Captured At
+                  </p>
+                  <p className="mt-1 font-medium text-gray-900">
+                    {formatLeadFullTimestamp(
+                      viewingLead.createdAtMs,
+                      viewingLead.createdAt
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="viewing-lead-status"
+                  className="block text-xs font-medium text-gray-500"
+                >
+                  Lead Status
+                </label>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <select
+                    id="viewing-lead-status"
+                    value={viewingLead.status}
+                    onChange={async (e) => {
+                      const nextStatus = e.target.value as LeadStatus;
+                      setViewingLead({ ...viewingLead, status: nextStatus });
+                      await updateLeadStatus(viewingLead.id, nextStatus).catch(
+                        () => {}
+                      );
+                    }}
+                    className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  >
+                    <option value="New">New</option>
+                    <option value="Contacted">Contacted</option>
+                    <option value="Qualified">Qualified</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleLeadStar(viewingLead)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      viewingLead.starred
+                        ? 'border-amber-200 bg-amber-50 text-amber-700'
+                        : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Star
+                      className={`h-3.5 w-3.5 ${
+                        viewingLead.starred ? 'fill-amber-400 text-amber-500' : ''
+                      }`}
+                    />
+                    <span>{viewingLead.starred ? 'Important' : 'Star'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleLeadArchive(viewingLead)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      viewingLead.archived
+                        ? 'border-blue-200 bg-blue-50 text-blue-700'
+                        : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Archive className="h-3.5 w-3.5" />
+                    <span>{viewingLead.archived ? 'Archived' : 'Archive'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {viewingLead.inquirySummary && (
+                <div className="rounded-xl border border-gray-200 bg-gray-50 p-3.5">
+                  <p className="text-xs font-medium text-gray-500">
+                    Submitted Details &amp; Summary
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-gray-800">
+                    {viewingLead.inquirySummary}
+                  </p>
+                </div>
+              )}
+
+              {viewingLead.sourcePageUrl && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2 text-xs text-gray-600">
+                    <Globe className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                    <span className="truncate">{viewingLead.sourcePageUrl}</span>
+                  </div>
+                  <a
+                    href={viewingLead.sourcePageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
+                  >
+                    <span>Open</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-6 py-3.5">
+              <button
+                type="button"
+                onClick={() => handleShowLeadConversations(viewingLead)}
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 shadow-xs transition-colors hover:bg-gray-50"
+              >
+                <MessageSquare className="h-4 w-4 text-gray-500" />
+                <span>Show Conversations</span>
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingLead;
+                    setViewingLead(null);
+                    setDeletingLeadTarget(target);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3.5 py-2 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewingLead(null)}
+                  className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-500"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deletingLeadTarget)}
+        title="Delete Lead"
+        description={`Are you sure you want to delete ${deletingLeadTarget?.visitorName || 'this lead'}? This action cannot be undone.`}
+        confirmLabel="Delete Lead"
+        destructive
+        loading={deletingLeadAction}
+        onCancel={() => {
+          if (!deletingLeadAction) setDeletingLeadTarget(null);
+        }}
+        onConfirm={() => void handleConfirmDeleteLead()}
+      />
     </div>
   );
 }
