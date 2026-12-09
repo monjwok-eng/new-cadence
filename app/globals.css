@@ -41,10 +41,10 @@
   background-color: #f4f4f5;
 }
 @utility text-mobile-h2-medium {
-  font-size: clamp(1.75rem, 3.5vw, 2.25rem);
-  line-height: 1.2;
+  font-size: clamp(1.875rem, 7.2vw, 2.35rem);
+  line-height: 1.15;
   font-weight: 500;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.028em;
 }
 @utility text-desktop-h3-medium {
   font-size: clamp(2rem, 3.2vw, 2.75rem);
@@ -77,7 +77,7 @@
   letter-spacing: -0.015em;
 }
 @utility text-desktop-body-m-medium {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
   font-weight: 400;
 }
@@ -110,10 +110,10 @@
   background-color: #0f172a;
 }
 @utility text-mobile-h3-medium {
-  font-size: clamp(1.25rem, 2.5vw, 1.5rem);
-  line-height: 1.25;
+  font-size: clamp(1.375rem, 4.5vw, 1.625rem);
+  line-height: 1.24;
   font-weight: 500;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.022em;
 }
 @utility text-desktop-h5-medium {
   font-size: 1.5rem;
@@ -122,15 +122,15 @@
   letter-spacing: -0.02em;
 }
 @utility text-mobile-body-s-medium {
-  font-size: 0.8125rem;
-  line-height: 1.4;
+  font-size: 0.875rem;
+  line-height: 1.45;
   font-weight: 400;
 }
 @utility text-mobile-h1-medium {
-  font-size: clamp(2.15rem, 5.4vw, 2.65rem);
-  line-height: 1.08;
+  font-size: clamp(2.65rem, 11vw, 3.25rem);
+  line-height: 1.05;
   font-weight: 500;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
 }
 @utility text-desktop-h1-medium {
   font-size: clamp(2.75rem, 4.1vw, 3.65rem);
@@ -139,8 +139,8 @@
   letter-spacing: -0.035em;
 }
 @utility text-desktop-body-l-medium {
-  font-size: 1rem;
-  line-height: 1.5;
+  font-size: 1.0625rem;
+  line-height: 1.48;
   font-weight: 400;
 }
 @utility text-text-paragraph-1-v2 {
@@ -165,13 +165,13 @@
   letter-spacing: -0.01em;
 }
 @utility text-mobile-body-l-medium {
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.5;
-  font-weight: 500;
+  font-weight: 400;
 }
 @utility text-mobile-body-s-strong {
-  font-size: 0.8125rem;
-  line-height: 1.4;
+  font-size: 0.875rem;
+  line-height: 1.45;
   font-weight: 600;
 }
 @utility text-text-heading-description-v2 {

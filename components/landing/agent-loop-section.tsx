@@ -175,7 +175,7 @@ export function AgentLoopSection() {
 
   return (
     <section className="w-full bg-[#09090b] overflow-visible border-y border-white/12">
-      <div className="mx-auto max-w-[1240px] px-6 py-11 lg:px-20 lg:py-20 lg:border-x border-white/12 flex flex-col gap-10 lg:gap-16">
+      <div className="mx-auto max-w-[1240px] px-5 py-12 sm:px-6 lg:px-20 lg:py-20 lg:border-x border-white/12 flex flex-col gap-10 lg:gap-16">
         <div className="flex flex-col items-start gap-8 lg:flex-row lg:items-center lg:gap-16">
           <motion.h2
             initial={{ opacity: 0, y: 16 }}

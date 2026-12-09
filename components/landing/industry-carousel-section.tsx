@@ -437,7 +437,7 @@ export function IndustryCarouselSection() {
       className="w-full bg-bg-surface-v2 overflow-visible border-y lg:border-y-0 border-border-subtle-v2"
     >
       <div className="mx-auto max-w-[1240px] lg:border border-border-subtle-v2 bg-bg-surface-v2">
-        <div className="flex flex-col gap-11 px-6 py-11 lg:gap-16 lg:px-20 lg:py-20">
+        <div className="flex flex-col gap-10 px-5 py-12 sm:px-6 lg:gap-16 lg:px-20 lg:py-20">
           <div className="flex items-end justify-between gap-6">
             <motion.div
               initial={{ opacity: 0, y: 16 }}
@@ -519,7 +519,7 @@ export function IndustryCarouselSection() {
             className="lg:hidden"
           >
             <div
-              className="-mx-6 flex scroll-px-6 gap-3 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="-mx-5 sm:-mx-6 flex scroll-px-5 sm:scroll-px-6 gap-3 overflow-x-auto px-5 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               style={{ scrollSnapType: 'x mandatory' }}
             >
               {INDUSTRIES.map((tile) => (

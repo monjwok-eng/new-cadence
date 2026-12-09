@@ -195,7 +195,7 @@ export function LandingNavbar({
         <nav
           ref={navRef}
           aria-label="Main navigation"
-          className="relative mx-auto flex min-h-[56px] w-full max-w-(--breakpoint-xl) items-center justify-between px-4 py-2 text-[var(--nav-text)] sm:px-6 lg:py-3"
+          className="relative mx-auto flex h-14 w-full max-w-(--breakpoint-xl) items-center justify-between px-5 text-[var(--nav-text)] sm:px-6 lg:h-auto lg:min-h-[60px] lg:py-3"
         >
           <div className="flex items-center gap-4 xl:gap-8">
             {/* Cadence Brand Wordmark matching Dashboard */}
@@ -203,8 +203,8 @@ export function LandingNavbar({
               href="/"
               className="pointer-events-auto inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-black"
             >
-              <CadenceBrandMark className="h-6 w-auto text-blue-600" />
-              <span className="font-display text-[21px] font-bold leading-6 tracking-[-0.03em] text-black">
+              <CadenceBrandMark className="h-[22px] w-auto text-blue-600 lg:h-6" />
+              <span className="font-display text-[20px] font-bold leading-6 tracking-[-0.03em] text-black lg:text-[21px]">
                 Cadence
               </span>
             </Link>
@@ -323,45 +323,39 @@ export function LandingNavbar({
             </div>
           </div>
 
-          {/* Mobile Primary Action + Accessible 44x44px Hamburger Toggle */}
-          <div className="flex items-center gap-2 lg:hidden">
-            <Link
-              href="/signup"
-              className="hidden min-[360px]:inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-[var(--nav-primary-border)] bg-[color:var(--nav-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--nav-primary-text)] shadow-[var(--nav-primary-shadow)] transition-colors hover:bg-[color:var(--nav-primary-hover-bg)]"
-            >
-              Start free trial
-            </Link>
+          {/* Mobile Accessible 44x44px 2-Line Hamburger Toggle */}
+          <div className="flex items-center lg:hidden">
             <button
               type="button"
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               onClick={mobileMenuOpen ? closeMobile : onOpenMobileMenu}
-              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--nav-text)] transition-colors duration-150 hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2"
+              className="-mr-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--nav-text)] transition-colors duration-150 hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2"
             >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
-                  d="M2.5 7.5L21.5 7.5"
+                  d="M3 8.5L21 8.5"
                   stroke="currentColor"
-                  strokeWidth="1.65"
+                  strokeWidth="1.7"
                   strokeLinecap="round"
                   style={{
                     transformOrigin: '12px 12px',
                     transform: mobileMenuOpen
-                      ? 'translateY(4.5px) rotate(45deg)'
+                      ? 'translateY(3.5px) rotate(45deg)'
                       : 'translateY(0) rotate(0deg)',
                     transition: 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)',
                   }}
                 />
                 <path
-                  d="M2.5 16.5L21.5 16.5"
+                  d="M3 15.5L21 15.5"
                   stroke="currentColor"
-                  strokeWidth="1.65"
+                  strokeWidth="1.7"
                   strokeLinecap="round"
                   style={{
                     transformOrigin: '12px 12px',
                     transform: mobileMenuOpen
-                      ? 'translateY(-4.5px) rotate(-45deg)'
+                      ? 'translateY(-3.5px) rotate(-45deg)'
                       : 'translateY(0) rotate(0deg)',
                     transition: 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)',
                   }}
@@ -410,14 +404,14 @@ export function LandingNavbar({
             className="fixed inset-0 z-50 flex flex-col bg-white text-gray-950 lg:hidden"
           >
             {/* Drawer Header aligned with sticky bar */}
-            <div className="flex h-[57px] shrink-0 items-center justify-between border-b border-gray-200 px-4 sm:px-6">
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-gray-200 px-5 sm:px-6">
               <Link
                 href="/"
                 onClick={closeMobile}
                 className="inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap text-gray-950"
               >
-                <CadenceBrandMark className="h-6 w-7 text-blue-600" />
-                <span className="font-display text-[19px] font-bold leading-none tracking-tight text-gray-950">
+                <CadenceBrandMark className="h-[22px] w-auto text-blue-600" />
+                <span className="font-display text-[20px] font-bold leading-none tracking-[-0.03em] text-gray-950">
                   Cadence
                 </span>
               </Link>
@@ -426,7 +420,7 @@ export function LandingNavbar({
                 type="button"
                 onClick={closeMobile}
                 aria-label="Close navigation menu"
-                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-900 transition-colors hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
+                className="-mr-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-900 transition-colors hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
               >
                 <X className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
               </button>
@@ -435,7 +429,7 @@ export function LandingNavbar({
             {/* Scrollable Mobile Navigation Items */}
             <nav
               aria-label="Mobile menu"
-              className="flex-1 overflow-y-auto overscroll-contain px-4 py-2 sm:px-6"
+              className="flex-1 overflow-y-auto overscroll-contain px-5 py-2 sm:px-6"
             >
               <div className="divide-y divide-gray-200/80 border-b border-gray-200/80">
                 {MOBILE_SECTIONS.map((section) => {
@@ -450,7 +444,7 @@ export function LandingNavbar({
                             prev === section.id ? null : section.id
                           )
                         }
-                        className="flex min-h-[52px] w-full cursor-pointer items-center justify-between py-3.5 text-left text-[16px] font-medium text-gray-950 transition-colors active:text-blue-600"
+                        className="flex min-h-[54px] w-full cursor-pointer items-center justify-between py-3.5 text-left text-[17px] font-medium text-gray-950 transition-colors active:text-blue-600"
                       >
                         <span>{section.label}</span>
                         <ChevronDown
@@ -471,10 +465,10 @@ export function LandingNavbar({
                               className="flex min-h-[48px] items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-blue-50/70 active:bg-blue-50"
                             >
                               <div className="min-w-0">
-                                <p className="text-sm font-medium text-gray-900">
+                                <p className="text-[15px] font-medium text-gray-900">
                                   {item.label}
                                 </p>
-                                <p className="mt-0.5 text-xs leading-snug text-gray-500">
+                                <p className="mt-0.5 text-[13px] leading-snug text-gray-500">
                                   {item.description}
                                 </p>
                               </div>
@@ -493,7 +487,7 @@ export function LandingNavbar({
                 <Link
                   href="/#trusted"
                   onClick={closeMobile}
-                  className="flex min-h-[52px] w-full items-center justify-between py-3.5 text-[16px] font-medium text-gray-950 transition-colors hover:text-blue-600"
+                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-blue-600"
                 >
                   <span>Customers</span>
                   <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden="true" />
@@ -502,7 +496,7 @@ export function LandingNavbar({
                 <Link
                   href="/customers/arcadis"
                   onClick={closeMobile}
-                  className="flex min-h-[52px] w-full items-center justify-between py-3.5 text-[16px] font-medium text-gray-950 transition-colors hover:text-blue-600"
+                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-blue-600"
                 >
                   <span>Enterprise</span>
                   <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden="true" />
@@ -511,7 +505,7 @@ export function LandingNavbar({
                 <Link
                   href="/pricing"
                   onClick={closeMobile}
-                  className="flex min-h-[52px] w-full items-center justify-between py-3.5 text-[16px] font-medium text-gray-950 transition-colors hover:text-blue-600"
+                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-blue-600"
                 >
                   <span>Pricing</span>
                   <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden="true" />
@@ -520,27 +514,27 @@ export function LandingNavbar({
             </nav>
 
             {/* Thumb-Zone Bottom CTA Dock */}
-            <div className="shrink-0 border-t border-gray-200 bg-gray-50/80 px-4 pt-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
-              <div className="flex flex-col gap-2.5">
+            <div className="shrink-0 border-t border-gray-200 bg-gray-50/80 px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
+              <div className="flex flex-col gap-3">
                 <Link
                   href="/signup"
                   onClick={closeMobile}
-                  className="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 active:bg-blue-700"
+                  className="flex h-12 w-full items-center justify-center rounded-[10px] bg-blue-600 px-5 text-[15px] font-medium text-white shadow-xs transition-colors hover:bg-blue-700 active:bg-blue-700"
                 >
                   Start free trial
                 </Link>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-3">
                   <Link
                     href="/docs/introduction/quickstart"
                     onClick={closeMobile}
-                    className="flex min-h-[44px] items-center justify-center rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50 active:bg-gray-100"
+                    className="flex h-12 items-center justify-center rounded-[10px] border border-gray-200 bg-white px-4 text-[15px] font-medium text-gray-900 shadow-2xs transition-colors hover:bg-gray-50 active:bg-gray-100"
                   >
                     Get a demo
                   </Link>
                   <Link
                     href="/login"
                     onClick={closeMobile}
-                    className="flex min-h-[44px] items-center justify-center rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50 active:bg-gray-100"
+                    className="flex h-12 items-center justify-center rounded-[10px] border border-gray-200 bg-white px-4 text-[15px] font-medium text-gray-900 shadow-2xs transition-colors hover:bg-gray-50 active:bg-gray-100"
                   >
                     Login
                   </Link>

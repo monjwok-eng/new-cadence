@@ -45,7 +45,7 @@ export function CustomerInteractionSection() {
   return (
     <section className="w-full bg-bg-surface-v2 overflow-visible border-y lg:border-y-0 border-border-subtle-v2">
       <div className="mx-auto max-w-[1240px] lg:border border-border-subtle-v2 bg-bg-surface-v2">
-        <div className="flex flex-col gap-11 px-6 py-11 lg:gap-16 lg:px-20 lg:py-20">
+        <div className="flex flex-col gap-10 px-5 py-12 sm:px-6 lg:gap-16 lg:px-20 lg:py-20">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -154,7 +154,7 @@ export function CustomerInteractionSection() {
             className="border border-gray-200 bg-white flex flex-col lg:flex-row overflow-hidden rounded-2xl shadow-2xs"
           >
             {/* Left Content Area */}
-            <div className="flex flex-col justify-between p-7 sm:p-10 lg:p-12 lg:w-[58%] flex-1 gap-8">
+            <div className="flex flex-col justify-between p-5 sm:p-10 lg:p-12 lg:w-[58%] flex-1 gap-8">
               <div className="flex flex-col gap-5 sm:gap-6">
                 <div className="flex items-baseline gap-2.5">
                   <span className="text-desktop-h4-medium text-blue-600 font-semibold tracking-tight tabular-nums">

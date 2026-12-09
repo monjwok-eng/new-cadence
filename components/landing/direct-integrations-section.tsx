@@ -130,7 +130,7 @@ export function DirectIntegrationsSection() {
       className="w-full overflow-visible border-y border-border-subtle-v2 bg-bg-surface-v2 lg:border-y-0"
     >
       <div className="mx-auto max-w-[1240px] border-border-subtle-v2 bg-bg-surface-v2 lg:border-x lg:border-b">
-        <div className="mx-auto max-w-screen-xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20 xl:py-32">
+        <div className="mx-auto max-w-screen-xl px-5 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20 xl:py-32">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -138,10 +138,10 @@ export function DirectIntegrationsSection() {
             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
             className="mx-auto max-w-xl text-center lg:max-w-3xl"
           >
-            <p className="text-sm font-bold uppercase tracking-wide text-blue-600">
-              Supercharge your chatbot
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-600">
+              Integrations & Channels
             </p>
-            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-gray-900 sm:mt-6 sm:text-4xl lg:text-5xl">
+            <h2 className="mt-3 font-display text-mobile-h2-medium text-gray-900 sm:mt-4 lg:text-desktop-h3-medium">
               <button
                 type="button"
                 onClick={() => setSelectedId('all')}
@@ -156,7 +156,7 @@ export function DirectIntegrationsSection() {
               </button>{' '}
               with your favorite tools
             </h2>
-            <p className="mt-4 text-base text-gray-700 sm:text-lg">
+            <p className="mt-4 text-[16.5px] leading-[1.5] text-gray-600 sm:text-lg">
               With native integrations into platforms like{' '}
               <button
                 type="button"

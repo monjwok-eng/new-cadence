@@ -415,8 +415,8 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
         </div>
 
         {/* Mobile Footer Card + Accordions */}
-        <div className="relative z-10 mx-6 lg:hidden">
-          <div className="border border-border-subtle-v2 border-t-0 bg-bg-surface-raised-v2 p-6">
+        <div className="relative z-10 mx-5 sm:mx-6 lg:hidden">
+          <div className="border border-border-subtle-v2 border-t-0 bg-bg-surface-raised-v2 p-5 sm:p-6">
             <div className="flex flex-col gap-6">
               <Link href="/" className="self-start">
                 <CadenceLogoWordmark />

@@ -95,6 +95,7 @@ export async function POST(
           businessName: widget.businessName,
           personality: widget.personality,
           customInstructions: widget.customInstructions,
+          personaId: widget.widgetConfig?.personaId,
           language: widget.language,
           websiteUrl: widget.websiteUrl,
           fallbackMessage: widget.widgetConfig?.fallbackMessage,

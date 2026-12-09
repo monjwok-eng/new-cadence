@@ -126,9 +126,9 @@ export function TrustedCaseStudiesSection() {
   return (
     <section id="trusted" className="w-full bg-bg-surface-v2 overflow-clip border-y lg:border-y-0 border-border-subtle-v2">
       <div className="mx-auto max-w-[1240px] lg:border border-border-subtle-v2">
-        <div className="flex flex-col gap-10 py-11 lg:gap-16 lg:py-20">
+        <div className="flex flex-col gap-10 py-12 lg:gap-16 lg:py-20">
           {/* Header Row */}
-          <div className="flex items-center justify-between gap-6 px-6 lg:px-20">
+          <div className="flex items-center justify-between gap-6 px-5 sm:px-6 lg:px-20">
             <h2 className="text-mobile-h2-medium text-text-heading-v2 lg:text-desktop-h3-medium text-balance">
               Trusted by 10,000+ brands,<br className="hidden lg:inline" />
               <span className="lg:hidden"> </span>
@@ -273,7 +273,7 @@ export function TrustedCaseStudiesSection() {
           <div className="border-border-subtle-v2 border-t" />
 
           {/* Bottom G2 Rating & Awards Row */}
-          <div className="flex flex-col items-center justify-between gap-10 px-6 py-11 md:flex-row md:items-center md:gap-16 lg:px-20 lg:py-20">
+          <div className="flex flex-col items-center justify-between gap-10 px-5 py-12 sm:px-6 md:flex-row md:items-center md:gap-16 lg:px-20 lg:py-20">
             <div className="flex flex-col gap-6">
               <div>
                 <div className="flex flex-row items-center gap-1.5 justify-center md:justify-start">

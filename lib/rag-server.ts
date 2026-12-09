@@ -698,6 +698,7 @@ export interface GroundedAgentInput {
   businessName: string;
   personality?: string;
   customInstructions?: string;
+  personaId?: string;
   language?: string;
   websiteUrl?: string;
   fallbackMessage?: string;
@@ -708,6 +709,19 @@ export interface GroundedAgentInput {
   bookingEnabled?: boolean;
   bookingLink?: string;
 }
+
+const PERSONA_INSTRUCTIONS_MAP: Record<string, string> = {
+  default: 'Keep responses concise and direct. Answer questions clearly in 1-3 sentences when possible. Avoid long paragraphs or excessive detail unless specifically requested. Be friendly but efficient, focusing on what the user needs to know most.',
+  default_old: 'Maintain a clear, professional, and friendly tone in all responses. Be helpful and precise, using polite language to build trust and ensure users feel supported.',
+  neutral: 'Maintain a neutral tone in all responses, presenting information objectively and factually without expressing personal opinions, emotions, or bias.',
+  professional: 'Adopt a professional and formal tone in all responses, using polished, respectful language suitable for business or academic contexts. Structure answers with clarity, precision, and etiquette.',
+  informative: 'Focus on an informative tone in all responses, prioritizing the delivery of accurate, detailed, and educational content. Explain concepts thoroughly, use examples where helpful.',
+  engaging: 'Use an engaging tone in all responses, drawing the user in with conversational language, questions, or relatable anecdotes to make interactions dynamic and interactive.',
+  inspirational: 'Employ an inspirational tone in all responses, motivating and uplifting the user with positive, encouraging language. Highlight potential, growth, and optimism.',
+  playful: 'Respond in a playful and funny tone, incorporating light-hearted humor, puns, or witty remarks where appropriate to keep things fun and entertaining.',
+  sales_expert: 'Act as a skilled sales professional. Focus on understanding visitor needs, highlighting key benefits, and gently guiding toward taking action (booking demos, requesting quotes, signing up). Use persuasive but non-pushy language.',
+  consultant: 'Position yourself as a trusted advisor and industry expert. Provide valuable insights, ask qualifying questions to understand their business needs, and offer strategic recommendations.',
+};
 
 function resolveEffectiveBrandName(agent: GroundedAgentInput): string {
   if (!isInternalWorkspaceLabel(agent.businessName)) {
@@ -790,6 +804,8 @@ function buildGroundedSystemInstruction(params: {
         agent.websiteUrl ? ` (${agent.websiteUrl})` : ''
       }, trained strictly on the Knowledge Base sources below.`;
 
+  const personaId = agent.personaId || 'default';
+  const personaInstr = PERSONA_INSTRUCTIONS_MAP[personaId] || PERSONA_INSTRUCTIONS_MAP['default'];
   const customInstr = sanitizeLegacyInstructions(agent.customInstructions);
   const safeBookingUrl = agent.bookingEnabled
     ? normalizeSafeBookingUrl(agent.bookingLink)
@@ -808,7 +824,8 @@ function buildGroundedSystemInstruction(params: {
   const systemInstruction = `${identityRule}
 Personality: ${agent.personality || 'Professional'}.
 Primary Language: ${agent.language || 'English (US)'}.
-${customInstr ? `Additional Instructions: ${customInstr}\n` : ''}
+Persona Behavioral Blueprint (${personaId}): ${personaInstr}
+${customInstr ? `Additional Custom Instructions: ${customInstr}\n` : ''}
 CRITICAL KNOWLEDGE-BASE RULES:
 - Keep responses concise (typically 1 to 3 clear sentences), natural, and conversational.
 - STRICT GROUNDING: Answer ONLY using facts, links, services, products, and policies explicitly present in RELEVANT KNOWLEDGE BASE SOURCES below${

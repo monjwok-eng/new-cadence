@@ -2,19 +2,17 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { ChevronDown, LogOut, UserCircle2 } from 'lucide-react';
 import {
-  Bot,
-  ChevronDown,
-  Cpu,
-  CreditCard,
-  LogOut,
-  MessageSquareMore,
-  MessageSquareText,
-  ScrollText,
-  Tag,
-  UserCircle2,
-} from 'lucide-react';
+  PiChatCenteredTextFill,
+  PiChatTextFill,
+  PiCpuDuotone,
+  PiCreditCardDuotone,
+  PiRobotDuotone,
+  PiScrollDuotone,
+  PiUserCircleDuotone,
+} from 'react-icons/pi';
 import { useApp } from '@/components/providers/app-provider';
 
 interface AccountDropdownProps {
@@ -26,9 +24,17 @@ export function AccountDropdown({
   onOpenSupport,
   onOpenFeedback,
 }: AccountDropdownProps) {
+  const pathname = usePathname();
   const router = useRouter();
   const { firebaseUser, user, activeWorkspace, logout } = useApp();
   const [open, setOpen] = useState(false);
+
+  const isRouteActive = (href: string) =>
+    href === '/dashboard'
+      ? pathname === '/dashboard'
+      : href === '/agents'
+        ? pathname === '/agents'
+        : pathname.startsWith(href);
 
   const handleSignOut = async () => {
     setOpen(false);
@@ -74,45 +80,95 @@ export function AccountDropdown({
               )}
             </div>
 
-            <div className="my-1 border-t border-gray-200 pt-1">
+            <div className="my-1 border-t border-gray-200 pt-1 space-y-0.5">
               <Link
                 href="/dashboard"
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                aria-current={isRouteActive('/dashboard') ? 'page' : undefined}
+                className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                  isRouteActive('/dashboard')
+                    ? 'bg-blue-50 text-blue-600'
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`}
               >
-                <Cpu className="h-4 w-4 text-gray-500" />
+                <PiCpuDuotone
+                  aria-hidden={true}
+                  className={`h-5 w-5 shrink-0 ${
+                    isRouteActive('/dashboard') ? 'text-blue-600' : 'text-gray-500'
+                  }`}
+                />
                 Chatbots
               </Link>
               <Link
                 href="/agents"
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                aria-current={isRouteActive('/agents') ? 'page' : undefined}
+                className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                  isRouteActive('/agents')
+                    ? 'bg-blue-50 text-blue-600'
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`}
               >
-                <Bot className="h-4 w-4 text-gray-500" />
+                <PiRobotDuotone
+                  aria-hidden={true}
+                  className={`h-5 w-5 shrink-0 ${
+                    isRouteActive('/agents') ? 'text-blue-600' : 'text-gray-500'
+                  }`}
+                />
                 Agents
               </Link>
               <Link
                 href="/pricing"
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                aria-current={isRouteActive('/pricing') ? 'page' : undefined}
+                className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                  isRouteActive('/pricing')
+                    ? 'bg-blue-50 text-blue-600'
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`}
               >
-                <CreditCard className="h-4 w-4 text-gray-500" />
+                <PiCreditCardDuotone
+                  aria-hidden={true}
+                  className={`h-5 w-5 shrink-0 ${
+                    isRouteActive('/pricing') ? 'text-blue-600' : 'text-gray-500'
+                  }`}
+                />
                 Billing
               </Link>
               <Link
                 href="/analytics"
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                aria-current={isRouteActive('/analytics') ? 'page' : undefined}
+                className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                  isRouteActive('/analytics')
+                    ? 'bg-blue-50 text-blue-600'
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`}
               >
-                <Tag className="h-4 w-4 text-gray-500" />
+                <PiScrollDuotone
+                  aria-hidden={true}
+                  className={`h-5 w-5 shrink-0 ${
+                    isRouteActive('/analytics') ? 'text-blue-600' : 'text-gray-500'
+                  }`}
+                />
                 Plans
               </Link>
               <Link
                 href="/profile"
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                aria-current={isRouteActive('/profile') ? 'page' : undefined}
+                className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                  isRouteActive('/profile')
+                    ? 'bg-blue-50 text-blue-600'
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`}
               >
-                <UserCircle2 className="h-4 w-4 text-gray-500" />
+                <PiUserCircleDuotone
+                  aria-hidden={true}
+                  className={`h-5 w-5 shrink-0 ${
+                    isRouteActive('/profile') ? 'text-blue-600' : 'text-gray-500'
+                  }`}
+                />
                 Profile
               </Link>
               <Link
@@ -120,9 +176,19 @@ export function AccountDropdown({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                aria-current={isRouteActive('/docs') ? 'page' : undefined}
+                className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                  isRouteActive('/docs')
+                    ? 'bg-blue-50 text-blue-600'
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`}
               >
-                <ScrollText className="h-4 w-4 text-gray-500" />
+                <PiScrollDuotone
+                  aria-hidden={true}
+                  className={`h-5 w-5 shrink-0 ${
+                    isRouteActive('/docs') ? 'text-blue-600' : 'text-gray-500'
+                  }`}
+                />
                 Docs
               </Link>
               <button
@@ -133,7 +199,7 @@ export function AccountDropdown({
                 }}
                 className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-50"
               >
-                <MessageSquareText className="h-4 w-4 text-gray-500" />
+                <PiChatCenteredTextFill aria-hidden={true} className="h-5 w-5 shrink-0 text-gray-500" />
                 Support
               </button>
               <button
@@ -144,7 +210,7 @@ export function AccountDropdown({
                 }}
                 className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-50"
               >
-                <MessageSquareMore className="h-4 w-4 text-gray-500" />
+                <PiChatTextFill aria-hidden={true} className="h-5 w-5 shrink-0 text-gray-500" />
                 Feedback
               </button>
             </div>

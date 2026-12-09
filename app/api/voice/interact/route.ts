@@ -50,6 +50,10 @@ export async function POST(req: NextRequest) {
           businessName: String(agentConfig.businessName || 'Business'),
           personality: String(agentConfig.personality || 'Professional'),
           customInstructions: String(agentConfig.customInstructions || ''),
+          personaId:
+            typeof agentConfig?.personaId === 'string' && agentConfig.personaId.trim()
+              ? agentConfig.personaId.trim()
+              : publicWidget?.widgetConfig?.personaId,
           language: String(agentConfig.language || 'English (US)'),
           websiteUrl: String(agentConfig.websiteUrl || ''),
           fallbackMessage:
@@ -88,6 +92,7 @@ export async function POST(req: NextRequest) {
             businessName: publicWidget.businessName,
             personality: publicWidget.personality,
             customInstructions: publicWidget.customInstructions,
+            personaId: publicWidget.widgetConfig?.personaId,
             language: publicWidget.language,
             websiteUrl: publicWidget.websiteUrl,
             fallbackMessage: publicWidget.widgetConfig?.fallbackMessage,
@@ -107,6 +112,7 @@ export async function POST(req: NextRequest) {
             businessName: 'Business',
             personality: 'Professional',
             customInstructions: '',
+            personaId: 'default',
             language: 'English (US)',
             websiteUrl: '',
           };
