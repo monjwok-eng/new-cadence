@@ -279,11 +279,11 @@ export function HeroSection() {
         {/* Hero Two-Column Layout */}
         <div className="relative overflow-hidden lg:flex">
           {/* Left Hero Copy Column */}
-          <div className="relative flex flex-col items-start justify-center px-5 pt-7 pb-7 text-left sm:px-6 lg:min-h-[720px] lg:flex-1 lg:px-20 lg:pt-12 lg:pb-28">
+          <div className="relative flex flex-col items-start justify-center px-6 pt-11 pb-11 text-left lg:min-h-[720px] lg:flex-1 lg:px-20 lg:pt-12 lg:pb-28">
             {/* G2 Rating Kicker */}
             <div className="kF4GgG_rowBlur" style={{ animationDelay: '0s' }}>
-              <div className="flex flex-row items-center gap-2.5 sm:gap-3">
-                <div className="flex flex-row items-center gap-1.5">
+              <div className="flex flex-row items-center gap-3">
+                <div className="flex flex-row items-center gap-2">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path
                       fillRule="evenodd"
@@ -310,20 +310,20 @@ export function HeroSection() {
                       fill="white"
                     />
                   </svg>
-                  <span className="text-[15px] font-medium text-text-heading-v2 tabular-nums">
+                  <span className="text-[15.5px] font-medium text-text-heading-v2 tabular-nums">
                     4.8
                   </span>
                 </div>
                 <span className="h-4 w-px bg-border-mid-v2" aria-hidden="true" />
-                <span className="text-[15px] font-normal text-text-paragraph-4-v2">
+                <span className="text-[15.5px] font-normal text-text-paragraph-4-v2">
                   The leading AI Agent for CX
                 </span>
               </div>
             </div>
 
             {/* Hero Headline */}
-            <div className="mt-5 xl:w-[564px]">
-              <h1 className="max-w-[380px] text-mobile-h1-medium text-text-heading-v2 sm:max-w-[520px] md:max-w-none lg:text-desktop-h1-medium">
+            <div className="mt-7 xl:w-[564px]">
+              <h1 className="max-w-[345px] text-mobile-h1-medium text-text-heading-v2 sm:max-w-[400px] md:max-w-[440px] lg:max-w-none lg:text-desktop-h1-medium">
                 <span className="kF4GgG_word" style={{ animationDelay: '0.08s' }}>
                   Conversational
                 </span>
@@ -348,7 +348,7 @@ export function HeroSection() {
 
             {/* Hero Subheading */}
             <p
-              className="kF4GgG_rowBlur mt-5 max-w-[530px] text-[17.5px] leading-[1.48] tracking-[-0.01em] text-text-paragraph-4-v2 md:max-w-none lg:max-w-[530px] lg:text-desktop-h7-medium"
+              className="kF4GgG_rowBlur mt-6 max-w-[530px] text-[17.5px] leading-[1.5] tracking-[-0.012em] text-text-paragraph-4-v2 md:max-w-none lg:max-w-[530px] lg:text-desktop-h7-medium"
               style={{ animationDelay: '0.16s' }}
             >
               Build, deploy, and optimize conversational agents across{' '}
@@ -358,18 +358,18 @@ export function HeroSection() {
 
             {/* Primary & Secondary CTAs */}
             <div
-              className="kF4GgG_rowBlur mt-7 flex w-full flex-col gap-3 md:w-auto md:flex-row md:items-center"
+              className="kF4GgG_rowBlur mt-8 flex w-full flex-col gap-3 md:w-auto md:flex-row md:items-center"
               style={{ animationDelay: '0.24s' }}
             >
               <Link
                 href="/signup"
-                className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-white/[0.24] bg-bg-inverse-v2 bg-[image:linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.048)_100%)] px-5 py-3 text-[15px] font-medium text-text-inverse-v2 shadow-[0_1px_2px_rgba(0,0,0,0.1),0_1px_3px_rgba(0,0,0,0.1)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out hover:[@media(hover:hover)]:bg-bg-brand-hover-v2 focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-bg-inverse-v2 disabled:pointer-events-none disabled:opacity-50 md:w-auto lg:text-desktop-body-m-medium"
+                className="inline-flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-white/[0.24] bg-bg-inverse-v2 bg-[image:linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.048)_100%)] px-5 py-3 text-[15.5px] font-medium text-text-inverse-v2 shadow-[0_1px_2px_rgba(0,0,0,0.1),0_1px_3px_rgba(0,0,0,0.1)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out hover:[@media(hover:hover)]:bg-bg-brand-hover-v2 focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-bg-inverse-v2 disabled:pointer-events-none disabled:opacity-50 md:h-12 md:w-auto lg:text-desktop-body-m-medium"
               >
                 Start free trial
               </Link>
               <Link
                 href="/docs/introduction/quickstart"
-                className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-border-subtle-v2 bg-bg-surface-raised-v2 bg-[image:linear-gradient(0deg,rgba(228,228,231,0)_50%,rgba(228,228,231,0.2)_100%)] px-5 py-3 text-[15px] font-medium text-black shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out hover:[@media(hover:hover)]:bg-bg-brand-subtler-v2 focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-bg-surface-raised-v2 disabled:pointer-events-none disabled:opacity-50 md:w-auto lg:text-desktop-body-m-medium"
+                className="inline-flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-border-subtle-v2 bg-bg-surface-raised-v2 bg-[image:linear-gradient(0deg,rgba(228,228,231,0)_50%,rgba(228,228,231,0.2)_100%)] px-5 py-3 text-[15.5px] font-medium text-black shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out hover:[@media(hover:hover)]:bg-bg-brand-subtler-v2 focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-bg-surface-raised-v2 disabled:pointer-events-none disabled:opacity-50 md:h-12 md:w-auto lg:text-desktop-body-m-medium"
               >
                 Get a demo
               </Link>
@@ -378,7 +378,7 @@ export function HeroSection() {
           </div>
 
           {/* Right Hero Visual Panel — Looping Hero Data Sources Video with Poster Fallback */}
-          <div className="relative min-h-[280px] w-full overflow-hidden bg-[#0f172a] sm:min-h-[380px] lg:min-h-[720px] lg:w-[44%] lg:shrink-0 lg:border-l lg:border-border-subtle-v2">
+          <div className="relative min-h-[460px] w-full overflow-hidden bg-[#0f172a] sm:min-h-[520px] lg:min-h-[720px] lg:w-[44%] lg:shrink-0 lg:border-l lg:border-border-subtle-v2">
             <Image
               alt=""
               aria-hidden="true"
@@ -386,10 +386,10 @@ export function HeroSection() {
               priority
               referrerPolicy="no-referrer"
               src="/images/hero/hero-bg.webp"
-              className="pointer-events-none object-cover"
+              className="pointer-events-none object-cover object-top lg:object-center"
             />
             <video
-              className="absolute inset-0 h-full w-full object-cover opacity-100 transition-opacity duration-700 ease-out"
+              className="absolute inset-0 h-full w-full object-cover object-top opacity-100 transition-opacity duration-700 ease-out lg:object-center"
               src="https://backend.chatbase.co/storage/v1/object/public/chatbase/homepage/hero-data-sources.mp4"
               autoPlay
               muted

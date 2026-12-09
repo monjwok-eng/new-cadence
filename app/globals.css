@@ -127,10 +127,10 @@
   font-weight: 400;
 }
 @utility text-mobile-h1-medium {
-  font-size: clamp(2.65rem, 11vw, 3.25rem);
-  line-height: 1.05;
+  font-size: clamp(2.85rem, 12.2vw, 3.35rem);
+  line-height: 1.07;
   font-weight: 500;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.032em;
 }
 @utility text-desktop-h1-medium {
   font-size: clamp(2.75rem, 4.1vw, 3.65rem);
@@ -206,14 +206,13 @@
   }
 }
 
-.kF4GgG_rowBlur,
-.kF4GgG_word {
-  display: inline-block;
+.kF4GgG_rowBlur {
   animation: heroBlurIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.kF4GgG_rowBlur {
-  display: block;
+.kF4GgG_word {
+  display: inline-block;
+  animation: heroBlurIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

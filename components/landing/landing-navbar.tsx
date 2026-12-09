@@ -195,7 +195,7 @@ export function LandingNavbar({
         <nav
           ref={navRef}
           aria-label="Main navigation"
-          className="relative mx-auto flex h-14 w-full max-w-(--breakpoint-xl) items-center justify-between px-5 text-[var(--nav-text)] sm:px-6 lg:h-auto lg:min-h-[60px] lg:py-3"
+          className="relative mx-auto flex h-[62px] w-full max-w-(--breakpoint-xl) items-center justify-between px-6 text-[var(--nav-text)] lg:h-auto lg:min-h-[60px] lg:py-3"
         >
           <div className="flex items-center gap-4 xl:gap-8">
             {/* Cadence Brand Wordmark matching Dashboard */}
@@ -331,7 +331,7 @@ export function LandingNavbar({
               aria-controls="mobile-nav-menu"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               onClick={mobileMenuOpen ? closeMobile : onOpenMobileMenu}
-              className="-mr-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--nav-text)] transition-colors duration-150 hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2"
+              className="-mr-2.5 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--nav-text)] transition-colors duration-150 hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2"
             >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
@@ -404,7 +404,7 @@ export function LandingNavbar({
             className="fixed inset-0 z-50 flex flex-col bg-white text-gray-950 lg:hidden"
           >
             {/* Drawer Header aligned with sticky bar */}
-            <div className="flex h-14 shrink-0 items-center justify-between border-b border-gray-200 px-5 sm:px-6">
+            <div className="flex h-[62px] shrink-0 items-center justify-between border-b border-gray-200 px-6">
               <Link
                 href="/"
                 onClick={closeMobile}
@@ -420,7 +420,7 @@ export function LandingNavbar({
                 type="button"
                 onClick={closeMobile}
                 aria-label="Close navigation menu"
-                className="-mr-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-900 transition-colors hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
+                className="-mr-2.5 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-900 transition-colors hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
               >
                 <X className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
               </button>
@@ -429,7 +429,7 @@ export function LandingNavbar({
             {/* Scrollable Mobile Navigation Items */}
             <nav
               aria-label="Mobile menu"
-              className="flex-1 overflow-y-auto overscroll-contain px-5 py-2 sm:px-6"
+              className="flex-1 overflow-y-auto overscroll-contain px-6 py-2"
             >
               <div className="divide-y divide-gray-200/80 border-b border-gray-200/80">
                 {MOBILE_SECTIONS.map((section) => {
@@ -514,7 +514,7 @@ export function LandingNavbar({
             </nav>
 
             {/* Thumb-Zone Bottom CTA Dock */}
-            <div className="shrink-0 border-t border-gray-200 bg-gray-50/80 px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
+            <div className="shrink-0 border-t border-gray-200 bg-gray-50/80 px-6 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               <div className="flex flex-col gap-3">
                 <Link
                   href="/signup"
