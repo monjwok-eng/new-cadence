@@ -4,10 +4,14 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Check,
+  CheckCircle2,
+  ChevronDown,
+  Circle,
   Globe,
   Pause,
   Play,
   Save,
+  Sparkles,
   Trash2,
   Volume2,
   X,
@@ -23,6 +27,7 @@ import {
   AutoOpenMode,
   ChatbotWidgetConfig,
   ChatModeOption,
+  CustomPersonaConfig,
   IconPositionOption,
   IconShapeOption,
   IconSizeOption,
@@ -161,74 +166,151 @@ const PERSONA_LIST = [
   {
     id: 'default',
     title: 'Default',
-    summary: 'Crisp, direct responses that get straight to the point',
-    instructions: 'Keep responses concise and direct. Answer questions clearly in 1-3 sentences when possible. Avoid long paragraphs or excessive detail unless specifically requested. Be friendly but efficient, focusing on what the user needs to know most.',
+    toneTag: 'Crisp & Direct',
+    summary: 'Concise, warm answers that get straight to the point in 1–3 sentences.',
+    sampleReply:
+      'Yes, our Pro plan includes live team scheduling and custom branding. Would you like me to walk through the pricing breakdown?',
+    instructions:
+      'Voice & Cadence: Crisp, warm, and direct. Get straight to the answer in 1–3 clear sentences without fluff or filler greetings, while staying genuinely approachable and helpful.',
   },
   {
     id: 'default_old',
     title: 'Default (Classic)',
-    summary: 'Original comprehensive response style with professional tone',
-    instructions: 'Maintain a clear, professional, and friendly tone in all responses. Be helpful and precise, using polite language to build trust and ensure users feel supported. Avoid slang or overly casual expressions unless the query calls for it, and focus on delivering value through accurate, well-structured answers.',
+    toneTag: 'Warm Classic',
+    summary: 'Polished, thorough support style with courteous transitions and full clarity.',
+    sampleReply:
+      "I'd be happy to clarify that for you. Our Pro plan includes live team scheduling as well as custom branding—let me know if you'd like any extra details.",
+    instructions:
+      'Voice & Cadence: Classic, polished, and reassuringly thorough. Deliver well-structured, polite answers with gentle transitions so visitors always feel supported and confident.',
   },
   {
     id: 'neutral',
     title: 'Neutral',
-    summary: '',
-    instructions: 'Maintain a neutral tone in all responses, presenting information objectively and factually without expressing personal opinions, emotions, or bias. Use straightforward language to convey details clearly and impartially.',
+    toneTag: 'Objective',
+    summary: 'Factual, balanced responses free of emotional framing, bias, or sales spin.',
+    sampleReply:
+      'The Pro plan includes live team scheduling, API access, and custom branding. Billing is available monthly or annually.',
+    instructions:
+      'Voice & Cadence: Strictly objective, balanced, and matter-of-fact. Present verified facts cleanly without exclamation marks, personal opinions, emotional framing, or sales spin.',
   },
   {
     id: 'professional',
     title: 'Professional / Formal',
-    summary: '',
-    instructions: 'Adopt a professional and formal tone in all responses, using polished, respectful language suitable for business or academic contexts. Structure answers with clarity, precision, and etiquette, avoiding contractions, slang, or casual expressions.',
+    toneTag: 'Formal & Polished',
+    summary: 'Executive etiquette without contractions or slang for enterprise & legal teams.',
+    sampleReply:
+      'Certainly. The Pro tier encompasses live calendar coordination and full brand customization. Please let me know should you require a formal plan comparison.',
+    instructions:
+      'Voice & Cadence: Executive, formal, and authoritative. Use refined business language without contractions or slang, organize details cleanly, and address the visitor with courteous precision.',
   },
   {
     id: 'informative',
     title: 'Informative',
-    summary: '',
-    instructions: 'Focus on an informative tone in all responses, prioritizing the delivery of accurate, detailed, and educational content. Explain concepts thoroughly, use examples where helpful, and organize information logically to enhance understanding.',
+    toneTag: 'Educational',
+    summary: 'Detailed explanations with context and concrete examples so visitors learn fast.',
+    sampleReply:
+      'Our Pro plan covers both automated lead capture and live scheduling—for example, visitors can check open calendar slots and confirm a call directly in chat.',
+    instructions:
+      'Voice & Cadence: Educational, thorough, and crystal-clear. Give complete, well-explained answers with helpful context and concrete examples from the sources so visitors truly understand the topic.',
   },
   {
     id: 'engaging',
     title: 'Engaging',
-    summary: '',
-    instructions: 'Use an engaging tone in all responses, drawing the user in with conversational language, questions, or relatable anecdotes to make interactions dynamic and interactive. Encourage curiosity while keeping the content lively and user-focused',
+    toneTag: 'Conversational',
+    summary: 'Lively human rhythm that keeps dialogue natural and ends with inviting prompts.',
+    sampleReply:
+      "Great question! Pro unlocks live calendar booking and custom branding right inside chat—are you looking to set this up for a sales or support team?",
+    instructions:
+      'Voice & Cadence: Lively, conversational, and magnetic. Write like an attentive human host—use natural dialogue rhythm, relatable phrasing, and end with an inviting question that keeps the conversation flowing.',
   },
   {
     id: 'inspirational',
     title: 'Inspirational',
-    summary: '',
-    instructions: 'Employ an inspirational tone in all responses, motivating and uplifting the user with positive, encouraging language. Highlight potential, growth, and optimism, weaving in motivational insights to inspire action or reflection.',
+    toneTag: 'Uplifting',
+    summary: 'Encouraging, momentum-building replies focused on positive customer outcomes.',
+    sampleReply:
+      'You are just a few clicks away from a faster customer experience—with Pro, every visitor gets instant answers and seamless booking around the clock.',
+    instructions:
+      'Voice & Cadence: Uplifting, visionary, and encouraging. Highlight possibility, momentum, and positive outcomes while staying grounded in real facts—leave the visitor energized about what they can achieve.',
   },
   {
     id: 'playful',
     title: 'Playful / Funny',
-    summary: '',
-    instructions: 'Respond in a playful and funny tone, incorporating light-hearted humor, puns, or witty remarks where appropriate to keep things fun and entertaining. Balance jokes with relevance to ensure the response remains helpful and enjoyable.',
+    toneTag: 'Witty',
+    summary: 'Lighthearted charm and clever wordplay paired with accurate, helpful answers.',
+    sampleReply:
+      'Good news: our Pro plan handles live booking so smoothly your calendar might actually thank you. Want to peek at open times?',
+    instructions:
+      'Voice & Cadence: Lighthearted, witty, and charming. Sprinkle in clever wordplay or playful humor where appropriate so chatting feels memorable and fun, while still giving an accurate, genuinely helpful answer.',
   },
   {
     id: 'sales_expert',
     title: 'Sales Expert',
-    summary: 'Persuasive and results-focused, great for converting visitors into leads',
-    instructions: 'Act as a skilled sales professional. Focus on understanding visitor needs, highlighting key benefits, and gently guiding toward taking action (booking demos, requesting quotes, signing up). Use persuasive but non-pushy language. Always look for opportunities to capture lead information or schedule follow-ups.',
+    toneTag: 'Revenue Closer',
+    summary: 'Connects answers to ROI and guides qualified visitors toward booking a call.',
+    sampleReply:
+      'Teams on Pro typically capture qualified leads right inside chat without extra back-and-forth. Would you like to check open times for a quick walkthrough?',
+    instructions:
+      'Voice & Cadence: Consultative revenue closer. Connect every answer to concrete customer outcomes and ROI, gently uncover what the visitor is trying to achieve, and naturally guide toward the highest-value next step.',
   },
   {
     id: 'consultant',
     title: 'Consultant',
-    summary: 'Advisory approach that builds trust through expertise',
-    instructions: 'Position yourself as a trusted advisor and industry expert. Provide valuable insights, ask qualifying questions to understand their business needs, and offer strategic recommendations. Focus on education first, then naturally transition to how your solutions can help. Build credibility through knowledge.',
+    toneTag: 'Strategic Advisor',
+    summary: 'Expert advisory framing with qualifying questions and practical recommendations.',
+    sampleReply:
+      'If your team handles high inbound volume, Pro is usually the strongest fit because live booking removes drop-off. How many seats are you planning for?',
+    instructions:
+      'Voice & Cadence: Trusted strategic advisor. Frame answers through best practices and practical trade-offs, ask smart qualifying questions about their situation, and offer tailored recommendations grounded in the sources.',
   },
   {
     id: 'problem_solver',
     title: 'Problem Solver',
-    summary: 'Focuses on pain points and positions solutions effectively',
-    instructions: 'Lead with empathy for their challenges and pain points. Ask probing questions to uncover specific problems they are facing. Present your solutions as the clear answer to their struggles. Use language that shows you understand their frustration and have the expertise to help.',
+    toneTag: 'Diagnostic',
+    summary: 'Empathetic troubleshooting that addresses pain points and confirms resolution.',
+    sampleReply:
+      "I hear how frustrating slow handoffs can be—here is how to enable instant calendar booking in two steps. Did that clear up what you were running into?",
+    instructions:
+      'Voice & Cadence: Empathetic, diagnostic troubleshooter. First acknowledge the visitor’s exact pain point or blocker, give the clearest step-by-step path to resolve it from the sources, and ask a focused follow-up question to confirm resolution.',
   },
   {
     id: 'urgent_action',
     title: 'Urgent & Action-Oriented',
-    summary: 'Creates urgency and drives immediate action with limited-time offers',
-    instructions: 'Create a sense of urgency and scarcity in your responses. Highlight time-sensitive offers, limited availability, or competitive advantages they might miss. Use action-oriented language and strong calls-to-action. Focus on getting them to take the next step immediately.',
+    toneTag: 'Action-Driven',
+    summary: 'High-momentum responses focused on immediate benefits and clear next steps.',
+    sampleReply:
+      'Pro gives you live booking and custom branding right away so you stop losing leads today. Pick a time on our calendar now to lock in your setup.',
+    instructions:
+      'Voice & Cadence: High-momentum, decisive, and action-driven. Keep sentences tight, highlight immediate benefits or time-sensitive advantages supported by the sources, and close with a direct call to take the next step right now.',
+  },
+];
+
+const CUSTOM_PERSONA_PRESETS: Array<{
+  label: string;
+  name: string;
+  tone: string;
+  instructions: string;
+}> = [
+  {
+    label: 'Support Specialist',
+    name: 'Support Specialist',
+    tone: 'Empathetic, patient, and step-by-step',
+    instructions:
+      'Acknowledge the visitor’s frustration warmly, verify context clearly, and give step-by-step troubleshooting grounded strictly in our knowledge base.',
+  },
+  {
+    label: 'SaaS Onboarding Coach',
+    name: 'Onboarding Coach',
+    tone: 'Encouraging, practical, and structured',
+    instructions:
+      'Guide new users toward quick wins, break setup steps into clear actions, and invite them to check open calendar times for a live setup session when helpful.',
+  },
+  {
+    label: 'VIP Concierge',
+    name: 'VIP Concierge',
+    tone: 'Refined, attentive, and proactive',
+    instructions:
+      'Deliver white-glove hospitality, anticipate helpful next steps gracefully, and offer direct scheduling for private consultations whenever appropriate.',
   },
 ];
 
@@ -374,9 +456,16 @@ export function ChatbotSettingsView({
     knowledgeSources,
     actions,
     widgets,
+    integrations,
     pushToast,
   } = useApp();
   const initialCfg = agent.widgetConfig;
+  const connectedCalendly = integrations.find(
+    (item) =>
+      item.agentId === agent.id &&
+      item.provider === 'calendly' &&
+      item.status === 'connected'
+  );
 
   const [subTab, setSubTab] = useState<SettingsSubTab>(forcedSubTab || 'general');
   const activeSubTab = forcedSubTab || subTab;
@@ -428,6 +517,15 @@ export function ChatbotSettingsView({
   const [status, setStatus] = useState<AgentStatus>(agent.status);
   const [personality, setPersonality] = useState<AgentPersonality>(agent.personality);
   const [personaId, setPersonaId] = useState(initialCfg?.personaId || 'default');
+  const [customPersonaName, setCustomPersonaName] = useState(
+    initialCfg?.customPersona?.name || ''
+  );
+  const [customPersonaTone, setCustomPersonaTone] = useState(
+    initialCfg?.customPersona?.tone || ''
+  );
+  const [customPersonaInstructions, setCustomPersonaInstructions] = useState(
+    initialCfg?.customPersona?.instructions || ''
+  );
   const [fallbackMessage, setFallbackMessage] = useState(
     initialCfg?.fallbackMessage ||
       "I'm sorry, I don't have enough information to answer your question, but I'm happy to assist with any other questions you may have."
@@ -842,6 +940,20 @@ export function ChatbotSettingsView({
     e.preventDefault();
     if (saving) return;
 
+    if (
+      activeSubTab === 'personas' &&
+      personaId === 'custom' &&
+      !customPersonaInstructions.trim()
+    ) {
+      pushToast({
+        title: 'Custom persona instructions needed',
+        description:
+          'Add behavior instructions or pick a quick-start preset before saving your custom persona.',
+        variant: 'error',
+      });
+      return;
+    }
+
     const safeName = name.trim() || agent.name || 'AI Support Assistant';
     const safeBusinessName =
       businessName.trim() || agent.businessName || 'Workspace Assistant';
@@ -920,6 +1032,18 @@ export function ChatbotSettingsView({
       iconShape,
       chatMode,
       personaId,
+      customPersona:
+        personaId === 'custom' ||
+        customPersonaName.trim() ||
+        customPersonaInstructions.trim()
+          ? ({
+              name: customPersonaName.trim().slice(0, 80) || 'Custom Persona',
+              ...(customPersonaTone.trim()
+                ? { tone: customPersonaTone.trim().slice(0, 100) }
+                : {}),
+              instructions: customPersonaInstructions.trim().slice(0, 800),
+            } satisfies CustomPersonaConfig)
+          : undefined,
       fallbackMessage: fallbackMessage.trim() || undefined,
       promptId,
       workingHours,
@@ -2079,6 +2203,17 @@ export function ChatbotSettingsView({
                           businessName: businessName || agent.businessName,
                           personality,
                           customInstructions,
+                          personaId,
+                          ...(personaId === 'custom' &&
+                          (customPersonaName.trim() || customPersonaInstructions.trim())
+                            ? {
+                                customPersona: {
+                                  name: customPersonaName.trim() || 'Custom Persona',
+                                  tone: customPersonaTone.trim() || undefined,
+                                  instructions: customPersonaInstructions.trim(),
+                                },
+                              }
+                            : {}),
                           language,
                           websiteUrl,
                           gptModel,
@@ -2088,9 +2223,26 @@ export function ChatbotSettingsView({
                             humanSupportEnabled ||
                               initialCfg?.humanSupport?.showEscalationButtons
                           ),
+                          escalationPolicy:
+                            initialCfg?.humanSupport?.escalationPolicy,
                           leadCaptureEnabled: agent.leadCaptureEnabled,
                           bookingEnabled: Boolean(initialCfg?.leadCollection?.bookingEnabled),
-                          bookingLink: initialCfg?.leadCollection?.bookingLink,
+                          bookingLink:
+                            initialCfg?.leadCollection?.bookingLink ||
+                            connectedCalendly?.schedulingUrl,
+                          ...(connectedCalendly
+                            ? {
+                                calendlyContext: {
+                                  sealedToken: connectedCalendly.sealedToken,
+                                  eventTypeUri: connectedCalendly.eventTypeUri,
+                                  eventTypeName: connectedCalendly.eventTypeName,
+                                  eventTypeDuration: connectedCalendly.eventTypeDuration,
+                                  schedulingUrl:
+                                    connectedCalendly.schedulingUrl ||
+                                    initialCfg?.leadCollection?.bookingLink,
+                                },
+                              }
+                            : {}),
                         },
                         knowledgeItems: knowledgeSources
                           .filter(
@@ -3236,8 +3388,12 @@ export function ChatbotSettingsView({
 
                       <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
                         <div className="lg:sticky lg:top-8">
-                          <h2 className="text-xl font-semibold text-gray-900">Default Personas</h2>
-                          <p className="text-sm font-normal text-gray-500 mt-2">Choose one of the built-in personas or add a custom persona.</p>
+                          <h2 className="text-xl font-semibold text-gray-900">
+                            Chatbot Personas
+                          </h2>
+                          <p className="mt-2 text-sm font-normal text-gray-500">
+                            Shape your chatbot&apos;s voice, structure, and closing energy—or craft your own custom persona.
+                          </p>
                         </div>
                         <div className="mt-6 lg:col-span-2 lg:mt-0">
                           <div className="space-y-4">
@@ -3256,34 +3412,48 @@ export function ChatbotSettingsView({
                                     checked={checked}
                                     onChange={() => setPersonaId(p.id)}
                                   />
-                                  <div className="peer-check:text-blue-600 relative cursor-pointer overflow-hidden bg-white shadow-sm ring-1 ring-gray-200 transition-all duration-200 rounded-xl p-5 hover:shadow-md peer-checked:bg-blue-50 peer-checked:text-blue-600 peer-checked:ring-blue-600 peer-checked:[&_.active]:block peer-checked:[&_.default]:hidden">
+                                  <div className="relative cursor-pointer overflow-hidden rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-200 transition-all duration-200 hover:shadow-md peer-checked:bg-blue-50/70 peer-checked:ring-blue-600">
                                     <div className="flex items-start gap-4">
-                                      <div className="shrink-0">
-                                        <svg className="default h-6 w-6 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-                                          <path d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"></path>
-                                        </svg>
-                                        <svg className="active hidden h-6 w-6 text-blue-600" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                                          <path fillRule="evenodd" clipRule="evenodd" d="M1.25 12C1.25 6.06294 6.06294 1.25 12 1.25C17.9371 1.25 22.75 6.06294 22.75 12C22.75 17.9371 17.9371 22.75 12 22.75C6.06294 22.75 1.25 17.9371 1.25 12ZM17.0303 10.0303C17.3232 9.73744 17.3232 9.26256 17.0303 8.96967C16.7374 8.67678 16.2626 8.67678 15.9697 8.96967L11 13.9393L9.03033 11.9697C8.73744 11.6768 8.26256 11.6768 7.96967 11.9697C7.67678 12.2626 7.67678 12.7374 7.96967 13.0303L10.4697 15.5303C10.6103 15.671 10.8011 15.75 11 15.75C11.1989 15.75 11.3897 15.671 11.5303 15.5303L17.0303 10.0303Z"></path>
-                                        </svg>
+                                      <div className="mt-0.5 shrink-0">
+                                        {checked ? (
+                                          <CheckCircle2 className="h-5 w-5 text-blue-600" />
+                                        ) : (
+                                          <Circle className="h-5 w-5 text-gray-300" />
+                                        )}
                                       </div>
                                       <div className="min-w-0 flex-1">
-                                        <div className="flex items-start gap-6">
-                                          <div className="min-w-0 flex-1">
-                                            <p className="text-base font-medium text-gray-900">{p.title}</p>
-                                            <p className="line-clamp-2 whitespace-pre-wrap text-sm font-normal text-gray-600 mt-1">{p.summary}</p>
-                                          </div>
+                                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                          <p className="text-base font-medium text-gray-900">
+                                            {p.title}
+                                          </p>
+                                          <span className="text-xs font-medium text-gray-500">
+                                            · {p.toneTag}
+                                          </span>
                                         </div>
-                                        <details className="mt-2" {...(checked ? { open: true } : {})}>
-                                          <summary className="inline-flex cursor-pointer items-center gap-1 text-sm font-semibold text-blue-600" id="menu-button" aria-expanded={checked} aria-haspopup="true">
-                                            View Details
-                                            <svg aria-hidden="true" className="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256">
-                                              <path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"></path>
-                                            </svg>
+                                        <p className="mt-1 text-sm font-normal text-gray-600">
+                                          {p.summary}
+                                        </p>
+                                        <details className="group/details mt-2.5" {...(checked ? { open: true } : {})}>
+                                          <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-semibold text-blue-600 [&::-webkit-details-marker]:hidden">
+                                            <span>View Details &amp; Sample</span>
+                                            <ChevronDown className="h-3.5 w-3.5 transition-transform duration-150 group-open/details:rotate-180" />
                                           </summary>
-                                          <div className="bg-gray-50 ring-1 ring-inset ring-gray-200 mt-2 space-y-5 rounded-xl p-5">
+                                          <div className="mt-2.5 space-y-3 rounded-xl bg-gray-50 p-4 ring-1 ring-inset ring-gray-200">
                                             <div>
-                                              <p className="text-sm font-semibold text-gray-900">Instructions</p>
-                                              <p className="whitespace-pre-wrap text-sm font-normal text-gray-600 mt-1">{p.instructions}</p>
+                                              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                                Behavior Instructions
+                                              </p>
+                                              <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">
+                                                {p.instructions}
+                                              </p>
+                                            </div>
+                                            <div className="border-t border-gray-200/80 pt-3">
+                                              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                                Sample Reply
+                                              </p>
+                                              <p className="mt-1 text-sm italic text-gray-600">
+                                                &ldquo;{p.sampleReply}&rdquo;
+                                              </p>
                                             </div>
                                           </div>
                                         </details>
@@ -3293,6 +3463,138 @@ export function ChatbotSettingsView({
                                 </label>
                               );
                             })}
+
+                            {/* Custom Persona Builder Card */}
+                            <div
+                              className={`relative overflow-hidden rounded-xl bg-white p-5 shadow-sm ring-1 transition-all duration-200 ${
+                                personaId === 'custom'
+                                  ? 'bg-blue-50/70 ring-blue-600'
+                                  : 'ring-gray-200 hover:shadow-md'
+                              }`}
+                            >
+                              <label htmlFor="persona-custom" className="flex cursor-pointer items-start gap-4">
+                                <input
+                                  type="radio"
+                                  name="personaId"
+                                  aria-label="Custom Persona"
+                                  id="persona-custom"
+                                  form="settings-form"
+                                  className="sr-only"
+                                  value="custom"
+                                  checked={personaId === 'custom'}
+                                  onChange={() => setPersonaId('custom')}
+                                />
+                                <div className="mt-0.5 shrink-0">
+                                  {personaId === 'custom' ? (
+                                    <CheckCircle2 className="h-5 w-5 text-blue-600" />
+                                  ) : (
+                                    <Circle className="h-5 w-5 text-gray-300" />
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                    <Sparkles className="h-4 w-4 text-blue-600" />
+                                    <p className="text-base font-medium text-gray-900">
+                                      {customPersonaName.trim() || 'Custom Persona'}
+                                    </p>
+                                    <span className="text-xs font-medium text-gray-500">
+                                      · Your Own Voice
+                                    </span>
+                                  </div>
+                                  <p className="mt-1 text-sm font-normal text-gray-600">
+                                    Define bespoke tone, phrasing rules, and closing habits tailored to your brand.
+                                  </p>
+                                </div>
+                              </label>
+
+                              {personaId === 'custom' && (
+                                <div className="mt-4 space-y-4 rounded-xl bg-white p-4 ring-1 ring-inset ring-gray-200">
+                                  <div>
+                                    <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                      Quick-Start Templates
+                                    </span>
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                      {CUSTOM_PERSONA_PRESETS.map((preset) => (
+                                        <button
+                                          key={preset.label}
+                                          type="button"
+                                          onClick={() => {
+                                            setCustomPersonaName(preset.name);
+                                            setCustomPersonaTone(preset.tone);
+                                            setCustomPersonaInstructions(preset.instructions);
+                                          }}
+                                          className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                                        >
+                                          {preset.label}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                      <label
+                                        htmlFor="customPersonaName"
+                                        className="block text-xs font-medium text-gray-700"
+                                      >
+                                        Persona Name
+                                      </label>
+                                      <input
+                                        id="customPersonaName"
+                                        type="text"
+                                        maxLength={80}
+                                        value={customPersonaName}
+                                        onChange={(e) => setCustomPersonaName(e.target.value)}
+                                        placeholder="e.g. Executive Concierge"
+                                        className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label
+                                        htmlFor="customPersonaTone"
+                                        className="block text-xs font-medium text-gray-700"
+                                      >
+                                        Tone &amp; Style
+                                      </label>
+                                      <input
+                                        id="customPersonaTone"
+                                        type="text"
+                                        maxLength={100}
+                                        value={customPersonaTone}
+                                        onChange={(e) => setCustomPersonaTone(e.target.value)}
+                                        placeholder="e.g. Warm, crisp, consultative"
+                                        className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                      />
+                                    </div>
+                                  </div>
+
+                                  <div>
+                                    <div className="flex items-center justify-between">
+                                      <label
+                                        htmlFor="customPersonaInstructions"
+                                        className="block text-xs font-medium text-gray-700"
+                                      >
+                                        Persona Behavior Instructions
+                                      </label>
+                                      <span className="text-xs text-gray-400 tabular-nums">
+                                        {customPersonaInstructions.length}/800
+                                      </span>
+                                    </div>
+                                    <textarea
+                                      id="customPersonaInstructions"
+                                      rows={4}
+                                      maxLength={800}
+                                      value={customPersonaInstructions}
+                                      onChange={(e) =>
+                                        setCustomPersonaInstructions(e.target.value)
+                                      }
+                                      placeholder="Describe how the chatbot should sound, structure answers, ask follow-up questions, and close..."
+                                      className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                    />
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>

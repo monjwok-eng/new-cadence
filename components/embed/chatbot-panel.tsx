@@ -26,14 +26,14 @@ import {
 } from 'lucide-react';
 import { BrandMark } from '@/components/ui/brand-loader';
 import { pickBrowserVoice } from '@/lib/voice-speech';
-import { InlineCalendlyBooking } from '@/components/embed/inline-calendly-booking';
 import {
   AgentAction,
   AgentPersonality,
   AgentStatus,
   AgentWidget,
   ChatbotWidgetConfig,
-  ChatBookingCard,
+  ChatBookingConfirmation,
+  CustomPersonaConfig,
   InlineWidgetAttachment,
   PromptButtonItem,
   WidgetTheme,
@@ -244,7 +244,7 @@ interface ChatTurn {
   feedback?: 'up' | 'down' | null;
   widget?: InlineWidgetAttachment;
   bookingUrl?: string;
-  bookingCard?: ChatBookingCard | null;
+  bookingConfirmation?: ChatBookingConfirmation | null;
   supportNotice?: {
     sent: boolean;
     visitorEmail?: string;
@@ -272,15 +272,25 @@ export interface ChatbotFallbackContext {
     businessName: string;
     personality: AgentPersonality | string;
     customInstructions: string;
+    personaId?: string;
+    customPersona?: CustomPersonaConfig;
     language: string;
     websiteUrl?: string;
     gptModel?: string;
     fallbackMessage?: string;
     promptId?: string;
     humanSupportEnabled?: boolean;
+    escalationPolicy?: string;
     leadCaptureEnabled?: boolean;
     bookingEnabled?: boolean;
     bookingLink?: string;
+    calendlyContext?: {
+      sealedToken?: string;
+      eventTypeUri?: string;
+      eventTypeName?: string;
+      eventTypeDuration?: number;
+      schedulingUrl?: string;
+    };
   };
   knowledgeItems: { sourceName: string; sourceType: string; content: string }[];
   actions?: AgentAction[];
@@ -1203,6 +1213,11 @@ export function ChatbotPanel({
         Boolean(fallbackInteractContext) &&
         (agent.status !== 'Active' || Boolean(fallbackInteractContext?.preferLiveActions));
 
+      const visitorTimezone =
+        typeof Intl !== 'undefined'
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+          : 'UTC';
+
       const res =
         useFallbackEndpoint && fallbackInteractContext
           ? await fetch('/api/voice/interact', {
@@ -1214,6 +1229,7 @@ export function ChatbotPanel({
                 sessionId,
                 host: currentHost,
                 pageUrl: currentPageUrl,
+                timezone: visitorTimezone,
                 userMessage: cleanText,
                 conversationHistory: nextHistory.map((m) => ({
                   speaker: m.speaker,
@@ -1237,6 +1253,7 @@ export function ChatbotPanel({
                 sessionId,
                 host: currentHost,
                 pageUrl: currentPageUrl,
+                timezone: visitorTimezone,
                 userMessage: cleanText,
                 conversationHistory: nextHistory.map((m) => ({
                   speaker: m.speaker,
@@ -1267,6 +1284,7 @@ export function ChatbotPanel({
         followUpQuestions?: unknown[];
         widgetAttachment?: unknown;
         bookingUrl?: string;
+        bookingConfirmation?: ChatBookingConfirmation | null;
         supportNotice?: ChatSupportNoticeSummary;
       } | null = null;
 
@@ -1331,26 +1349,36 @@ export function ChatbotPanel({
             typeof payload.bookingUrl === 'string'
               ? normalizeBookingUrl(payload.bookingUrl)
               : '';
-          const payloadBookingCard = (payload as { bookingCard?: ChatBookingCard }).bookingCard || null;
-          const turnBookingUrl =
-            payloadBookingUrl ||
-            (resolvedBookingUrl &&
-            (fullText.includes(resolvedBookingUrl) ||
-              /\b(book|booking|schedule|appointment|calendly|acuity|meeting|consultation|demo)\b/i.test(
-                cleanText
-              ))
-              ? resolvedBookingUrl
-              : '');
+          const payloadBookingConf =
+            payload.bookingConfirmation &&
+            typeof payload.bookingConfirmation === 'object'
+              ? payload.bookingConfirmation
+              : null;
 
-          const resolvedBookingCard =
-            payloadBookingCard ||
-            (turnBookingUrl
-              ? {
-                  provider: (/calendly\.com/i.test(turnBookingUrl) ? 'calendly' : 'link') as 'calendly' | 'link',
-                  schedulingUrl: turnBookingUrl,
-                  liveSlotsEnabled: false,
-                }
-              : null);
+          if (payloadBookingConf && onLeadCaptured && payloadBookingConf.visitorEmail) {
+            void Promise.resolve(
+              onLeadCaptured({
+                agentId: agent.id,
+                agentName: agent.name,
+                visitorName: payloadBookingConf.visitorName || 'Calendly Invitee',
+                visitorEmail: payloadBookingConf.visitorEmail,
+                inquirySummary: `Booked ${payloadBookingConf.eventTypeName} for ${payloadBookingConf.friendlyTime}`,
+                sourcePageUrl: currentPageUrl,
+                sessionId,
+              })
+            ).catch(() => {});
+          }
+
+          const turnBookingUrl = payloadBookingConf
+            ? ''
+            : payloadBookingUrl ||
+              (resolvedBookingUrl &&
+              (fullText.includes(resolvedBookingUrl) ||
+                /\b(book|booking|schedule|appointment|calendly|acuity|meeting|consultation|demo)\b/i.test(
+                  cleanText
+                ))
+                ? resolvedBookingUrl
+                : '');
 
           setMessages((prev) => {
             const exists = prev.some((m) => m.id === agentMsgId);
@@ -1365,7 +1393,7 @@ export function ChatbotPanel({
               feedback: null,
               widget: widgetAttachment,
               ...(turnBookingUrl ? { bookingUrl: turnBookingUrl } : {}),
-              ...(resolvedBookingCard ? { bookingCard: resolvedBookingCard } : {}),
+              ...(payloadBookingConf ? { bookingConfirmation: payloadBookingConf } : {}),
               supportNotice: supportSummary,
             };
             return exists
@@ -1984,7 +2012,12 @@ export function ChatbotPanel({
       }
 
       const useFallbackEndpoint =
-        Boolean(fallbackInteractContext) && agent.status !== 'Active';
+        Boolean(fallbackInteractContext) &&
+        (agent.status !== 'Active' || Boolean(fallbackInteractContext?.preferLiveActions));
+      const visitorTimezone =
+        typeof Intl !== 'undefined'
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+          : 'UTC';
 
       const res =
         useFallbackEndpoint && fallbackInteractContext
@@ -1993,6 +2026,14 @@ export function ChatbotPanel({
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 agentId: agent.id,
+                sessionId,
+                host:
+                  hostDomain ||
+                  (typeof window !== 'undefined' ? window.location.hostname : ''),
+                pageUrl:
+                  sourcePageUrl ||
+                  (typeof window !== 'undefined' ? window.location.href : ''),
+                timezone: visitorTimezone,
                 userMessage: spokenText.trim(),
                 conversationHistory: nextHistory.map((m) => ({
                   speaker: m.speaker,
@@ -2000,7 +2041,11 @@ export function ChatbotPanel({
                 })),
                 agentConfig: fallbackInteractContext.agentConfig,
                 knowledgeItems: fallbackInteractContext.knowledgeItems,
+                actions: fallbackInteractContext.actions,
+                widgets: fallbackInteractContext.widgets,
                 followUpCount: requestFollowUpCount,
+                fallbackRecipientEmails: fallbackInteractContext.notificationEmails,
+                workspaceMeta: fallbackInteractContext.workspaceMeta,
               }),
             })
           : await fetch(`/api/widget/${encodeURIComponent(agent.id)}/chat`, {
@@ -2014,6 +2059,7 @@ export function ChatbotPanel({
                 pageUrl:
                   sourcePageUrl ||
                   (typeof window !== 'undefined' ? window.location.href : ''),
+                timezone: visitorTimezone,
                 userMessage: spokenText.trim(),
                 conversationHistory: nextHistory.map((m) => ({
                   speaker: m.speaker,
@@ -2036,6 +2082,13 @@ export function ChatbotPanel({
             (q: unknown): q is string => typeof q === 'string' && q.trim().length > 0
           )
         : undefined;
+      const safeBookingUrl = normalizeBookingUrl(
+        typeof data.bookingUrl === 'string' ? data.bookingUrl : ''
+      );
+      const voiceBookingConf =
+        data.bookingConfirmation && typeof data.bookingConfirmation === 'object'
+          ? (data.bookingConfirmation as ChatBookingConfirmation)
+          : null;
 
       turnCounterRef.current += 1;
       setMessages((prev) => [
@@ -2047,6 +2100,8 @@ export function ChatbotPanel({
           sources: Array.isArray(data.sourcesUsed) ? data.sourcesUsed : undefined,
           followUps: nextFollowUps,
           feedback: null,
+          ...(safeBookingUrl ? { bookingUrl: safeBookingUrl } : {}),
+          ...(voiceBookingConf ? { bookingConfirmation: voiceBookingConf } : {}),
         },
       ]);
 
@@ -3092,56 +3147,102 @@ export function ChatbotPanel({
                         )}
                       </div>
 
-                      {!isUser && msg.bookingUrl && msg.id !== streamingMessageId && !msg.bookingCard && (
-                        <a
-                          href={msg.bookingUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{
-                            borderColor: primaryColor,
-                            color: isDark ? '#FFFFFF' : primaryColor,
-                          }}
-                          className={`mt-1.5 inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                      {!isUser && msg.bookingConfirmation && msg.id !== streamingMessageId && (
+                        <div
+                          className={`mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
                             isDark
-                              ? 'bg-zinc-900 hover:bg-zinc-800'
-                              : 'bg-white hover:bg-zinc-50'
+                              ? 'border-emerald-800/70 bg-emerald-950/35 text-emerald-200'
+                              : 'border-emerald-200 bg-emerald-50/75 text-emerald-900'
                           }`}
                         >
-                          <Calendar className="size-3.5" />
-                          <span>Schedule an Appointment</span>
-                          <ExternalLink className="size-3 opacity-75" />
-                        </a>
-                      )}
-
-                      {!isUser && msg.bookingCard && msg.id !== streamingMessageId && (
-                        <div className="w-full max-w-sm">
-                          <InlineCalendlyBooking
-                            agentId={agent.id}
-                            bookingCard={msg.bookingCard}
-                            primaryColor={primaryColor}
-                            textColor={textColor}
-                            isDark={isDark}
-                            onBooked={(lead) => {
-                              if (onLeadCaptured) {
-                                void Promise.resolve(
-                                  onLeadCaptured({
-                                    agentId: agent.id,
-                                    agentName: agent.name,
-                                    visitorName: lead.visitorName,
-                                    visitorEmail: lead.visitorEmail,
-                                    inquirySummary: lead.inquirySummary,
-                                    sourcePageUrl: sourcePageUrl || (typeof window !== 'undefined' ? window.location.href : ''),
-                                    sessionId,
-                                  })
-                                ).catch(() => {});
-                              }
-                            }}
-                            onOpenInlineEmbed={(embedUrl) => {
-                              setInlineEmbedDrawer({ open: true, url: embedUrl });
-                            }}
-                          />
+                          <div className="flex items-center gap-2 font-medium">
+                            <Check className="size-3.5 shrink-0 text-emerald-600" />
+                            <span>
+                              Booked {msg.bookingConfirmation.eventTypeName} ·{' '}
+                              {msg.bookingConfirmation.friendlyTime}
+                            </span>
+                          </div>
+                          {(msg.bookingConfirmation.rescheduleUrl ||
+                            msg.bookingConfirmation.cancelUrl) && (
+                            <div className="flex items-center gap-2 text-[11px] font-semibold">
+                              {msg.bookingConfirmation.rescheduleUrl && (
+                                <a
+                                  href={msg.bookingConfirmation.rescheduleUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="underline hover:opacity-80"
+                                >
+                                  Reschedule
+                                </a>
+                              )}
+                              {msg.bookingConfirmation.cancelUrl && (
+                                <a
+                                  href={msg.bookingConfirmation.cancelUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="underline hover:opacity-80"
+                                >
+                                  Cancel
+                                </a>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )}
+
+                      {!isUser &&
+                        msg.bookingUrl &&
+                        msg.id !== streamingMessageId &&
+                        !msg.bookingConfirmation &&
+                        (/calendly\.com/i.test(msg.bookingUrl) ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setInlineEmbedDrawer({
+                                open: true,
+                                url: msg.bookingUrl || '',
+                              })
+                            }
+                            style={{
+                              borderColor: primaryColor,
+                              color: isDark ? '#FFFFFF' : primaryColor,
+                            }}
+                            className={`mt-1.5 inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                              isDark
+                                ? 'bg-zinc-900 hover:bg-zinc-800'
+                                : 'bg-white hover:bg-zinc-50'
+                            }`}
+                          >
+                            <Calendar className="size-3.5" />
+                            <span>
+                              {cfg?.chatMessage?.scheduleAppointment?.trim() ||
+                                'Schedule on Calendly'}
+                            </span>
+                            <ExternalLink className="size-3 opacity-75" />
+                          </button>
+                        ) : (
+                          <a
+                            href={msg.bookingUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              borderColor: primaryColor,
+                              color: isDark ? '#FFFFFF' : primaryColor,
+                            }}
+                            className={`mt-1.5 inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                              isDark
+                                ? 'bg-zinc-900 hover:bg-zinc-800'
+                                : 'bg-white hover:bg-zinc-50'
+                            }`}
+                          >
+                            <Calendar className="size-3.5" />
+                            <span>
+                              {cfg?.chatMessage?.scheduleAppointment?.trim() ||
+                                'Schedule an Appointment'}
+                            </span>
+                            <ExternalLink className="size-3 opacity-75" />
+                          </a>
+                        ))}
 
                       {!isUser && msg.supportNotice?.sent && (
                         <div className="mt-1 inline-flex items-center gap-1.5 px-1 text-[11px] font-medium text-emerald-600">

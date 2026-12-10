@@ -9,12 +9,23 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function StandaloneAgentChatPage() {
   const params = useParams();
   const agentId = params.agentId as string;
-  const { isLoading, agents, knowledgeSources, actions, widgets } = useApp();
+  const { isLoading, agents, knowledgeSources, actions, widgets, integrations } = useApp();
   const [expanded, setExpanded] = useState(false);
 
   const agent = useMemo(
     () => agents.find((a) => a.id === agentId) || null,
     [agents, agentId]
+  );
+
+  const connectedCalendly = useMemo(
+    () =>
+      integrations.find(
+        (item) =>
+          item.agentId === agentId &&
+          item.provider === 'calendly' &&
+          item.status === 'connected'
+      ) || null,
+    [integrations, agentId]
   );
 
   const knowledgeItems = useMemo(
@@ -108,6 +119,8 @@ export default function StandaloneAgentChatPage() {
               businessName: agent.businessName,
               personality: agent.personality,
               customInstructions: agent.customInstructions,
+              personaId: wc?.personaId,
+              customPersona: wc?.customPersona,
               language: agent.language,
               websiteUrl: agent.websiteUrl,
               gptModel: wc?.gptModel,
@@ -116,9 +129,24 @@ export default function StandaloneAgentChatPage() {
               humanSupportEnabled: Boolean(
                 wc?.humanSupportEnabled || wc?.humanSupport?.showEscalationButtons
               ),
+              escalationPolicy: wc?.humanSupport?.escalationPolicy,
               leadCaptureEnabled: agent.leadCaptureEnabled,
               bookingEnabled: Boolean(wc?.leadCollection?.bookingEnabled),
-              bookingLink: wc?.leadCollection?.bookingLink,
+              bookingLink:
+                wc?.leadCollection?.bookingLink || connectedCalendly?.schedulingUrl,
+              ...(connectedCalendly
+                ? {
+                    calendlyContext: {
+                      sealedToken: connectedCalendly.sealedToken,
+                      eventTypeUri: connectedCalendly.eventTypeUri,
+                      eventTypeName: connectedCalendly.eventTypeName,
+                      eventTypeDuration: connectedCalendly.eventTypeDuration,
+                      schedulingUrl:
+                        connectedCalendly.schedulingUrl ||
+                        wc?.leadCollection?.bookingLink,
+                    },
+                  }
+                : {}),
             },
             knowledgeItems,
             actions: actions.filter((a) => a.agentId === agent.id),

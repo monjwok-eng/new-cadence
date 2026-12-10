@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCalendlyAgentRecord } from '@/lib/calendly-agent-store';
+import { prepareCalendlyChatContext } from '@/lib/calendly-chat';
 import {
-  BOOKING_QUERY_RE,
-  buildChatBookingCard,
   fetchPublicWidgetConfig,
   fetchPublicWidgetKnowledge,
   fetchPublicWidgetTools,
   generateGroundedVoiceReply,
   generateGroundedVoiceReplyStream,
-  normalizeSafeBookingUrl,
+  GroundedAgentInput,
   retrieveTopSnippets,
 } from '@/lib/rag-server';
 import { maybeDispatchChatSupportNotice } from '@/lib/support-notice-server';
@@ -29,6 +27,7 @@ export async function POST(req: NextRequest) {
       sessionId,
       host,
       pageUrl,
+      timezone,
       fallbackRecipientEmails,
       workspaceMeta,
       stream,
@@ -44,7 +43,25 @@ export async function POST(req: NextRequest) {
     const publicWidget = await fetchPublicWidgetConfig(String(agentId)).catch(
       () => null
     );
-    const agent = agentConfig?.name
+    const resolvedCustomPersona =
+      agentConfig?.customPersona && typeof agentConfig.customPersona === 'object'
+        ? {
+            name:
+              typeof agentConfig.customPersona.name === 'string'
+                ? agentConfig.customPersona.name
+                : undefined,
+            tone:
+              typeof agentConfig.customPersona.tone === 'string'
+                ? agentConfig.customPersona.tone
+                : undefined,
+            instructions:
+              typeof agentConfig.customPersona.instructions === 'string'
+                ? agentConfig.customPersona.instructions
+                : undefined,
+          }
+        : publicWidget?.widgetConfig?.customPersona;
+
+    const agent: GroundedAgentInput = agentConfig?.name
       ? {
           name: String(agentConfig.name),
           businessName: String(agentConfig.businessName || 'Business'),
@@ -54,6 +71,7 @@ export async function POST(req: NextRequest) {
             typeof agentConfig?.personaId === 'string' && agentConfig.personaId.trim()
               ? agentConfig.personaId.trim()
               : publicWidget?.widgetConfig?.personaId,
+          customPersona: resolvedCustomPersona,
           language: String(agentConfig.language || 'English (US)'),
           websiteUrl: String(agentConfig.websiteUrl || ''),
           fallbackMessage:
@@ -93,6 +111,7 @@ export async function POST(req: NextRequest) {
             personality: publicWidget.personality,
             customInstructions: publicWidget.customInstructions,
             personaId: publicWidget.widgetConfig?.personaId,
+            customPersona: resolvedCustomPersona,
             language: publicWidget.language,
             websiteUrl: publicWidget.websiteUrl,
             fallbackMessage: publicWidget.widgetConfig?.fallbackMessage,
@@ -101,6 +120,7 @@ export async function POST(req: NextRequest) {
               publicWidget.widgetConfig?.humanSupportEnabled ||
                 publicWidget.widgetConfig?.humanSupport?.showEscalationButtons
             ),
+            escalationPolicy: publicWidget.widgetConfig?.humanSupport?.escalationPolicy,
             leadCaptureEnabled: publicWidget.leadCaptureEnabled,
             bookingEnabled: Boolean(
               publicWidget.widgetConfig?.leadCollection?.bookingEnabled
@@ -148,6 +168,50 @@ export async function POST(req: NextRequest) {
       extractHostname(req.headers.get('origin') || req.headers.get('referer')) ||
       'website'
     ).slice(0, 253);
+
+    const calendlyCtx = await prepareCalendlyChatContext({
+      agentId: String(agentId),
+      userMessage,
+      conversationHistory: Array.isArray(conversationHistory)
+        ? conversationHistory
+        : [],
+      bookingEnabled: Boolean(agent.bookingEnabled),
+      bookingLink: agent.bookingLink,
+      calendlyContext:
+        agentConfig?.calendlyContext && typeof agentConfig.calendlyContext === 'object'
+          ? {
+              sealedToken:
+                typeof agentConfig.calendlyContext.sealedToken === 'string'
+                  ? agentConfig.calendlyContext.sealedToken
+                  : undefined,
+              eventTypeUri:
+                typeof agentConfig.calendlyContext.eventTypeUri === 'string'
+                  ? agentConfig.calendlyContext.eventTypeUri
+                  : undefined,
+              eventTypeName:
+                typeof agentConfig.calendlyContext.eventTypeName === 'string'
+                  ? agentConfig.calendlyContext.eventTypeName
+                  : undefined,
+              eventTypeDuration:
+                typeof agentConfig.calendlyContext.eventTypeDuration === 'number'
+                  ? agentConfig.calendlyContext.eventTypeDuration
+                  : undefined,
+              schedulingUrl:
+                typeof agentConfig.calendlyContext.schedulingUrl === 'string'
+                  ? agentConfig.calendlyContext.schedulingUrl
+                  : undefined,
+            }
+          : undefined,
+      visitorTimezone: typeof timezone === 'string' ? timezone.trim() : undefined,
+      visitorHost: cleanHost,
+    });
+
+    if (calendlyCtx.promptAddendum) {
+      agent.calendlyPromptAddendum = calendlyCtx.promptAddendum;
+    }
+    if (calendlyCtx.bookingUrl && !agent.bookingLink) {
+      agent.bookingLink = calendlyCtx.bookingUrl;
+    }
 
     const recipientFallbacks: string[] = [
       ...(Array.isArray(fallbackRecipientEmails)
@@ -210,53 +274,15 @@ export async function POST(req: NextRequest) {
         };
       });
 
-      const calendlyRecord = getCalendlyAgentRecord(String(agentId));
-      const configuredBookingUrl =
-        'bookingEnabled' in agent && agent.bookingEnabled
-          ? normalizeSafeBookingUrl(
-              ('bookingLink' in agent ? agent.bookingLink : undefined) ||
-                calendlyRecord?.schedulingUrl
-            )
-          : '';
-      const shouldAttachBookingUrl =
-        Boolean(configuredBookingUrl) &&
-        (BOOKING_QUERY_RE.test(userMessage) ||
-          result.responseText.includes(configuredBookingUrl));
-      const bookingCard = shouldAttachBookingUrl
-        ? buildChatBookingCard({
-            schedulingUrl: configuredBookingUrl,
-            eventTypeName:
-              (typeof agentConfig?.calendlyEventTypeName === 'string' &&
-              agentConfig.calendlyEventTypeName.trim()
-                ? agentConfig.calendlyEventTypeName.trim()
-                : undefined) ||
-              calendlyRecord?.eventTypeName ||
-              publicWidget?.widgetConfig?.leadCollection?.calendlyEventTypeName,
-            eventTypeDuration:
-              (typeof agentConfig?.calendlyEventTypeDuration === 'number' &&
-              agentConfig.calendlyEventTypeDuration > 0
-                ? agentConfig.calendlyEventTypeDuration
-                : undefined) ||
-              calendlyRecord?.eventTypeDuration ||
-              publicWidget?.widgetConfig?.leadCollection?.calendlyEventTypeDuration,
-            liveSlotsEnabled: Boolean(
-              calendlyRecord?.sealedToken && calendlyRecord?.eventTypeUri
-            ),
-            calendlyConnected: Boolean(
-              agentConfig?.calendlyConnected ||
-                publicWidget?.widgetConfig?.leadCollection?.calendlyConnected ||
-                calendlyRecord?.sealedToken
-            ),
-          })
-        : null;
-
       return {
         success: true,
         responseText: result.responseText,
         sourcesUsed: result.sourcesUsed,
         followUpQuestions: result.followUpQuestions,
-        ...(shouldAttachBookingUrl ? { bookingUrl: configuredBookingUrl } : {}),
-        ...(bookingCard ? { bookingCard } : {}),
+        ...(calendlyCtx.bookingUrl ? { bookingUrl: calendlyCtx.bookingUrl } : {}),
+        ...(calendlyCtx.bookingConfirmation
+          ? { bookingConfirmation: calendlyCtx.bookingConfirmation }
+          : {}),
         ...(result.widgetAttachment
           ? { widgetAttachment: result.widgetAttachment }
           : {}),

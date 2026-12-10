@@ -83,6 +83,7 @@ export interface ChatbotWidgetConfig {
   iconShape?: IconShapeOption;
   chatMode?: ChatModeOption;
   personaId?: string;
+  customPersona?: CustomPersonaConfig;
   fallbackMessage?: string;
   promptId?: string;
   workingHours?: WorkingHoursConfig;
@@ -548,12 +549,20 @@ export interface InlineWidgetAttachment {
   data: Record<string, unknown>;
 }
 
-export interface ChatBookingCard {
-  provider: 'calendly' | 'link';
-  schedulingUrl: string;
-  eventTypeName?: string;
-  eventTypeDuration?: number;
-  liveSlotsEnabled: boolean;
+export interface CustomPersonaConfig {
+  name: string;
+  tone?: string;
+  instructions: string;
+}
+
+export interface ChatBookingConfirmation {
+  eventTypeName: string;
+  startTime: string;
+  friendlyTime: string;
+  visitorName?: string;
+  visitorEmail?: string;
+  cancelUrl?: string;
+  rescheduleUrl?: string;
 }
 
 export interface AgentIntegration {

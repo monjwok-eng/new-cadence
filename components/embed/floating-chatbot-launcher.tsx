@@ -25,9 +25,26 @@ export function FloatingChatbotLauncher({
   agent: VoiceAgent;
   variant?: 'orb' | 'dark';
 }) {
-  const { user, firebaseUser, addLead, knowledgeSources, actions, widgets } =
-    useApp();
+  const {
+    user,
+    firebaseUser,
+    addLead,
+    knowledgeSources,
+    actions,
+    widgets,
+    integrations,
+  } = useApp();
   const cfg = agent.widgetConfig;
+  const connectedCalendly = useMemo(
+    () =>
+      integrations.find(
+        (item) =>
+          item.agentId === agent.id &&
+          item.provider === 'calendly' &&
+          item.status === 'connected'
+      ) || null,
+    [integrations, agent.id]
+  );
 
   const isLeft =
     cfg?.iconPosition === 'LEFT' || agent.widgetPosition === 'bottom-left';
@@ -191,6 +208,8 @@ export function FloatingChatbotLauncher({
               businessName: agent.businessName,
               personality: agent.personality,
               customInstructions: agent.customInstructions,
+              personaId: cfg?.personaId,
+              customPersona: cfg?.customPersona,
               language: agent.language,
               websiteUrl: agent.websiteUrl,
               gptModel: agent.widgetConfig?.gptModel,
@@ -199,9 +218,24 @@ export function FloatingChatbotLauncher({
               humanSupportEnabled: Boolean(
                 cfg?.humanSupportEnabled || cfg?.humanSupport?.showEscalationButtons
               ),
+              escalationPolicy: cfg?.humanSupport?.escalationPolicy,
               leadCaptureEnabled: agent.leadCaptureEnabled,
               bookingEnabled: Boolean(cfg?.leadCollection?.bookingEnabled),
-              bookingLink: cfg?.leadCollection?.bookingLink,
+              bookingLink:
+                cfg?.leadCollection?.bookingLink || connectedCalendly?.schedulingUrl,
+              ...(connectedCalendly
+                ? {
+                    calendlyContext: {
+                      sealedToken: connectedCalendly.sealedToken,
+                      eventTypeUri: connectedCalendly.eventTypeUri,
+                      eventTypeName: connectedCalendly.eventTypeName,
+                      eventTypeDuration: connectedCalendly.eventTypeDuration,
+                      schedulingUrl:
+                        connectedCalendly.schedulingUrl ||
+                        cfg?.leadCollection?.bookingLink,
+                    },
+                  }
+                : {}),
             },
             knowledgeItems: relevantKnowledgeItems,
             actions: actions.filter((a) => a.agentId === agent.id),

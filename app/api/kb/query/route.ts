@@ -16,6 +16,23 @@ export async function POST(req: NextRequest) {
 
     const cleanQuestion = question.trim();
     const publicWidget = agentId ? await fetchPublicWidgetConfig(String(agentId)).catch(() => null) : null;
+    const resolvedCustomPersona =
+      agentConfig?.customPersona && typeof agentConfig.customPersona === 'object'
+        ? {
+            name:
+              typeof agentConfig.customPersona.name === 'string'
+                ? agentConfig.customPersona.name
+                : undefined,
+            tone:
+              typeof agentConfig.customPersona.tone === 'string'
+                ? agentConfig.customPersona.tone
+                : undefined,
+            instructions:
+              typeof agentConfig.customPersona.instructions === 'string'
+                ? agentConfig.customPersona.instructions
+                : undefined,
+          }
+        : publicWidget?.widgetConfig?.customPersona;
     const agent = agentConfig?.name
       ? {
           name: String(agentConfig.name),
@@ -26,6 +43,7 @@ export async function POST(req: NextRequest) {
             typeof agentConfig?.personaId === 'string' && agentConfig.personaId.trim()
               ? agentConfig.personaId.trim()
               : publicWidget?.widgetConfig?.personaId,
+          customPersona: resolvedCustomPersona,
           language: String(agentConfig.language || 'English (US)'),
           websiteUrl: String(agentConfig.websiteUrl || ''),
           fallbackMessage:
@@ -60,6 +78,7 @@ export async function POST(req: NextRequest) {
             personality: publicWidget.personality,
             customInstructions: publicWidget.customInstructions,
             personaId: publicWidget.widgetConfig?.personaId,
+            customPersona: resolvedCustomPersona,
             language: publicWidget.language,
             websiteUrl: publicWidget.websiteUrl,
             fallbackMessage: publicWidget.widgetConfig?.fallbackMessage,

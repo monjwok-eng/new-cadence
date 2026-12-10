@@ -1,19 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { prepareCalendlyChatContext } from '@/lib/calendly-chat';
 import {
   filterValidEmails,
   sendNewConversationNotificationEmail,
 } from '@/lib/email-server';
-import { getCalendlyAgentRecord } from '@/lib/calendly-agent-store';
 import {
-  BOOKING_QUERY_RE,
-  buildChatBookingCard,
   fetchPublicWidgetConfig,
   fetchPublicWidgetKnowledge,
   fetchPublicWidgetTools,
   generateGroundedVoiceReply,
-  normalizeSafeBookingUrl,
   retrieveTopSnippets,
 } from '@/lib/rag-server';
 import {
@@ -41,6 +38,9 @@ export async function POST(
         ? body.sessionId
         : `wsess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const hostParam = typeof body?.host === 'string' ? body.host : '';
+    const pageUrlParam = typeof body?.pageUrl === 'string' ? body.pageUrl : '';
+    const visitorTimezone =
+      typeof body?.timezone === 'string' ? body.timezone.trim() : undefined;
     const conversationHistory = Array.isArray(body?.conversationHistory)
       ? body.conversationHistory
       : [];
@@ -75,9 +75,26 @@ export async function POST(
       );
     }
 
-    const [knowledgeItems, toolsBundle] = await Promise.all([
+    const cleanHost = (
+      extractHostname(hostParam) ||
+      extractHostname(originHeader) ||
+      'website'
+    ).slice(0, 253);
+
+    const bookingEnabled = Boolean(widget.widgetConfig?.leadCollection?.bookingEnabled);
+
+    const [knowledgeItems, toolsBundle, calendlyCtx] = await Promise.all([
       fetchPublicWidgetKnowledge(agentId),
       fetchPublicWidgetTools(agentId),
+      prepareCalendlyChatContext({
+        agentId,
+        userMessage,
+        conversationHistory,
+        bookingEnabled,
+        bookingLink: widget.widgetConfig?.leadCollection?.bookingLink,
+        visitorTimezone,
+        visitorHost: cleanHost,
+      }),
     ]);
     const topSnippets = retrieveTopSnippets(knowledgeItems, userMessage, 5);
 
@@ -96,6 +113,7 @@ export async function POST(
           personality: widget.personality,
           customInstructions: widget.customInstructions,
           personaId: widget.widgetConfig?.personaId,
+          customPersona: widget.widgetConfig?.customPersona,
           language: widget.language,
           websiteUrl: widget.websiteUrl,
           fallbackMessage: widget.widgetConfig?.fallbackMessage,
@@ -104,9 +122,13 @@ export async function POST(
             widget.widgetConfig?.humanSupportEnabled ||
               widget.widgetConfig?.humanSupport?.showEscalationButtons
           ),
+          escalationPolicy: widget.widgetConfig?.humanSupport?.escalationPolicy,
           leadCaptureEnabled: widget.leadCaptureEnabled,
-          bookingEnabled: Boolean(widget.widgetConfig?.leadCollection?.bookingEnabled),
-          bookingLink: widget.widgetConfig?.leadCollection?.bookingLink,
+          bookingEnabled,
+          bookingLink:
+            calendlyCtx.bookingUrl ||
+            widget.widgetConfig?.leadCollection?.bookingLink,
+          calendlyPromptAddendum: calendlyCtx.promptAddendum || undefined,
         },
         model: widget.widgetConfig?.gptModel,
         snippets: topSnippets,
@@ -119,11 +141,6 @@ export async function POST(
       });
 
     const turnId = `turn_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const cleanHost = (
-      extractHostname(hostParam) ||
-      extractHostname(originHeader) ||
-      'website'
-    ).slice(0, 253);
 
     try {
       await setDoc(doc(db, 'public_widget_turns', turnId), {
@@ -140,6 +157,49 @@ export async function POST(
       });
     } catch (logErr) {
       console.warn('Turn logging notice:', logErr);
+    }
+
+    if (
+      calendlyCtx.bookingConfirmation?.visitorEmail &&
+      widget.leadCaptureEnabled
+    ) {
+      try {
+        const leadId = `wlead_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const nowTs = serverTimestamp();
+        const visitorName = (
+          calendlyCtx.bookingConfirmation.visitorName || 'Calendly Visitor'
+        ).slice(0, 120);
+        const visitorEmail =
+          calendlyCtx.bookingConfirmation.visitorEmail.slice(0, 200);
+        const summary = `Booked ${calendlyCtx.bookingConfirmation.eventTypeName} for ${calendlyCtx.bookingConfirmation.friendlyTime} via chat.`.slice(
+          0,
+          2000
+        );
+        const leadPayload: Record<string, unknown> = {
+          id: leadId,
+          workspaceId: widget.workspaceId,
+          workspaceOwnerId: widget.workspaceOwnerId,
+          agentId: widget.id,
+          agentName: widget.name.slice(0, 120) || 'Voice Chatbot',
+          visitorName,
+          visitorEmail,
+          inquirySummary: summary,
+          status: 'New',
+          starred: false,
+          archived: false,
+          createdAt: nowTs,
+          updatedAt: nowTs,
+        };
+        if (pageUrlParam) {
+          leadPayload.sourcePageUrl = pageUrlParam.slice(0, 1000);
+        }
+        if (/^[a-zA-Z0-9_-]{4,128}$/.test(sessionId)) {
+          leadPayload.sessionId = sessionId;
+        }
+        await setDoc(doc(db, 'public_widget_leads', leadId), leadPayload);
+      } catch (leadErr) {
+        console.warn('Calendly booking lead logging notice:', leadErr);
+      }
     }
 
     if (
@@ -167,36 +227,6 @@ export async function POST(
       }
     }
 
-    const calendlyRecord = getCalendlyAgentRecord(agentId);
-    const configuredBookingUrl = widget.widgetConfig?.leadCollection?.bookingEnabled
-      ? normalizeSafeBookingUrl(
-          widget.widgetConfig.leadCollection.bookingLink ||
-            calendlyRecord?.schedulingUrl
-        )
-      : '';
-    const shouldAttachBookingUrl =
-      Boolean(configuredBookingUrl) &&
-      (BOOKING_QUERY_RE.test(userMessage) ||
-        responseText.includes(configuredBookingUrl));
-    const bookingCard = shouldAttachBookingUrl
-      ? buildChatBookingCard({
-          schedulingUrl: configuredBookingUrl,
-          eventTypeName:
-            calendlyRecord?.eventTypeName ||
-            widget.widgetConfig?.leadCollection?.calendlyEventTypeName,
-          eventTypeDuration:
-            calendlyRecord?.eventTypeDuration ||
-            widget.widgetConfig?.leadCollection?.calendlyEventTypeDuration,
-          liveSlotsEnabled: Boolean(
-            calendlyRecord?.sealedToken && calendlyRecord?.eventTypeUri
-          ),
-          calendlyConnected: Boolean(
-            widget.widgetConfig?.leadCollection?.calendlyConnected ||
-              calendlyRecord?.sealedToken
-          ),
-        })
-      : null;
-
     return NextResponse.json(
       {
         success: true,
@@ -205,8 +235,10 @@ export async function POST(
         responseText,
         sourcesUsed,
         followUpQuestions,
-        ...(shouldAttachBookingUrl ? { bookingUrl: configuredBookingUrl } : {}),
-        ...(bookingCard ? { bookingCard } : {}),
+        ...(calendlyCtx.bookingUrl ? { bookingUrl: calendlyCtx.bookingUrl } : {}),
+        ...(calendlyCtx.bookingConfirmation
+          ? { bookingConfirmation: calendlyCtx.bookingConfirmation }
+          : {}),
         ...(widgetAttachment ? { widgetAttachment } : {}),
       },
       { headers: widgetCorsHeaders() }

@@ -142,6 +142,22 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
       config.chatMode && ['AGENT', 'AI', 'SCHEDULE', 'CHOICE'].includes(config.chatMode)
         ? config.chatMode
         : 'AI',
+    personaId: config.personaId ? sanitizeText(config.personaId, 48) : undefined,
+    customPersona:
+      config.customPersona &&
+      (config.customPersona.name?.trim() || config.customPersona.instructions?.trim())
+        ? {
+            name: sanitizeText(config.customPersona.name || 'Custom Persona', 80),
+            ...(config.customPersona.tone
+              ? { tone: sanitizeText(config.customPersona.tone, 100) }
+              : {}),
+            instructions: sanitizeText(config.customPersona.instructions || '', 800),
+          }
+        : undefined,
+    fallbackMessage: config.fallbackMessage
+      ? sanitizeText(config.fallbackMessage, 400)
+      : undefined,
+    promptId: config.promptId ? sanitizeText(config.promptId, 60) : undefined,
     workingHours: config.workingHours
       ? {
           enabled: Boolean(config.workingHours.enabled),
@@ -456,6 +472,10 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
   }
   if (json.length > 4000 && clean.humanSupport?.escalationPolicy) {
     clean.humanSupport.escalationPolicy = clean.humanSupport.escalationPolicy.slice(0, 180);
+    json = JSON.stringify(clean);
+  }
+  if (json.length > 4000 && clean.customPersona?.instructions) {
+    clean.customPersona.instructions = clean.customPersona.instructions.slice(0, 400);
     json = JSON.stringify(clean);
   }
   if (json.length > 4000 && clean.leadCollection?.customFields) {
