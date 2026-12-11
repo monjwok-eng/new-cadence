@@ -3,26 +3,9 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  ArrowRight,
-  ChevronLeft,
-  CirclePlay,
-  ExternalLink,
-  Home,
-  Lock,
-  Maximize2,
-  MessageSquare,
-  Minimize2,
-  RotateCw,
-  Send,
-  SquarePen,
-  ThumbsDown,
-  ThumbsUp,
-  User,
-  X,
-} from 'lucide-react';
+import { ArrowRight, CirclePlay, Lock, X } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
-import { BrandMark } from '@/components/ui/brand-loader';
+import { ChatbotPanel } from '@/components/embed/chatbot-panel';
 import { VOICE_OPTIONS } from '@/lib/demo-data';
 
 type AutoOpenMode = 'DONT_OPEN' | 'ALWAYS_OPEN_WITH_DELAY';
@@ -37,26 +20,6 @@ type IconSizeOption =
   | '5XL';
 type IconPositionOption = 'RIGHT' | 'LEFT';
 type IconShapeOption = 'CIRCLE' | 'SQUARE';
-type PreviewTab = 'home' | 'chat' | 'account';
-
-interface DemoMessage {
-  id: string;
-  role: 'assistant' | 'user';
-  text: string;
-  source?: string;
-  feedback?: 'up' | 'down' | null;
-}
-
-const ICON_SIZE_PIXELS: Record<IconSizeOption, number> = {
-  SMALL: 48,
-  MEDIUM: 56,
-  LARGE: 64,
-  XL: 72,
-  '2XL': 80,
-  '3XL': 96,
-  '4XL': 128,
-  '5XL': 156,
-};
 
 function toHexForPicker(value: string, fallback: string): string {
   const trimmed = value.trim();
@@ -184,12 +147,8 @@ export function CreateChatbotPage() {
   const [nameError, setNameError] = useState('');
   const [tutorialOpen, setTutorialOpen] = useState(false);
 
-  // Demo Chatbot interactive preview state
-  const [previewTab, setPreviewTab] = useState<PreviewTab>('chat');
+  // Demo Chatbot preview expand toggle
   const [previewExpanded, setPreviewExpanded] = useState(false);
-  const [termsAccepted, setTermsAccepted] = useState(false);
-  const [demoInput, setDemoInput] = useState('');
-  const [demoMessages, setDemoMessages] = useState<DemoMessage[]>([]);
 
   const resolvedPrimaryColor = brandColor.trim() || '#000000';
   const resolvedTextColor = brandTextColor.trim() || '#FFFFFF';
@@ -198,11 +157,9 @@ export function CreateChatbotPage() {
   const resolvedBotName = chatbotName.trim() || 'My Company Chatbot';
   const resolvedWelcomeMessage =
     welcomeMessage.trim() || 'Hello! How can I assist you today?';
-  const resolvedTooltip = tooltip.trim() || resolvedWelcomeMessage;
-  const resolvedPlaceholder = placeholderText.trim() || 'Ask me anything...';
   const resolvedFontSize = useMemo(() => {
     const parsed = Number(fontSize);
-    if (!Number.isFinite(parsed) || parsed <= 0) return 14;
+    if (!Number.isFinite(parsed) || parsed <= 0) return 16;
     return Math.min(22, Math.max(12, parsed));
   }, [fontSize]);
   const resolvedHeightPercent = useMemo(() => {
@@ -210,64 +167,6 @@ export function CreateChatbotPage() {
     if (!Number.isFinite(parsed) || parsed <= 0) return 85;
     return Math.min(100, Math.max(40, parsed));
   }, [height]);
-  const resolvedLauncherPx = ICON_SIZE_PIXELS[iconSize];
-  const previewIconPx = Math.min(72, Math.max(40, Math.round(resolvedLauncherPx * 0.65)));
-
-  const activePreviewTab: PreviewTab = hideHomePage
-    ? previewTab === 'home'
-      ? 'chat'
-      : previewTab
-    : stayOnHomeIfNoThread && demoMessages.length === 0 && previewTab === 'chat'
-      ? 'home'
-      : previewTab;
-
-  const displayedMessages: DemoMessage[] = useMemo(() => {
-    const initial: DemoMessage = {
-      id: 'welcome',
-      role: 'assistant',
-      text: resolvedWelcomeMessage,
-      source: 'Getting Started Guide',
-      feedback: null,
-    };
-    return [initial, ...demoMessages];
-  }, [resolvedWelcomeMessage, demoMessages]);
-
-  const handleResetDemo = () => {
-    setDemoMessages([]);
-    setDemoInput('');
-    setTermsAccepted(false);
-    setPreviewTab(hideHomePage || !stayOnHomeIfNoThread ? 'chat' : 'home');
-  };
-
-  const handleSendDemoMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = demoInput.trim();
-    if (!text) return;
-    if (requireTermsAcceptance && !termsAccepted) return;
-
-    const userMsg: DemoMessage = {
-      id: `u_${Date.now()}`,
-      role: 'user',
-      text,
-    };
-    const botReply: DemoMessage = {
-      id: `a_${Date.now() + 1}`,
-      role: 'assistant',
-      text: `Thanks for asking! Once created, ${resolvedBotName} will answer using your website pages, uploaded documents, and custom instructions.`,
-      source: 'Website Knowledge Base',
-      feedback: null,
-    };
-    setDemoMessages((prev) => [...prev, userMsg, botReply]);
-    setDemoInput('');
-  };
-
-  const handleFeedback = (msgId: string, vote: 'up' | 'down') => {
-    setDemoMessages((prev) =>
-      prev.map((m) =>
-        m.id === msgId ? { ...m, feedback: m.feedback === vote ? null : vote } : m
-      )
-    );
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -406,7 +305,7 @@ export function CreateChatbotPage() {
               <button
                 type="button"
                 onClick={() => setTutorialOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1.5 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 hover:bg-blue-700 hover:text-white hover:ring-blue-700"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2.5 py-1.5 text-sm font-semibold text-white shadow-xs ring-1 ring-inset ring-blue-600 transition-all duration-150 hover:bg-blue-700 hover:ring-blue-700"
               >
                 <CirclePlay className="-ml-0.5 h-5 w-5" />
                 Watch Video Tutorial
@@ -437,7 +336,7 @@ export function CreateChatbotPage() {
 
       <form id="create-chatbot-form" onSubmit={handleSubmit} noValidate />
 
-      <fieldset className="flex w-full min-w-0 flex-col gap-8 overflow-hidden xl:flex-row xl:items-start xl:gap-12 xl:overflow-visible">
+      <fieldset className="flex w-full min-w-0 flex-col gap-8 overflow-x-clip lg:flex-row lg:items-start lg:gap-10 lg:overflow-visible xl:gap-12">
         {/* Left Settings Form */}
         <div className="min-w-0 flex-1 space-y-8 pb-8">
           {/* 1. Content */}
@@ -1003,12 +902,7 @@ export function CreateChatbotPage() {
                 title="Stay on Home Page (No Auto-Redirect)"
                 description="When enabled, users will stay on the home page when there's no existing conversation, instead of automatically creating a new conversation and redirecting."
                 checked={stayOnHomeIfNoThread}
-                onChange={(next) => {
-                  setStayOnHomeIfNoThread(next);
-                  if (next && !hideHomePage && demoMessages.length === 0) {
-                    setPreviewTab('home');
-                  }
-                }}
+                onChange={setStayOnHomeIfNoThread}
               />
 
               <SettingToggle
@@ -1393,469 +1287,81 @@ export function CreateChatbotPage() {
         </div>
 
         {/* Right Sticky Demo Chatbot Preview */}
-        <div className="w-full overflow-hidden rounded-xl bg-gray-100 p-4 sm:p-6 xl:sticky xl:top-8 xl:max-w-md xl:self-start 2xl:max-w-lg">
+        <div className="w-full overflow-hidden bg-gray-100 rounded-xl p-4 sm:p-6 lg:sticky lg:top-24 lg:max-w-md lg:self-start 2xl:max-w-lg">
           <p className="text-sm font-semibold text-gray-500">Demo Chatbot</p>
 
           <div className="mt-6">
             <div
-              className="flex w-full flex-col justify-between gap-4"
-              style={{ height: '85vh', maxHeight: '720px' }}
+              className={`sitegpt-chat-widget w-full overflow-hidden rounded-2xl border shadow-sm transition-[height] duration-200 ${
+                enableDarkMode
+                  ? 'border-gray-800 bg-zinc-950'
+                  : 'border-gray-200 bg-white'
+              }`}
+              data-sitegpt-id="demo-preview"
+              style={{
+                height: previewExpanded ? 'calc(100vh - 10.5rem)' : '74vh',
+                maxHeight: 'calc(100vh - 10.5rem)',
+                minHeight: '420px',
+              }}
             >
-              {/* Simulated Embedded Chat Window */}
-              <div
-                dir={rtl ? 'rtl' : 'ltr'}
-                style={{
-                  height: `${resolvedHeightPercent}%`,
-                  fontSize: `${resolvedFontSize}px`,
+              <ChatbotPanel
+                agent={{
+                  id: 'demo-preview',
+                  name: resolvedBotName,
+                  businessName: resolvedBotName,
+                  welcomeMessage: resolvedWelcomeMessage,
+                  accentColor: resolvedPrimaryColor,
+                  widgetTheme: enableDarkMode ? 'dark' : 'light',
+                  leadCaptureEnabled: true,
+                  status: 'Draft',
+                  voiceId: VOICE_OPTIONS[0].id,
+                  language: VOICE_OPTIONS[0].language,
+                  widgetConfig: {
+                    tooltip: tooltip.trim() || undefined,
+                    placeholderText: placeholderText.trim() || undefined,
+                    brandColor: resolvedPrimaryColor,
+                    brandTextColor: resolvedTextColor,
+                    iconBackgroundColor: iconBackgroundColor.trim() || undefined,
+                    iconBackgroundTransparent,
+                    linkColor: resolvedLinkColor,
+                    fontSize: resolvedFontSize,
+                    height: resolvedHeightPercent,
+                    externalLinkUrl: externalLinkUrl.trim() || undefined,
+                    hideSources,
+                    hideTooltip,
+                    hideFeedbackButtons,
+                    hideBottomNavigation,
+                    showMessagesTabForAnonymous,
+                    hideRefreshButton,
+                    hideExpandButton,
+                    hideHomePage,
+                    rtl,
+                    stayOnHomeIfNoThread,
+                    requireTermsAcceptance,
+                    disclaimerText: disclaimerText.trim() || undefined,
+                    enableDarkMode,
+                    iconSize,
+                    iconPosition,
+                    iconShape,
+                  },
                 }}
-                className={`flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border shadow-xl transition-all duration-200 ${
-                  enableDarkMode
-                    ? 'border-gray-800 bg-gray-900 text-gray-100'
-                    : 'border-gray-200 bg-white text-gray-900'
-                }`}
-              >
-                {/* Widget Header */}
-                <div
-                  className="flex shrink-0 items-center justify-between gap-2 px-4 py-3"
-                  style={{
-                    backgroundColor: resolvedPrimaryColor,
-                    color: resolvedTextColor,
-                  }}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    {!hideHomePage ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPreviewTab((prev) => (prev === 'home' ? 'chat' : 'home'))
-                        }
-                        title={activePreviewTab === 'home' ? 'Go to chat' : 'Back to home'}
-                        className="rounded-lg p-1 opacity-85 transition-opacity hover:bg-white/15 hover:opacity-100"
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleResetDemo}
-                        title="Start new conversation"
-                        className="rounded-lg p-1 opacity-85 transition-opacity hover:bg-white/15 hover:opacity-100"
-                      >
-                        <SquarePen className="h-4 w-4" />
-                      </button>
-                    )}
-
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15 p-1">
-                      <BrandMark className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold leading-tight">
-                        {resolvedBotName}
-                      </p>
-                      <p className="text-[11px] opacity-80">Online</p>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    {externalLinkUrl.trim() && (
-                      <a
-                        href={
-                          externalLinkUrl.trim().startsWith('http')
-                            ? externalLinkUrl.trim()
-                            : `https://${externalLinkUrl.trim()}`
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Open external link"
-                        className="rounded-lg p-1.5 opacity-85 transition-opacity hover:bg-white/15 hover:opacity-100"
-                      >
-                        <ExternalLink className="h-4 w-4" />
-                      </a>
-                    )}
-                    {!hideRefreshButton && (
-                      <button
-                        type="button"
-                        onClick={handleResetDemo}
-                        title="Refresh chat"
-                        className="rounded-lg p-1.5 opacity-85 transition-opacity hover:bg-white/15 hover:opacity-100"
-                      >
-                        <RotateCw className="h-4 w-4" />
-                      </button>
-                    )}
-                    {!hideExpandButton && (
-                      <button
-                        type="button"
-                        onClick={() => setPreviewExpanded((prev) => !prev)}
-                        title={previewExpanded ? 'Collapse preview' : 'Expand preview'}
-                        className="rounded-lg p-1.5 opacity-85 transition-opacity hover:bg-white/15 hover:opacity-100"
-                      >
-                        {previewExpanded ? (
-                          <Minimize2 className="h-4 w-4" />
-                        ) : (
-                          <Maximize2 className="h-4 w-4" />
-                        )}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Widget Main Content */}
-                <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                  {activePreviewTab === 'home' && !hideHomePage && (
-                    <div className="space-y-4">
-                      <div
-                        className={`rounded-2xl border p-4 ${
-                          enableDarkMode
-                            ? 'border-gray-800 bg-gray-800/70'
-                            : 'border-gray-200 bg-gray-50'
-                        }`}
-                      >
-                        <p className="text-base font-semibold">
-                          Welcome to {resolvedBotName}
-                        </p>
-                        <p
-                          className={`mt-1.5 text-sm leading-relaxed ${
-                            enableDarkMode ? 'text-gray-300' : 'text-gray-600'
-                          }`}
-                        >
-                          {resolvedWelcomeMessage}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewTab('chat')}
-                          style={{
-                            backgroundColor: resolvedPrimaryColor,
-                            color: resolvedTextColor,
-                          }}
-                          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-xs transition-opacity hover:opacity-90"
-                        >
-                          <Send className="h-4 w-4" />
-                          Send us a message
-                        </button>
-                      </div>
-
-                      {externalLinkUrl.trim() && (
-                        <div
-                          className={`rounded-xl border px-3.5 py-2.5 text-xs ${
-                            enableDarkMode
-                              ? 'border-gray-800 bg-gray-800/40 text-gray-300'
-                              : 'border-gray-200 bg-white text-gray-600'
-                          }`}
-                        >
-                          Helpful link:{' '}
-                          <span
-                            style={{ color: resolvedLinkColor }}
-                            className="font-medium underline"
-                          >
-                            {externalLinkUrl.trim()}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {activePreviewTab === 'account' && (
-                    <div className="space-y-3">
-                      <div
-                        className={`rounded-2xl border p-4 ${
-                          enableDarkMode
-                            ? 'border-gray-800 bg-gray-800/70'
-                            : 'border-gray-200 bg-gray-50'
-                        }`}
-                      >
-                        <p className="text-sm font-semibold">Visitor Details</p>
-                        <p
-                          className={`mt-1 text-xs ${
-                            enableDarkMode ? 'text-gray-400' : 'text-gray-500'
-                          }`}
-                        >
-                          {showMessagesTabForAnonymous
-                            ? 'Anonymous users can view their past conversations in the Messages tab.'
-                            : 'Visitors can share their email to persist conversation history.'}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {activePreviewTab === 'chat' && (
-                    <div className="space-y-3.5">
-                      {displayedMessages.map((msg) => {
-                        const isUser = msg.role === 'user';
-                        return (
-                          <div
-                            key={msg.id}
-                            className={`flex flex-col ${
-                              isUser ? 'items-end' : 'items-start'
-                            }`}
-                          >
-                            <div
-                              style={
-                                isUser
-                                  ? {
-                                      backgroundColor: resolvedPrimaryColor,
-                                      color: resolvedTextColor,
-                                      fontSize: `${resolvedFontSize}px`,
-                                    }
-                                  : {
-                                      fontSize: `${resolvedFontSize}px`,
-                                    }
-                              }
-                              className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed ${
-                                isUser
-                                  ? 'rounded-br-sm'
-                                  : enableDarkMode
-                                    ? 'rounded-bl-sm bg-gray-800 text-gray-100'
-                                    : 'rounded-bl-sm bg-gray-100 text-gray-900'
-                              }`}
-                            >
-                              {msg.text}
-                              {!isUser && msg.id === 'welcome' && externalLinkUrl.trim() && (
-                                <p className="mt-1.5 text-xs">
-                                  <span
-                                    style={{ color: resolvedLinkColor }}
-                                    className="underline"
-                                  >
-                                    Visit resource
-                                  </span>
-                                </p>
-                              )}
-                            </div>
-
-                            {!isUser && !hideSources && msg.source && (
-                              <div className="mt-1.5 flex items-center gap-1.5">
-                                <span
-                                  style={{ color: resolvedLinkColor }}
-                                  className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                                    enableDarkMode
-                                      ? 'border-gray-700 bg-gray-800'
-                                      : 'border-gray-200 bg-white'
-                                  }`}
-                                >
-                                  Source: {msg.source}
-                                </span>
-                              </div>
-                            )}
-
-                            {!isUser && !hideFeedbackButtons && (
-                              <div className="mt-1.5 flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleFeedback(msg.id, 'up')}
-                                  aria-label="Helpful"
-                                  className={`rounded p-1 transition-colors ${
-                                    msg.feedback === 'up'
-                                      ? 'text-green-600'
-                                      : enableDarkMode
-                                        ? 'text-gray-500 hover:text-gray-300'
-                                        : 'text-gray-400 hover:text-gray-700'
-                                  }`}
-                                >
-                                  <ThumbsUp className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleFeedback(msg.id, 'down')}
-                                  aria-label="Not helpful"
-                                  className={`rounded p-1 transition-colors ${
-                                    msg.feedback === 'down'
-                                      ? 'text-red-500'
-                                      : enableDarkMode
-                                        ? 'text-gray-500 hover:text-gray-300'
-                                        : 'text-gray-400 hover:text-gray-700'
-                                  }`}
-                                >
-                                  <ThumbsDown className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Chat Input + Terms + Disclaimer + Watermark */}
-                {activePreviewTab === 'chat' && (
-                  <div
-                    className={`shrink-0 border-t px-3.5 py-3 ${
-                      enableDarkMode
-                        ? 'border-gray-800 bg-gray-900'
-                        : 'border-gray-200 bg-white'
-                    }`}
-                  >
-                    {requireTermsAcceptance && (
-                      <label
-                        className={`mb-2.5 flex cursor-pointer items-center gap-2 text-xs ${
-                          enableDarkMode ? 'text-gray-300' : 'text-gray-600'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={termsAccepted}
-                          onChange={(e) => setTermsAccepted(e.target.checked)}
-                          className="h-3.5 w-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-600"
-                        />
-                        <span>
-                          I accept the{' '}
-                          <span
-                            style={{ color: resolvedLinkColor }}
-                            className="underline"
-                          >
-                            terms and conditions
-                          </span>{' '}
-                          to start chatting.
-                        </span>
-                      </label>
-                    )}
-
-                    <form
-                      onSubmit={handleSendDemoMessage}
-                      className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 ${
-                        enableDarkMode
-                          ? 'border-gray-700 bg-gray-800'
-                          : 'border-gray-300 bg-gray-50'
-                      }`}
-                    >
-                      <input
-                        type="text"
-                        value={demoInput}
-                        onChange={(e) => setDemoInput(e.target.value)}
-                        disabled={requireTermsAcceptance && !termsAccepted}
-                        placeholder={resolvedPlaceholder}
-                        className={`min-w-0 flex-1 bg-transparent text-sm focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
-                          enableDarkMode
-                            ? 'text-white placeholder:text-gray-400'
-                            : 'text-gray-900 placeholder:text-gray-400'
-                        }`}
-                      />
-                      <button
-                        type="submit"
-                        disabled={
-                          !demoInput.trim() ||
-                          (requireTermsAcceptance && !termsAccepted)
-                        }
-                        style={{
-                          backgroundColor: resolvedPrimaryColor,
-                          color: resolvedTextColor,
-                        }}
-                        aria-label="Send message"
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                      </button>
-                    </form>
-
-                    {disclaimerText.trim() && (
-                      <p
-                        className={`mt-2 text-center text-[11px] leading-snug ${
-                          enableDarkMode ? 'text-gray-400' : 'text-gray-500'
-                        }`}
-                      >
-                        {disclaimerText.trim()}
-                      </p>
-                    )}
-
-                    <p
-                      className={`mt-2 text-center text-[11px] ${
-                        enableDarkMode ? 'text-gray-500' : 'text-gray-400'
-                      }`}
-                    >
-                      Powered by <span className="font-semibold">Cadence</span>
-                    </p>
-                  </div>
-                )}
-
-                {/* Bottom Navigation */}
-                {!hideBottomNavigation && (
-                  <div
-                    className={`grid shrink-0 grid-cols-3 border-t text-xs font-medium ${
-                      enableDarkMode
-                        ? 'border-gray-800 bg-gray-950 text-gray-400'
-                        : 'border-gray-200 bg-gray-50 text-gray-500'
-                    }`}
-                  >
-                    {!hideHomePage ? (
-                      <button
-                        type="button"
-                        onClick={() => setPreviewTab('home')}
-                        style={
-                          activePreviewTab === 'home'
-                            ? { color: resolvedLinkColor }
-                            : undefined
-                        }
-                        className="flex flex-col items-center justify-center gap-1 py-2 transition-colors"
-                      >
-                        <Home className="h-4 w-4" />
-                        <span>Home</span>
-                      </button>
-                    ) : (
-                      <div />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setPreviewTab('chat')}
-                      style={
-                        activePreviewTab === 'chat'
-                          ? { color: resolvedLinkColor }
-                          : undefined
-                      }
-                      className="flex flex-col items-center justify-center gap-1 py-2 transition-colors"
-                    >
-                      <MessageSquare className="h-4 w-4" />
-                      <span>Messages</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewTab('account')}
-                      style={
-                        activePreviewTab === 'account'
-                          ? { color: resolvedLinkColor }
-                          : undefined
-                      }
-                      className="flex flex-col items-center justify-center gap-1 py-2 transition-colors"
-                    >
-                      <User className="h-4 w-4" />
-                      <span>Account</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Launcher Tooltip & Floating Chat Icon Preview */}
-              <div
-                className={`flex shrink-0 items-end gap-3 ${
-                  iconPosition === 'LEFT' ? 'justify-start' : 'justify-end'
-                }`}
-              >
-                {!hideTooltip && iconPosition === 'RIGHT' && (
-                  <div className="max-w-[230px] truncate rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-800 shadow-sm">
-                    {resolvedTooltip}
-                  </div>
-                )}
-
-                <div
-                  title={`Icon size: ${resolvedLauncherPx}x${resolvedLauncherPx}px (${iconShape.toLowerCase()})`}
-                  style={{
-                    width: `${previewIconPx}px`,
-                    height: `${previewIconPx}px`,
-                    backgroundColor: iconBackgroundTransparent
-                      ? 'transparent'
-                      : resolvedIconBgColor,
-                  }}
-                  className={`flex shrink-0 items-center justify-center transition-all ${
-                    iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
-                  } ${iconBackgroundTransparent ? '' : 'shadow-lg'}`}
-                >
-                  <BrandMark className="h-6 w-6" />
-                </div>
-
-                {!hideTooltip && iconPosition === 'LEFT' && (
-                  <div className="max-w-[230px] truncate rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-800 shadow-sm">
-                    {resolvedTooltip}
-                  </div>
-                )}
-              </div>
+                expanded={previewExpanded}
+                onToggleExpand={() => setPreviewExpanded((prev) => !prev)}
+                fallbackInteractContext={{
+                  agentConfig: {
+                    name: resolvedBotName,
+                    businessName: resolvedBotName,
+                    personality: 'Friendly',
+                    customInstructions:
+                      'Answer visitor questions cleanly and concisely as a helpful preview assistant.',
+                    language: VOICE_OPTIONS[0].language,
+                    websiteUrl: externalLinkUrl.trim() || undefined,
+                    leadCaptureEnabled: true,
+                  },
+                  knowledgeItems: [],
+                  preferLiveActions: true,
+                }}
+              />
             </div>
           </div>
         </div>

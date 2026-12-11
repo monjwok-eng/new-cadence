@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
-import { BrandMark } from '@/components/ui/brand-loader';
+import { CadenceLogo } from '@/components/ui/brand-loader';
 
 export function AuthLayout({
   title,
@@ -21,10 +21,7 @@ export function AuthLayout({
           href="/"
           className="flex items-center gap-2 text-neutral-900 whitespace-nowrap shrink-0"
         >
-          <BrandMark className="h-7 w-7 text-blue-600" />
-          <span className="font-display text-lg font-bold tracking-tight">
-            Cadence
-          </span>
+          <CadenceLogo className="h-8 w-auto" />
         </Link>
 
         <Link

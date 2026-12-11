@@ -470,6 +470,28 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPublicWidgetFeedback(data, feedbackId) {
+      return data.keys().hasAll(['id', 'sessionId', 'workspaceId', 'workspaceOwnerId', 'agentId', 'agentName', 'turnKey', 'vote', 'userQuestion', 'assistantReply', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'sessionId', 'workspaceId', 'workspaceOwnerId', 'agentId', 'agentName', 'hostDomain', 'turnKey', 'vote', 'userQuestion', 'assistantReply', 'reason', 'status', 'linkedQnaId', 'createdAt', 'updatedAt'])
+        && data.id == feedbackId
+        && isValidId(data.sessionId)
+        && data.sessionId.size() >= 16
+        && isValidId(data.workspaceId)
+        && isValidId(data.workspaceOwnerId)
+        && isValidId(data.agentId)
+        && data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 120
+        && (!('hostDomain' in data) || (data.hostDomain is string && data.hostDomain.size() <= 253))
+        && isValidId(data.turnKey)
+        && data.vote in ['up', 'down', 'cleared']
+        && data.userQuestion is string && data.userQuestion.size() >= 1 && data.userQuestion.size() <= 2000
+        && data.assistantReply is string && data.assistantReply.size() >= 1 && data.assistantReply.size() <= 4000
+        && (!('reason' in data) || (data.reason is string && data.reason.size() <= 1000))
+        && data.status in ['open', 'resolved', 'dismissed']
+        && (!('linkedQnaId' in data) || isValidId(data.linkedQnaId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
     match /users/{userId} {
       allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
@@ -967,6 +989,50 @@ service cloud.firestore {
           (sessionId.size() >= 16 && publicWidgetExists(existing().agentId))
         );
       allow delete: if isVerified() && isWorkspaceMember(existing().workspaceId);
+    }
+
+    // --- Public Widget Visitor Feedback (Thumbs Up/Down -> Custom Responses Queue) ---
+    match /public_widget_feedback/{feedbackId} {
+      allow list: if isVerified() && existing().workspaceOwnerId == request.auth.uid;
+      allow get: if isValidId(feedbackId) && (
+        (isVerified() && isWorkspaceMember(existing().workspaceId)) ||
+        (feedbackId.size() >= 24 && existing().sessionId.size() >= 16)
+      );
+      allow create: if isValidId(feedbackId)
+        && isValidPublicWidgetFeedback(incoming(), feedbackId)
+        && publicWidgetExists(incoming().agentId)
+        && getPublicWidget(incoming().agentId).workspaceId == incoming().workspaceId
+        && getPublicWidget(incoming().agentId).workspaceOwnerId == incoming().workspaceOwnerId
+        && incoming().status == 'open'
+        && !('linkedQnaId' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(feedbackId)
+        && isValidPublicWidgetFeedback(incoming(), feedbackId)
+        && incoming().id == existing().id
+        && incoming().sessionId == existing().sessionId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().workspaceOwnerId == existing().workspaceOwnerId
+        && incoming().agentId == existing().agentId
+        && incoming().agentName == existing().agentName
+        && incoming().turnKey == existing().turnKey
+        && incoming().userQuestion == existing().userQuestion
+        && incoming().assistantReply == existing().assistantReply
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isVerified()
+            && isWorkspaceMember(existing().workspaceId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'linkedQnaId', 'updatedAt'])
+          ) || (
+            existing().status == 'open'
+            && incoming().status == 'open'
+            && publicWidgetExists(existing().agentId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['vote', 'reason', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(feedbackId) && isWorkspaceMember(existing().workspaceId);
     }
   }
 }

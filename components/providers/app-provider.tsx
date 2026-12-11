@@ -54,14 +54,17 @@ import {
   deleteConversationLogInDb,
   deleteKnowledgeSourceInDb,
   deleteLeadInDb,
+  deletePublicWidgetFeedbackInDb,
   deleteVoiceAgentInDb,
   ensureUserOnboarding,
   inviteWorkspaceMemberInDb,
   removeWorkspaceMemberInDb,
+  resolvePublicWidgetFeedbackInDb,
   saveOnboardingInDb,
   selectPlanInDb,
   subscribeUserWorkspaces,
   subscribePublicWidgetEscalations,
+  subscribePublicWidgetFeedback,
   subscribePublicWidgetLeads,
   subscribePublicWidgetTurns,
   subscribeWorkspaceAgents,
@@ -101,6 +104,7 @@ import {
   LeadStatus,
   OnboardingData,
   PlanTier,
+  PublicWidgetFeedback,
   TeamMember,
   UserProfile,
   VoiceAgent,
@@ -198,6 +202,7 @@ interface AppContextValue {
     sourceName: string;
     sourceUrl?: string;
     content?: string;
+    processingStatus?: 'queued' | 'crawling' | 'processing' | 'ready' | 'failed';
   }) => Promise<string | undefined>;
   updateKnowledgeSource: (
     sourceId: string,
@@ -296,6 +301,13 @@ interface AppContextValue {
   deleteAgentIntegration: (integrationId: string) => Promise<void>;
   calls: CallRecord[];
   deleteConversationLog: (sessionId: string) => Promise<void>;
+  publicWidgetFeedback: PublicWidgetFeedback[];
+  resolveWidgetFeedback: (
+    feedbackId: string,
+    status: 'resolved' | 'dismissed',
+    linkedQnaId?: string
+  ) => Promise<void>;
+  deleteWidgetFeedback: (feedbackId: string) => Promise<void>;
   leads: Lead[];
   addLead: (input: {
     agentId: string;
@@ -354,6 +366,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [knowledgeSources, setKnowledgeSources] = useState<KnowledgeSource[]>([]);
   const [widgetCalls, setWidgetCalls] = useState<CallRecord[]>([]);
   const [widgetEscalations, setWidgetEscalations] = useState<EscalationSession[]>([]);
+  const [publicWidgetFeedback, setPublicWidgetFeedback] = useState<PublicWidgetFeedback[]>([]);
   const [workspaceLeads, setWorkspaceLeads] = useState<Lead[]>([]);
   const [widgetLeads, setWidgetLeads] = useState<Lead[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
@@ -506,6 +519,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setKnowledgeSources([]);
           setWidgetCalls([]);
           setWidgetEscalations([]);
+          setPublicWidgetFeedback([]);
           setWorkspaceLeads([]);
           setWidgetLeads([]);
           setTeamMembers([]);
@@ -682,6 +696,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       subscribeWorkspaceKnowledge(wsId, uid, setKnowledgeSources),
       subscribePublicWidgetTurns(wsId, ownerId, uid, setWidgetCalls),
       subscribePublicWidgetEscalations(wsId, ownerId, uid, setWidgetEscalations),
+      subscribePublicWidgetFeedback(wsId, ownerId, uid, setPublicWidgetFeedback),
       subscribeWorkspaceLeads(wsId, uid, setWorkspaceLeads),
       subscribePublicWidgetLeads(wsId, ownerId, uid, setWidgetLeads),
       subscribeWorkspaceMembers(wsId, uid, setTeamMembers),
@@ -1118,6 +1133,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       sourceName: string;
       sourceUrl?: string;
       content?: string;
+      processingStatus?: 'queued' | 'crawling' | 'processing' | 'ready' | 'failed';
     }): Promise<string | undefined> => {
       if (!firebaseUser || !activeWorkspace) throw new Error('Workspace not ready.');
       return await createKnowledgeUrlOrTextInDb(activeWorkspace, firebaseUser.uid, input);
@@ -1487,6 +1503,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [firebaseUser, activeWorkspace, calls]
   );
 
+  const resolveWidgetFeedback = useCallback(
+    async (
+      feedbackId: string,
+      status: 'resolved' | 'dismissed',
+      linkedQnaId?: string
+    ) => {
+      await resolvePublicWidgetFeedbackInDb(feedbackId, status, linkedQnaId);
+      setPublicWidgetFeedback((prev) =>
+        prev.map((item) =>
+          item.id === feedbackId
+            ? {
+                ...item,
+                status,
+                ...(linkedQnaId ? { linkedQnaId } : {}),
+              }
+            : item
+        )
+      );
+    },
+    []
+  );
+
+  const deleteWidgetFeedback = useCallback(async (feedbackId: string) => {
+    await deletePublicWidgetFeedbackInDb(feedbackId);
+    setPublicWidgetFeedback((prev) => prev.filter((item) => item.id !== feedbackId));
+  }, []);
+
   const agentsReady =
     !firebaseUser ||
     !isEmailVerified ||
@@ -1549,6 +1592,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         deleteAgentIntegration,
         calls,
         deleteConversationLog,
+        publicWidgetFeedback,
+        resolveWidgetFeedback,
+        deleteWidgetFeedback,
         leads,
         addLead,
         updateLeadStatus,

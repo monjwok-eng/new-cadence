@@ -6,6 +6,12 @@ import { ChevronDown, X } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import { BrandMark } from '@/components/ui/brand-loader';
 import { ChatbotPanel } from '@/components/embed/chatbot-panel';
+import {
+  formatCustomResponseContent,
+  isCustomResponseItem,
+  normalizeQuestionForMatch,
+  parseCustomResponseContent,
+} from '@/lib/custom-responses';
 import { IconSizeOption, VoiceAgent } from '@/lib/types';
 
 const ICON_SIZE_PIXELS: Record<IconSizeOption, number> = {
@@ -29,6 +35,7 @@ export function FloatingChatbotLauncher({
     user,
     firebaseUser,
     addLead,
+    addWebsiteOrTextKnowledge,
     knowledgeSources,
     actions,
     widgets,
@@ -120,7 +127,7 @@ export function FloatingChatbotLauncher({
       knowledgeSources
         .filter(
           (s) =>
-            (s.agentId === agent.id || s.agentId === 'all' || !s.agentId) &&
+            s.agentId === agent.id &&
             s.processingStatus === 'ready' &&
             typeof s.content === 'string' &&
             s.content.trim().length > 0
@@ -128,6 +135,7 @@ export function FloatingChatbotLauncher({
         .map((s) => ({
           sourceName: s.sourceName,
           sourceType: s.sourceType,
+          sourceUrl: s.sourceUrl,
           content: s.content || '',
         })),
     [knowledgeSources, agent.id]
@@ -202,6 +210,31 @@ export function FloatingChatbotLauncher({
           onLeadCaptured={(lead) => {
             void addLead(lead).catch(() => {});
           }}
+          onFeedbackSubmitted={async (payload) => {
+            if (payload.persistedToPublicFeedback || payload.vote !== 'down') {
+              return;
+            }
+            const normQ = normalizeQuestionForMatch(payload.userQuestion);
+            const alreadyExists = knowledgeSources.some((k) => {
+              if (k.agentId !== agent.id || !isCustomResponseItem(k)) return false;
+              const parsed = parseCustomResponseContent(k.content, k.sourceName);
+              return normalizeQuestionForMatch(parsed.question) === normQ;
+            });
+            if (alreadyExists) return;
+            await addWebsiteOrTextKnowledge({
+              agentId: agent.id,
+              sourceType: 'text',
+              sourceName: payload.userQuestion.slice(0, 200),
+              sourceUrl: 'qna://downvoted',
+              content: formatCustomResponseContent({
+                question: payload.userQuestion,
+                answer: '',
+                mode: 'exact',
+                originalBotReply: payload.assistantReply,
+              }),
+              processingStatus: 'queued',
+            }).catch(() => {});
+          }}
           fallbackInteractContext={{
             agentConfig: {
               name: agent.name,
@@ -261,7 +294,7 @@ export function FloatingChatbotLauncher({
       {!open && !hideTooltip && !tooltipDismissed && (
         <div
           style={{
-            bottom: `${bottomOffset + renderedIconPx + 10}px`,
+            bottom: `${bottomOffset + renderedIconPx + 12}px`,
             [isLeft ? 'left' : 'right']: `${horizontalOffset}px`,
             maxWidth: `min(384px, calc(100vw - ${horizontalOffset * 2}px))`,
           }}
@@ -285,6 +318,15 @@ export function FloatingChatbotLauncher({
               }`}
             >
               <p className="m-0">{tooltipText}</p>
+              {/* Speech bubble tail / pointer cone pointing down to launcher */}
+              <div
+                className={`absolute -bottom-[5px] ${isLeft ? 'left-6' : 'right-6'} h-3 w-3 rotate-45 border-r border-b ${
+                  isDark
+                    ? 'border-white/15 bg-zinc-900'
+                    : 'border-[#e6e9ee] bg-white'
+                }`}
+                aria-hidden="true"
+              />
             </div>
             <button
               type="button"
@@ -316,7 +358,7 @@ export function FloatingChatbotLauncher({
             height: `${renderedIconPx}px`,
             backgroundColor:
               iconBgTransparent && !open ? 'transparent' : iconBgColor,
-            color: textColor,
+            color: iconBgTransparent && !open ? primaryColor : textColor,
           }}
           className={`group !m-0 fixed z-[60] flex items-center justify-center overflow-hidden transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${
             iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
@@ -345,15 +387,7 @@ export function FloatingChatbotLauncher({
                   }`}
                 />
               ) : (
-                <BrandMark
-                  className={
-                    renderedIconPx >= 96
-                      ? 'h-12 w-12'
-                      : renderedIconPx >= 72
-                        ? 'h-9 w-9'
-                        : 'h-6 w-6'
-                  }
-                />
+                <BrandMark className="h-[52%] w-[52%]" />
               )}
             </div>
           </span>

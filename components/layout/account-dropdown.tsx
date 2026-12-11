@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronDown, LogOut, UserCircle2 } from 'lucide-react';
 import {
+  PiBookOpenTextDuotone,
   PiChatCenteredTextFill,
   PiChatTextFill,
   PiCpuDuotone,
@@ -183,7 +184,7 @@ export function AccountDropdown({
                     : 'text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                <PiScrollDuotone
+                <PiBookOpenTextDuotone
                   aria-hidden={true}
                   className={`h-5 w-5 shrink-0 ${
                     isRouteActive('/docs') ? 'text-blue-600' : 'text-gray-500'

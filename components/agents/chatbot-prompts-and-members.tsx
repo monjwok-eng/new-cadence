@@ -237,7 +237,7 @@ export function ChatbotPromptsView({
                       variant: 'success',
                     })
                   }
-                  className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 bg-blue-600 text-sm font-semibold text-white shadow-xs ring-1 ring-inset ring-blue-600 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:ring-blue-700 cursor-pointer"
                 >
                   <svg
                     aria-hidden="true"
@@ -812,7 +812,7 @@ export function ChatbotMembersView() {
             <button
               type="button"
               onClick={() => setTutorialOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700"
+              className="inline-flex items-center justify-center gap-1.5 bg-blue-600 text-sm font-semibold text-white shadow-xs ring-1 ring-inset ring-blue-600 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:ring-blue-700"
             >
               <svg
                 aria-hidden="true"

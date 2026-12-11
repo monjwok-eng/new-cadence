@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Plus, Sparkles } from 'lucide-react';
+import { CadenceLogo } from '@/components/ui/brand-loader';
 
 interface FooterGroup {
   heading: string;
@@ -92,32 +93,6 @@ const ALL_GROUPS: FooterGroup[] = [...TOP_ROW_GROUPS, ...BOTTOM_ROW_GROUPS];
 const AI_SUMMARY_PROMPT = encodeURIComponent(
   "Explain what it's actually like to use Cadence as a customer support team building an AI voice and chat agent. Walk through how teams train Cadence on docs and URLs, monitor conversation logs and analytics, deploy across voice, chat, email, and Slack, and escalate smoothly to human teams."
 );
-
-function CadenceLogoWordmark({ className = 'h-6 w-auto' }: { className?: string }) {
-  return (
-    <span className={`inline-flex items-center gap-2 text-gray-950 ${className}`}>
-      <svg
-        className="h-6 w-7 shrink-0 text-blue-600"
-        viewBox="0 0 32 28"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-      >
-        <path
-          d="M5 12.5C5 6.5 11 3.5 19.5 3.5C24.5 3.5 27.5 6 27.5 9.2C27.5 12.1 24.2 13.8 19.5 13.8C14.2 13.8 10.2 12.2 6.2 14.2C5.4 14.6 5 13.8 5 12.5Z"
-          fill="currentColor"
-        />
-        <path
-          d="M27 15.5C27 21.5 21 24.5 12.5 24.5C7.5 24.5 4.5 22 4.5 18.8C4.5 15.9 7.8 14.2 12.5 14.2C17.8 14.2 21.8 15.8 25.8 13.8C26.6 13.4 27 14.2 27 15.5Z"
-          fill="currentColor"
-        />
-      </svg>
-      <span className="font-display text-[21px] font-bold tracking-tight leading-none text-gray-950">
-        Cadence
-      </span>
-    </span>
-  );
-}
 
 function CadenceIconGlyph() {
   return (
@@ -332,7 +307,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
               <div className="w-[290px] shrink-0">
                 <div className="flex flex-col gap-6">
                   <Link href="/" className="self-start">
-                    <CadenceLogoWordmark />
+                    <CadenceLogo className="h-9 w-auto" />
                   </Link>
                   <SocialLinksRow />
                 </div>
@@ -419,7 +394,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
           <div className="border border-border-subtle-v2 border-t-0 bg-bg-surface-raised-v2 p-5 sm:p-6">
             <div className="flex flex-col gap-6">
               <Link href="/" className="self-start">
-                <CadenceLogoWordmark />
+                <CadenceLogo className="h-9 w-auto" />
               </Link>
               <SocialLinksRow />
             </div>
@@ -586,7 +561,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-4 border-b border-border-subtle-v2 pb-4">
-              <CadenceLogoWordmark />
+              <CadenceLogo className="h-8 w-auto" />
               <button
                 type="button"
                 onClick={() => setShowSummaryModal(false)}

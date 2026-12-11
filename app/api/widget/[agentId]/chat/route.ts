@@ -11,7 +11,7 @@ import {
   fetchPublicWidgetKnowledge,
   fetchPublicWidgetTools,
   generateGroundedVoiceReply,
-  retrieveTopSnippets,
+  resolveCustomResponseAndSnippets,
 } from '@/lib/rag-server';
 import {
   extractHostname,
@@ -96,7 +96,13 @@ export async function POST(
         visitorHost: cleanHost,
       }),
     ]);
-    const topSnippets = retrieveTopSnippets(knowledgeItems, userMessage, 5);
+    const { customMatch, snippets: topSnippets } =
+      await resolveCustomResponseAndSnippets({
+        items: knowledgeItems,
+        userMessage,
+        conversationHistory,
+        topK: 5,
+      });
 
     const followUpCount = widget.widgetConfig?.disableSmartFollowUpPrompts
       ? 0
@@ -132,6 +138,7 @@ export async function POST(
         },
         model: widget.widgetConfig?.gptModel,
         snippets: topSnippets,
+        customMatch,
         totalKnowledgeCount: knowledgeItems.length,
         userMessage,
         conversationHistory,

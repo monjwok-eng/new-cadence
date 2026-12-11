@@ -80,9 +80,7 @@ export function KnowledgeBaseView({
     return knowledgeSources.filter((src) => {
       const matchesAgent =
         !effectiveAgentFilter ||
-        src.agentId === effectiveAgentFilter ||
-        src.agentId === 'all' ||
-        !src.agentId;
+        src.agentId === effectiveAgentFilter;
       const matchesType = typeFilter === 'all' || src.sourceType === typeFilter;
       return matchesAgent && matchesType;
     });

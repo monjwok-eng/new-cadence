@@ -22,8 +22,16 @@ import {
   streamOpenRouterChatReply,
 } from '@/lib/openrouter-server';
 import {
+  extractActiveCustomResponses,
+} from '@/lib/custom-responses';
+import {
+  MatchedCustomResponseResult,
+  matchCustomResponseServer,
+} from '@/lib/custom-responses-server';
+import {
   AgentAction,
   AgentWidget,
+  CustomResponseDeliveryMode,
   InlineWidgetAttachment,
   PublicWidgetConfig,
   WidgetSchemaField,
@@ -32,6 +40,7 @@ import {
 export interface KnowledgeSnippetItem {
   sourceName: string;
   sourceType: string;
+  sourceUrl?: string;
   content: string;
 }
 
@@ -121,8 +130,8 @@ export async function fetchPublicWidgetConfig(
     description: d.description ? String(d.description) : undefined,
     personality: d.personality || 'Professional',
     customInstructions: String(d.customInstructions || ''),
-    voiceId: String(d.voiceId || 'voice_aria'),
-    voiceLabel: String(d.voiceLabel || 'Aria'),
+    voiceId: String(d.voiceId || 'voice_tom'),
+    voiceLabel: String(d.voiceLabel || 'Tom · Male · English (US)'),
     language: String(d.language || 'English (US)'),
     status: d.status || 'Active',
     websiteUrl: d.websiteUrl ? String(d.websiteUrl) : '',
@@ -317,6 +326,47 @@ export function retrieveTopSnippets(
     .filter((s) => s.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, topK);
+}
+
+export async function resolveCustomResponseAndSnippets(params: {
+  items: KnowledgeSnippetItem[];
+  userMessage: string;
+  conversationHistory?: { speaker: string; content: string }[];
+  topK?: number;
+}): Promise<{
+  customMatch: MatchedCustomResponseResult | null;
+  snippets: ScoredSnippet[];
+}> {
+  const { items, userMessage, conversationHistory, topK = 5 } = params;
+  const entries = extractActiveCustomResponses(items);
+  const customMatch =
+    entries.length > 0
+      ? await matchCustomResponseServer({
+          userMessage,
+          entries,
+          conversationHistory,
+        })
+      : null;
+
+  if (customMatch) {
+    return {
+      customMatch,
+      snippets: [
+        {
+          id: customMatch.entry.id,
+          sourceName: `Custom Response: ${customMatch.entry.question}`,
+          sourceType: 'custom_response',
+          content: customMatch.entry.answer,
+          score: customMatch.confidence,
+        },
+      ],
+    };
+  }
+
+  return {
+    customMatch: null,
+    snippets: retrieveTopSnippets(items, userMessage, topK),
+  };
 }
 
 function mapSchemaType(fieldType: WidgetSchemaField['type']): Type {
@@ -725,6 +775,7 @@ function resolveEffectiveBrandName(agent: GroundedAgentInput): string {
 function buildGroundedSystemInstruction(params: {
   agent: GroundedAgentInput;
   snippets: ScoredSnippet[];
+  customMatch?: MatchedCustomResponseResult | null;
   totalKnowledgeCount?: number;
   userMessage: string;
   conversationHistory?: { speaker: string; content: string }[];
@@ -738,6 +789,7 @@ function buildGroundedSystemInstruction(params: {
   const {
     agent,
     snippets,
+    customMatch,
     totalKnowledgeCount,
     userMessage,
     conversationHistory,
@@ -750,17 +802,9 @@ function buildGroundedSystemInstruction(params: {
   const resolvedFallbackMessage =
     agent.fallbackMessage?.trim() || DEFAULT_FALLBACK_MESSAGE;
 
-  const historyText = Array.isArray(conversationHistory)
-    ? conversationHistory.map((m) => m?.content || '').join(' ')
-    : '';
-  const visitorAskedForSupport =
-    HUMAN_SUPPORT_QUERY_RE.test(userMessage) ||
-    HUMAN_SUPPORT_QUERY_RE.test(historyText);
-  const allowHumanSupportFlow =
-    Boolean(agent.humanSupportEnabled) && HUMAN_SUPPORT_QUERY_RE.test(userMessage);
-
-  const knowledgeContext =
-    snippets.length > 0
+  const knowledgeContext = customMatch
+    ? `[AUTHORITATIVE CUSTOM RESPONSE — OVERRIDES ALL OTHER SOURCES]\nMatched Question: ${customMatch.entry.question}\nApproved Answer: ${customMatch.entry.answer}`
+    : snippets.length > 0
       ? snippets
           .map(
             (s) =>
@@ -827,13 +871,17 @@ function buildGroundedSystemInstruction(params: {
       ? '- Adopt the active Persona Voice & Cadence consistently in your word choice, energy, and structure (typically 2 to 5 clear sentences when explanatory detail helps).'
       : '- Adopt the active Persona Voice & Cadence unmistakably in every reply—let its tone, phrasing, and closing energy shine through clearly (typically 1 to 3 clear sentences unless more detail is needed).';
 
+  const customOverrideRule = customMatch
+    ? `\n- AUTHORITATIVE CUSTOM RESPONSE OVERRIDE: An admin-approved Custom Response matched this visitor's question. Deliver ALL factual details from the Authoritative Custom Response below accurately using your active Persona Voice & Cadence (${personaLabel}) and conversation language (${agent.language || 'English (US)'}). Do NOT contradict it, omit core facts, invent claims not in it, or return the fallback message instead of it.`
+    : '';
+
   const systemInstruction = `${identityRule}
 Personality Trait: ${agent.personality || 'Professional'}.
 Primary Language: ${agent.language || 'English (US)'}.
 ACTIVE PERSONA (${personaLabel}): ${personaInstr}
 ${customInstr ? `Additional Custom Instructions: ${customInstr}\n` : ''}
 CRITICAL KNOWLEDGE-BASE & PERSONA RULES:
-${lengthRule}
+${lengthRule}${customOverrideRule}
 - STRICT GROUNDING: Answer ONLY using facts, links, services, products, and policies explicitly present in RELEVANT KNOWLEDGE BASE SOURCES below${
     runnableToolsCount > 0 ? ' (or tool outputs)' : ''
   }${safeBookingUrl || hasCalendlyAddendum ? ' or the LIVE CALENDLY / BOOKING rules below' : ''}. Do NOT rely on outside pretraining knowledge, do NOT guess, and do NOT invent capabilities, prices, URLs, or policies not supported by the sources.
@@ -854,6 +902,7 @@ export async function generateGroundedVoiceReply(params: {
   agent: GroundedAgentInput;
   model?: string;
   snippets: ScoredSnippet[];
+  customMatch?: MatchedCustomResponseResult | null;
   totalKnowledgeCount?: number;
   userMessage: string;
   conversationHistory?: { speaker: string; content: string }[];
@@ -865,11 +914,18 @@ export async function generateGroundedVoiceReply(params: {
   sourcesUsed: string[];
   followUpQuestions: string[];
   widgetAttachment?: InlineWidgetAttachment;
+  customResponseMatched?: {
+    question: string;
+    mode: CustomResponseDeliveryMode;
+    matchType: 'deterministic' | 'semantic';
+    confidence: number;
+  };
 }> {
   const {
     agent,
     model,
     snippets,
+    customMatch,
     totalKnowledgeCount,
     userMessage,
     conversationHistory,
@@ -877,6 +933,25 @@ export async function generateGroundedVoiceReply(params: {
     actions = [],
     widgets = [],
   } = params;
+
+  const customMatchedMeta = customMatch
+    ? {
+        question: customMatch.entry.question,
+        mode: customMatch.entry.mode,
+        matchType: customMatch.matchType,
+        confidence: customMatch.confidence,
+      }
+    : undefined;
+
+  if (customMatch?.entry.mode === 'exact') {
+    return {
+      responseText: customMatch.entry.answer,
+      sourcesUsed: [`Custom Response: ${customMatch.entry.question}`],
+      followUpQuestions: [],
+      customResponseMatched: customMatchedMeta,
+    };
+  }
+
   const runtimeModel = resolveRuntimeGeminiModel(model);
   const openAiModel = resolveOpenAiModel(model);
   const openRouterModel = resolveOpenRouterModel(model);
@@ -898,6 +973,7 @@ export async function generateGroundedVoiceReply(params: {
     buildGroundedSystemInstruction({
       agent,
       snippets,
+      customMatch,
       totalKnowledgeCount,
       userMessage,
       conversationHistory,
@@ -917,9 +993,11 @@ export async function generateGroundedVoiceReply(params: {
   }
   contents.push({ role: 'user', parts: [{ text: userMessage.trim().slice(0, 2000) }] });
 
-  const sourcesUsed = Array.from(
-    new Set(snippets.filter((s) => s.score >= 0.35).map((s) => s.sourceName))
-  ).slice(0, 3);
+  const sourcesUsed = customMatch
+    ? [`Custom Response: ${customMatch.entry.question}`]
+    : Array.from(
+        new Set(snippets.filter((s) => s.score >= 0.35).map((s) => s.sourceName))
+      ).slice(0, 3);
 
   const openRouterTools = runnableTools.map((t) =>
     buildOpenRouterToolDefinition(t.action, t.widget)
@@ -1447,6 +1525,7 @@ export async function generateGroundedVoiceReplyStream(
     agent,
     model,
     snippets,
+    customMatch,
     totalKnowledgeCount,
     userMessage,
     conversationHistory,
@@ -1455,6 +1534,25 @@ export async function generateGroundedVoiceReplyStream(
     widgets = [],
     onDelta,
   } = params;
+
+  const customMatchedMeta = customMatch
+    ? {
+        question: customMatch.entry.question,
+        mode: customMatch.entry.mode,
+        matchType: customMatch.matchType,
+        confidence: customMatch.confidence,
+      }
+    : undefined;
+
+  if (customMatch?.entry.mode === 'exact') {
+    onDelta(customMatch.entry.answer);
+    return {
+      responseText: customMatch.entry.answer,
+      sourcesUsed: [`Custom Response: ${customMatch.entry.question}`],
+      followUpQuestions: [],
+      customResponseMatched: customMatchedMeta,
+    };
+  }
 
   const runtimeModel = resolveRuntimeGeminiModel(model);
   const openAiModel = resolveOpenAiModel(model);
@@ -1490,7 +1588,9 @@ export async function generateGroundedVoiceReplyStream(
     if (result.responseText) {
       onDelta(result.responseText);
     }
-    return result;
+    return customMatchedMeta
+      ? { ...result, customResponseMatched: customMatchedMeta }
+      : result;
   }
 
   const openRouterTools = runnableTools.map((t) =>
@@ -1501,6 +1601,7 @@ export async function generateGroundedVoiceReplyStream(
     buildGroundedSystemInstruction({
       agent,
       snippets,
+      customMatch,
       totalKnowledgeCount,
       userMessage,
       conversationHistory,
@@ -1508,9 +1609,11 @@ export async function generateGroundedVoiceReplyStream(
       targetFollowUps,
     });
 
-  const sourcesUsed = Array.from(
-    new Set(snippets.filter((s) => s.score >= 0.35).map((s) => s.sourceName))
-  ).slice(0, 3);
+  const sourcesUsed = customMatch
+    ? [`Custom Response: ${customMatch.entry.question}`]
+    : Array.from(
+        new Set(snippets.filter((s) => s.score >= 0.35).map((s) => s.sourceName))
+      ).slice(0, 3);
 
   const handleOpenRouterStreamToolCall = async (
     toolCall: OpenRouterToolCall

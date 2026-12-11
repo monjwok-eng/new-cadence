@@ -215,6 +215,86 @@
   animation: heroBlurIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes cadenceEyeBlinkSingle {
+  0% {
+    transform: scaleY(1);
+  }
+  38% {
+    transform: scaleY(0.085);
+  }
+  48% {
+    transform: scaleY(0.085);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes cadenceEyeBlinkDouble {
+  0% {
+    transform: scaleY(1);
+  }
+  18% {
+    transform: scaleY(0.085);
+  }
+  23% {
+    transform: scaleY(0.085);
+  }
+  43% {
+    transform: scaleY(1);
+  }
+  56% {
+    transform: scaleY(1);
+  }
+  74% {
+    transform: scaleY(0.085);
+  }
+  79% {
+    transform: scaleY(0.085);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes cadenceLidCoverSingle {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  4%,
+  96% {
+    opacity: 1;
+  }
+}
+
+@keyframes cadenceLidCoverDouble {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  2%,
+  98% {
+    opacity: 1;
+  }
+}
+
+.cadence-eye-blink-single {
+  animation: cadenceEyeBlinkSingle 210ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.cadence-eye-blink-double {
+  animation: cadenceEyeBlinkDouble 430ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.cadence-lid-cover-single {
+  animation: cadenceLidCoverSingle 210ms linear forwards;
+}
+
+.cadence-lid-cover-double {
+  animation: cadenceLidCoverDouble 430ms linear forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kF4GgG_rowBlur,
   .kF4GgG_word {
@@ -222,6 +302,13 @@
     opacity: 1;
     filter: none;
     transform: none;
+  }
+
+  .cadence-eye-blink-single,
+  .cadence-eye-blink-double,
+  .cadence-lid-cover-single,
+  .cadence-lid-cover-double {
+    animation: none !important;
   }
 }
 

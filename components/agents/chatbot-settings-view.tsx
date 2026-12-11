@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Check,
@@ -20,6 +20,13 @@ import { useApp } from '@/components/providers/app-provider';
 import { WorkingHoursCard } from '@/components/agents/working-hours-card';
 import { ChatbotPanel } from '@/components/embed/chatbot-panel';
 import { CHATBOT_MODEL_OPTIONS, getModelOption } from '@/lib/chatbot-models';
+import {
+  formatCustomResponseContent,
+  isCustomResponseItem,
+  normalizeQuestionForMatch,
+  parseCustomResponseContent,
+} from '@/lib/custom-responses';
+import { VOICE_OPTIONS } from '@/lib/demo-data';
 import { normalizeWorkingHours } from '@/lib/working-hours';
 import {
   AgentPersonality,
@@ -314,79 +321,6 @@ const CUSTOM_PERSONA_PRESETS: Array<{
   },
 ];
 
-const VOICE_OPTIONS: VoiceOption[] = [
-  {
-    id: 'voice_tom',
-    name: 'Tom',
-    gender: 'Male',
-    language: 'English (US)',
-    accent: 'Conversational & Warm',
-    tone: 'Easygoing & Natural',
-    sampleLine: "G'day. I'm Tom. This is a quick sample of my voice, easygoing, warm, and perfect for natural conversations.",
-    audioPreviewUrl: '/public/assets/aistudio/voice_preview_tom_-_conversations___books_08842875.mp3',
-  },
-  {
-    id: 'voice_wyman',
-    name: 'Wyman',
-    gender: 'Male',
-    language: 'English (US)',
-    accent: 'Relaxed Podcast',
-    tone: 'Conversational & Relaxed',
-    sampleLine: 'Hey there, you caught me just kicking back. If you need a voice that sounds like an old friend instead of a machine, I got you.',
-    audioPreviewUrl: '/public/assets/aistudio/voice_preview_wyman_-_conversational__relaxed__podcast_d9a9e053.mp3',
-  },
-  {
-    id: 'voice_brian',
-    name: 'Brian',
-    gender: 'Male',
-    language: 'English (US)',
-    accent: 'Relatable Everyman',
-    tone: 'Friendly & Grounded',
-    sampleLine: 'Hey, I am Brian. Your go-to guy for stories, ads, and anything that needs to sound like a real human actually said it.',
-    audioPreviewUrl: '/public/assets/aistudio/voice_preview_brian_-_relatable_everyman_33fb8f13.mp3',
-  },
-  {
-    id: 'voice_aria',
-    name: 'Aria',
-    gender: 'Female',
-    language: 'English (US)',
-    accent: 'Neutral American',
-    tone: 'Warm & Polished',
-    sampleLine:
-      'Hi there! Thanks for reaching out today. How can I help you get started?',
-  },
-  {
-    id: 'voice_marcus',
-    name: 'Marcus',
-    gender: 'Male',
-    language: 'English (US)',
-    accent: 'Deep Studio',
-    tone: 'Confident & Executive',
-    sampleLine:
-      'Good afternoon. I can walk you through pricing, plans, and availability.',
-  },
-  {
-    id: 'voice_elena',
-    name: 'Elena',
-    gender: 'Female',
-    language: 'English (UK)',
-    accent: 'Modern British',
-    tone: 'Crisp & Reassuring',
-    sampleLine:
-      "Hello! Let's take a quick look at your account options together.",
-  },
-  {
-    id: 'voice_mateo',
-    name: 'Mateo',
-    gender: 'Male',
-    language: 'Spanish / Bilingual',
-    accent: 'Neutral Latin',
-    tone: 'Friendly & Clear',
-    sampleLine:
-      'Hola! I can help you in English or Spanish whenever you are ready.',
-  },
-];
-
 const LANGUAGE_OPTIONS = [
   'English (US)',
   'English (UK)',
@@ -454,6 +388,7 @@ export function ChatbotSettingsView({
     updateAgent,
     addLead,
     knowledgeSources,
+    addWebsiteOrTextKnowledge,
     actions,
     widgets,
     integrations,
@@ -534,9 +469,14 @@ export function ChatbotSettingsView({
   const [customInstructions, setCustomInstructions] = useState(
     agent.customInstructions || ''
   );
-  const [voiceId, setVoiceId] = useState(agent.voiceId);
+  const [voiceId, setVoiceId] = useState(() =>
+    VOICE_OPTIONS.some((v) => v.id === agent.voiceId)
+      ? agent.voiceId
+      : VOICE_OPTIONS[0].id
+  );
   const [language, setLanguage] = useState(agent.language || 'English (US)');
   const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
 
   // Widget appearance / Chat Modes state
   const [chatMode, setChatMode] = useState<ChatModeOption>(
@@ -781,10 +721,16 @@ export function ChatbotSettingsView({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!previewingVoiceId) return;
-    const timer = window.setTimeout(() => setPreviewingVoiceId(null), 3500);
-    return () => window.clearTimeout(timer);
-  }, [previewingVoiceId]);
+    return () => {
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+        previewAudioRef.current = null;
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!onAppearanceDraftChange || activeSubTab !== 'appearance') return;
@@ -913,27 +859,71 @@ export function ChatbotSettingsView({
     setExcludedDraft('');
   };
 
+  const stopActiveVoicePreview = () => {
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      previewAudioRef.current.currentTime = 0;
+      previewAudioRef.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
   const toggleVoicePreview = (voice: VoiceOption) => {
     if (previewingVoiceId === voice.id) {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      stopActiveVoicePreview();
       setPreviewingVoiceId(null);
       return;
     }
+
+    stopActiveVoicePreview();
     setPreviewingVoiceId(voice.id);
-    if ('speechSynthesis' in window) {
+
+    const fallbackToSpeech = () => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        setPreviewingVoiceId(null);
+        return;
+      }
       window.speechSynthesis.cancel();
       window.speechSynthesis.resume();
       const utterance = new SpeechSynthesisUtterance(voice.sampleLine);
       utterance.rate = 1.0;
       utterance.pitch =
-        voice.gender === 'Female' ? 1.2 : voice.gender === 'Male' ? 0.8 : 1.0;
+        voice.gender === 'Female' ? 1.1 : voice.gender === 'Male' ? 0.94 : 1.0;
       const voices = window.speechSynthesis.getVoices();
       const match = voices.find((v) => v.lang.includes('en')) || voices[0];
       if (match) utterance.voice = match;
       utterance.onend = () => setPreviewingVoiceId(null);
       utterance.onerror = () => setPreviewingVoiceId(null);
       window.speechSynthesis.speak(utterance);
+    };
+
+    if (voice.audioPreviewUrl && typeof window !== 'undefined') {
+      const audio = new Audio(voice.audioPreviewUrl);
+      previewAudioRef.current = audio;
+      audio.onended = () => {
+        if (previewAudioRef.current === audio) {
+          previewAudioRef.current = null;
+        }
+        setPreviewingVoiceId((curr) => (curr === voice.id ? null : curr));
+      };
+      audio.onerror = () => {
+        if (previewAudioRef.current === audio) {
+          previewAudioRef.current = null;
+        }
+        fallbackToSpeech();
+      };
+      void audio.play().catch(() => {
+        if (previewAudioRef.current === audio) {
+          previewAudioRef.current = null;
+        }
+        fallbackToSpeech();
+      });
+      return;
     }
+
+    fallbackToSpeech();
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -1240,7 +1230,7 @@ export function ChatbotSettingsView({
 
   if (forcedSubTab === 'appearance') {
     return (
-      <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-white border-l border-gray-200">
+      <main className="min-w-0 flex-1 overflow-x-clip bg-white border-l border-gray-200">
         <div className="px-4 py-6 sm:px-6 sm:py-8">
           <div className="space-y-8">
             <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
@@ -1250,7 +1240,7 @@ export function ChatbotSettingsView({
                   <button
                     type="button"
                     onClick={() => setTutorialOpen(true)}
-                    className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700"
+                    className="inline-flex items-center justify-center gap-1.5 bg-blue-600 text-sm font-semibold text-white shadow-xs ring-1 ring-inset ring-blue-600 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:ring-blue-700"
                   >
                     <svg aria-hidden="true" className="h-5 w-5 -ml-0.5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm36.44,110.66-48,32A8.05,8.05,0,0,1,112,168a8,8,0,0,1-8-8V96a8,8,0,0,1,12.44-6.66l48,32a8,8,0,0,1,0,13.32Z"></path></svg>
                     Watch Video Tutorial
@@ -1260,7 +1250,7 @@ export function ChatbotSettingsView({
             </div>
             <hr className="border-gray-200" />
             <form id="update-appearance-form" onSubmit={handleSave}></form>
-            <fieldset disabled={saving} className="flex w-full min-w-0 flex-col gap-8 overflow-hidden xl:flex-row xl:items-start xl:gap-12 xl:overflow-visible">
+            <fieldset disabled={saving} className="flex w-full min-w-0 flex-col gap-8 overflow-x-clip lg:flex-row lg:items-start lg:gap-10 lg:overflow-visible xl:gap-12">
               <div className="min-w-0 flex-1 space-y-8">
                 <div>
                   <h2 className="text-xl font-bold text-gray-900">Content</h2>
@@ -2141,10 +2131,10 @@ export function ChatbotSettingsView({
                 </button>
               </div>
 
-              <div className="w-full overflow-hidden bg-gray-100 rounded-xl p-4 sm:p-6 xl:sticky xl:max-w-md xl:self-start xl:top-8 2xl:max-w-lg">
+              <div className="w-full overflow-hidden bg-gray-100 rounded-xl p-4 sm:p-6 lg:sticky lg:top-24 lg:max-w-md lg:self-start 2xl:max-w-lg">
                 <p className="text-sm font-semibold text-gray-500">Your Chatbot</p>
                 <div className="mt-6">
-                  <div className="sitegpt-chat-widget w-full overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm" data-sitegpt-id={agent.id} style={{ height: '74vh' }}>
+                  <div className="sitegpt-chat-widget w-full overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm" data-sitegpt-id={agent.id} style={{ height: '74vh', maxHeight: 'calc(100vh - 10.5rem)', minHeight: '420px' }}>
                     <ChatbotPanel
                       agent={{
                         id: agent.id,
@@ -2155,6 +2145,8 @@ export function ChatbotSettingsView({
                         widgetTheme: enableDarkMode ? 'dark' : 'light',
                         leadCaptureEnabled: agent.leadCaptureEnabled,
                         status: agent.status,
+                        voiceId,
+                        language,
                         widgetConfig: {
                           ...initialCfg,
                           tooltip: tooltip.trim() || undefined,
@@ -2196,6 +2188,31 @@ export function ChatbotSettingsView({
                       }}
                       onLeadCaptured={(lead) => {
                         void addLead(lead).catch(() => {});
+                      }}
+                      onFeedbackSubmitted={async (payload) => {
+                        if (payload.persistedToPublicFeedback || payload.vote !== 'down') {
+                          return;
+                        }
+                        const normQ = normalizeQuestionForMatch(payload.userQuestion);
+                        const alreadyExists = knowledgeSources.some((k) => {
+                          if (k.agentId !== agent.id || !isCustomResponseItem(k)) return false;
+                          const parsed = parseCustomResponseContent(k.content, k.sourceName);
+                          return normalizeQuestionForMatch(parsed.question) === normQ;
+                        });
+                        if (alreadyExists) return;
+                        await addWebsiteOrTextKnowledge({
+                          agentId: agent.id,
+                          sourceType: 'text',
+                          sourceName: payload.userQuestion.slice(0, 200),
+                          sourceUrl: 'qna://downvoted',
+                          content: formatCustomResponseContent({
+                            question: payload.userQuestion,
+                            answer: '',
+                            mode: 'exact',
+                            originalBotReply: payload.assistantReply,
+                          }),
+                          processingStatus: 'queued',
+                        }).catch(() => {});
                       }}
                       fallbackInteractContext={{
                         agentConfig: {
@@ -2247,13 +2264,14 @@ export function ChatbotSettingsView({
                         knowledgeItems: knowledgeSources
                           .filter(
                             (k) =>
-                              (k.agentId === agent.id || k.agentId === 'all' || !k.agentId) &&
+                              k.agentId === agent.id &&
                               k.processingStatus === 'ready' &&
                               Boolean(k.content?.trim())
                           )
                           .map((k) => ({
                             sourceName: k.sourceName,
                             sourceType: k.sourceType,
+                            sourceUrl: k.sourceUrl,
                             content: k.content || '',
                           })),
                         actions: actions.filter((a) => a.agentId === agent.id),
@@ -2353,7 +2371,7 @@ export function ChatbotSettingsView({
               <button
                 type="button"
                 onClick={() => setTutorialOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700"
+                className="inline-flex items-center justify-center gap-1.5 bg-blue-600 text-sm font-semibold text-white shadow-xs ring-1 ring-inset ring-blue-600 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:ring-blue-700"
               >
                 <svg
                   aria-hidden="true"
@@ -3605,7 +3623,7 @@ export function ChatbotSettingsView({
                         <span className="block text-sm font-medium text-gray-900">
                           Voice Profile
                         </span>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                           {VOICE_OPTIONS.map((voice) => {
                             const selected = voice.id === voiceId;
                             const isPreviewing = previewingVoiceId === voice.id;
@@ -3634,7 +3652,10 @@ export function ChatbotSettingsView({
                                       {voice.name}
                                     </p>
                                     <p className="mt-0.5 text-xs text-gray-500">
-                                      {voice.gender} · {voice.language}
+                                      {voice.accent}
+                                    </p>
+                                    <p className="mt-0.5 text-[11px] text-gray-400">
+                                      {voice.tone}
                                     </p>
                                   </div>
                                   <button

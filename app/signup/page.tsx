@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { FcGoogle } from 'react-icons/fc';
 import { useApp } from '@/components/providers/app-provider';
-import { BrandLoader, BrandMark } from '@/components/ui/brand-loader';
+import { BrandLoader, CadenceLogo, BrandMark } from '@/components/ui/brand-loader';
 
 function SignupForm() {
   const router = useRouter();
@@ -136,10 +136,7 @@ function SignupForm() {
           href="/"
           className="inline-flex items-center gap-2.5 text-[#1c1714] whitespace-nowrap"
         >
-          <BrandMark className="h-7 w-8 text-[#1c1714]" />
-          <span className="font-display text-[23px] font-semibold tracking-[-0.025em] text-[#1c1714]">
-            Cadence
-          </span>
+          <CadenceLogo className="h-9 w-auto" />
         </Link>
 
         <div className="mt-7">

@@ -7,7 +7,7 @@ import {
   generateGroundedVoiceReply,
   generateGroundedVoiceReplyStream,
   GroundedAgentInput,
-  retrieveTopSnippets,
+  resolveCustomResponseAndSnippets,
 } from '@/lib/rag-server';
 import { maybeDispatchChatSupportNotice } from '@/lib/support-notice-server';
 import { extractHostname } from '@/lib/widget-domain';
@@ -157,7 +157,15 @@ export async function POST(req: NextRequest) {
               Math.min(5, publicWidget?.widgetConfig?.smartFollowUpPromptsCount ?? 3)
             );
 
-    const topSnippets = retrieveTopSnippets(items, userMessage, 5);
+    const { customMatch, snippets: topSnippets } =
+      await resolveCustomResponseAndSnippets({
+        items,
+        userMessage,
+        conversationHistory: Array.isArray(conversationHistory)
+          ? conversationHistory
+          : [],
+        topK: 5,
+      });
     const configuredModel =
       typeof agentConfig?.gptModel === 'string' && agentConfig.gptModel.trim()
         ? agentConfig.gptModel
@@ -279,6 +287,16 @@ export async function POST(req: NextRequest) {
         responseText: result.responseText,
         sourcesUsed: result.sourcesUsed,
         followUpQuestions: result.followUpQuestions,
+        ...(customMatch
+          ? {
+              customResponseMatched: {
+                question: customMatch.entry.question,
+                mode: customMatch.entry.mode,
+                matchType: customMatch.matchType,
+                confidence: customMatch.confidence,
+              },
+            }
+          : {}),
         ...(calendlyCtx.bookingUrl ? { bookingUrl: calendlyCtx.bookingUrl } : {}),
         ...(calendlyCtx.bookingConfirmation
           ? { bookingConfirmation: calendlyCtx.bookingConfirmation }
@@ -294,6 +312,7 @@ export async function POST(req: NextRequest) {
       agent,
       model: configuredModel,
       snippets: topSnippets,
+      customMatch,
       totalKnowledgeCount: items.length,
       userMessage,
       conversationHistory,

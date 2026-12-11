@@ -40,6 +40,8 @@ import {
   Send,
   Sparkles,
   Star,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   UserPlus,
   X,
@@ -71,13 +73,23 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getModelDisplayLabel } from '@/lib/chatbot-models';
 import {
+  formatCustomResponseContent,
+  getCustomResponseOrigin,
+  getCustomResponseOriginLabel,
+  getCustomResponseStatus,
+  isCustomResponseItem,
+  parseCustomResponseContent,
+} from '@/lib/custom-responses';
+import {
   AgentStatus,
   CallOutcome,
   CallRecord,
   ChatbotWidgetConfig,
+  CustomResponseDeliveryMode,
   KnowledgeSource,
   Lead,
   LeadStatus,
+  PublicWidgetFeedback,
 } from '@/lib/types';
 
 type WorkspaceTab =
@@ -166,48 +178,41 @@ function StatusDisplay({ status }: { status: AgentStatus }) {
 type QnaStatusFilter = 'all' | 'open' | 'updated';
 type QnaOriginType = 'downvoted' | 'manual' | 'marked';
 
-function parseQnaContent(source: KnowledgeSource): {
-  question: string;
-  answer: string;
-} {
-  const raw = source.content || '';
-  if (raw.startsWith('Question: ')) {
-    const marker = '\n\nAnswer: ';
-    const idx = raw.indexOf(marker);
-    if (idx !== -1) {
-      return {
-        question: raw.slice('Question: '.length, idx).trim() || source.sourceName,
-        answer: raw.slice(idx + marker.length).trim(),
-      };
+type UnifiedCustomResponseItem =
+  | {
+      kind: 'source';
+      id: string;
+      source: KnowledgeSource;
+      question: string;
+      answer: string;
+      mode: CustomResponseDeliveryMode;
+      variants: string[];
+      originalBotReply?: string;
+      origin: QnaOriginType;
+      status: 'open' | 'updated';
+      updatedAtMs: number;
     }
-  }
-  return {
-    question: source.sourceName,
-    answer: raw.trim(),
-  };
-}
+  | {
+      kind: 'feedback';
+      id: string;
+      feedback: PublicWidgetFeedback;
+      question: string;
+      answer: string;
+      mode: CustomResponseDeliveryMode;
+      variants: string[];
+      originalBotReply?: string;
+      origin: QnaOriginType;
+      status: 'open' | 'updated';
+      updatedAtMs: number;
+    };
 
-function formatQnaContent(question: string, answer: string): string {
-  return `Question: ${question.trim()}\n\nAnswer: ${answer.trim()}`;
-}
-
-function getQnaOrigin(source: KnowledgeSource): QnaOriginType {
-  if (source.sourceUrl === 'qna://downvoted') return 'downvoted';
-  if (source.sourceUrl === 'qna://chat-history') return 'marked';
-  return 'manual';
-}
-
-function getQnaOriginLabel(origin: QnaOriginType): string {
-  if (origin === 'downvoted') return 'Downvoted by User';
-  if (origin === 'marked') return 'Added from Chat History';
-  return 'Manually Added';
-}
-
-function getQnaStatus(source: KnowledgeSource): 'open' | 'updated' {
-  const parsed = parseQnaContent(source);
-  return source.processingStatus === 'ready' && parsed.answer.length > 0
-    ? 'updated'
-    : 'open';
+function parseVariantsInput(raw: string): string[] {
+  return raw
+    .split(/[\n|]+/)
+    .map((v) => v.trim())
+    .filter((v) => v.length > 0)
+    .filter((v, idx, arr) => arr.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === idx)
+    .slice(0, 12);
 }
 
 type LeadFilterMode = 'all' | 'open' | 'archived' | 'starred' | 'not_starred';
@@ -270,6 +275,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     deleteConversationLog,
     leads,
     knowledgeSources,
+    publicWidgetFeedback,
     toggleAgentStatus,
     updateAgent,
     updateLeadStatus,
@@ -279,6 +285,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     addWebsiteOrTextKnowledge,
     updateKnowledgeSource,
     deleteKnowledgeSource,
+    resolveWidgetFeedback,
     pushToast,
   } = useApp();
 
@@ -364,12 +371,18 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     key: string;
     question: string;
     answer: string;
+    mode: CustomResponseDeliveryMode;
+    variantsText: string;
   } | null>(null);
   const [savingQna, setSavingQna] = useState(false);
   const [deletingQnaId, setDeletingQnaId] = useState<string | null>(null);
   const [qnaAddModalOpen, setQnaAddModalOpen] = useState(false);
   const [qnaNewQuestion, setQnaNewQuestion] = useState('');
   const [qnaNewAnswer, setQnaNewAnswer] = useState('');
+  const [qnaNewMode, setQnaNewMode] = useState<CustomResponseDeliveryMode>('exact');
+  const [qnaNewVariants, setQnaNewVariants] = useState('');
+  const [qnaAddOrigin, setQnaAddOrigin] = useState<'manual' | 'marked'>('manual');
+  const [qnaFlaggedBotReply, setQnaFlaggedBotReply] = useState<string | undefined>(undefined);
   const [qnaTutorialOpen, setQnaTutorialOpen] = useState(false);
   const [leadsSubTab, setLeadsSubTab] = useState<
     'overview' | 'settings' | 'human-support'
@@ -633,7 +646,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const agentKnowledge = useMemo(
     () =>
       knowledgeSources.filter(
-        (s) => s.agentId === agentId || s.agentId === 'all' || !s.agentId
+        (s) => s.agentId === agentId
       ),
     [knowledgeSources, agentId]
   );
@@ -648,9 +661,63 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     [agentKnowledge]
   );
 
-  const customResponsesCount = useMemo(
-    () => agentKnowledge.filter((s) => s.sourceType === 'text').length,
+  const customResponseSources = useMemo(
+    () =>
+      agentKnowledge.filter(
+        (s) =>
+          isCustomResponseItem(s) ||
+          (s.sourceType === 'text' && s.sourceName !== 'Text Snippets')
+      ),
     [agentKnowledge]
+  );
+
+  const agentFeedbackList = useMemo(
+    () => publicWidgetFeedback.filter((f) => f.agentId === agentId),
+    [publicWidgetFeedback, agentId]
+  );
+
+  const feedbackStats = useMemo(() => {
+    const rated = agentFeedbackList.filter(
+      (f) => f.vote === 'up' || f.vote === 'down'
+    );
+    const positiveCount = rated.filter((f) => f.vote === 'up').length;
+    const negativeCount = rated.filter((f) => f.vote === 'down').length;
+    const totalRated = rated.length;
+    const positivePct =
+      totalRated > 0 ? Math.round((positiveCount / totalRated) * 100) : 0;
+    const negativePct = totalRated > 0 ? Math.max(0, 100 - positivePct) : 0;
+    return {
+      totalRated,
+      positiveCount,
+      negativeCount,
+      positivePct,
+      negativePct,
+    };
+  }, [agentFeedbackList]);
+
+  const feedbackBySessionId = useMemo(() => {
+    const map = new Map<string, { up: number; down: number }>();
+    for (const item of agentFeedbackList) {
+      if (!item.sessionId || (item.vote !== 'up' && item.vote !== 'down')) continue;
+      const cur = map.get(item.sessionId) || { up: 0, down: 0 };
+      if (item.vote === 'up') cur.up += 1;
+      if (item.vote === 'down') cur.down += 1;
+      map.set(item.sessionId, cur);
+    }
+    return map;
+  }, [agentFeedbackList]);
+
+  const openFeedbackDownvotes = useMemo(
+    () =>
+      agentFeedbackList.filter(
+        (f) => f.vote === 'down' && f.status === 'open'
+      ),
+    [agentFeedbackList]
+  );
+
+  const customResponsesCount = useMemo(
+    () => customResponseSources.length + openFeedbackDownvotes.length,
+    [customResponseSources.length, openFeedbackDownvotes.length]
   );
 
   const existingTextSource = useMemo(
@@ -671,54 +738,91 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     [knowledgeSources, agentId]
   );
 
-  const customResponseSources = useMemo(
-    () =>
-      agentKnowledge.filter(
-        (s) => s.sourceType === 'text' && s.sourceName !== 'Text Snippets'
-      ),
-    [agentKnowledge]
-  );
+  const unifiedCustomResponses = useMemo<UnifiedCustomResponseItem[]>(() => {
+    const sourceEntries: UnifiedCustomResponseItem[] = customResponseSources.map(
+      (source) => {
+        const parsed = parseCustomResponseContent(source.content, source.sourceName);
+        const rawTs = source.updatedAt || source.addedAt;
+        const parsedMs = rawTs ? Date.parse(rawTs) : NaN;
+        return {
+          kind: 'source',
+          id: source.id,
+          source,
+          question: parsed.question,
+          answer: parsed.answer,
+          mode: parsed.mode,
+          variants: parsed.variants,
+          originalBotReply: parsed.originalBotReply,
+          origin: getCustomResponseOrigin(source.sourceUrl),
+          status: getCustomResponseStatus(source),
+          updatedAtMs: Number.isFinite(parsedMs) ? parsedMs : 0,
+        };
+      }
+    );
+
+    const feedbackEntries: UnifiedCustomResponseItem[] = openFeedbackDownvotes.map(
+      (feedback) => ({
+        kind: 'feedback',
+        id: `fb_${feedback.id}`,
+        feedback,
+        question: feedback.userQuestion || 'Visitor question',
+        answer: '',
+        mode: 'exact',
+        variants: [],
+        originalBotReply: feedback.assistantReply,
+        origin: 'downvoted',
+        status: 'open',
+        updatedAtMs: feedback.updatedAtMs || feedback.createdAtMs || 0,
+      })
+    );
+
+    return [...feedbackEntries, ...sourceEntries].sort((a, b) => {
+      if (a.status !== b.status) return a.status === 'open' ? -1 : 1;
+      return b.updatedAtMs - a.updatedAtMs;
+    });
+  }, [customResponseSources, openFeedbackDownvotes]);
 
   const filteredCustomResponses = useMemo(
     () =>
-      customResponseSources.filter((source) => {
-        const origin = getQnaOrigin(source);
-        if (!qnaTypeFilters[origin]) return false;
-        if (qnaStatusFilter !== 'all' && getQnaStatus(source) !== qnaStatusFilter) {
+      unifiedCustomResponses.filter((item) => {
+        if (!qnaTypeFilters[item.origin]) return false;
+        if (qnaStatusFilter !== 'all' && item.status !== qnaStatusFilter) {
           return false;
         }
         return true;
       }),
-    [customResponseSources, qnaTypeFilters, qnaStatusFilter]
+    [unifiedCustomResponses, qnaTypeFilters, qnaStatusFilter]
   );
 
   const activeQnaItem = useMemo(
     () =>
-      filteredCustomResponses.find((s) => s.id === selectedQnaId) ||
+      filteredCustomResponses.find((item) => item.id === selectedQnaId) ||
       filteredCustomResponses[0] ||
       null,
     [filteredCustomResponses, selectedQnaId]
   );
 
-  const activeQnaParsed = useMemo(
-    () =>
-      activeQnaItem
-        ? parseQnaContent(activeQnaItem)
-        : { question: '', answer: '' },
-    [activeQnaItem]
-  );
-
   const qnaEditKey = activeQnaItem
-    ? `${activeQnaItem.id}:${activeQnaItem.content ?? ''}:${activeQnaItem.sourceName}`
+    ? activeQnaItem.kind === 'source'
+      ? `${activeQnaItem.id}:${activeQnaItem.source.content ?? ''}:${activeQnaItem.source.sourceName}:${activeQnaItem.source.processingStatus}`
+      : `${activeQnaItem.id}:${activeQnaItem.feedback.updatedAtMs}`
     : '';
   const qnaQuestionDraft =
     qnaEditState && qnaEditState.key === qnaEditKey
       ? qnaEditState.question
-      : activeQnaParsed.question;
+      : activeQnaItem?.question || '';
   const qnaAnswerDraft =
     qnaEditState && qnaEditState.key === qnaEditKey
       ? qnaEditState.answer
-      : activeQnaParsed.answer;
+      : activeQnaItem?.answer || '';
+  const qnaModeDraft: CustomResponseDeliveryMode =
+    qnaEditState && qnaEditState.key === qnaEditKey
+      ? qnaEditState.mode
+      : activeQnaItem?.mode || 'exact';
+  const qnaVariantsDraft =
+    qnaEditState && qnaEditState.key === qnaEditKey
+      ? qnaEditState.variantsText
+      : (activeQnaItem?.variants || []).join('\n');
 
   const existingTextSourceId = existingTextSource?.id ?? '';
   const existingTextContent = existingTextSource?.content ?? '';
@@ -1181,13 +1285,22 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     }
     setSavingQna(true);
     try {
-      const formatted = formatQnaContent(question, answer);
+      const formatted = formatCustomResponseContent({
+        question,
+        answer,
+        mode: qnaNewMode,
+        variants: parseVariantsInput(qnaNewVariants),
+        originalBotReply: qnaFlaggedBotReply,
+      });
+      const sourceUrl =
+        qnaAddOrigin === 'marked' ? 'qna://chat-history' : 'qna://manual';
       const sourceId = await addWebsiteOrTextKnowledge({
         agentId: agent.id,
         sourceType: 'text',
         sourceName: question.slice(0, 200),
-        sourceUrl: 'qna://manual',
+        sourceUrl,
         content: formatted,
+        processingStatus: 'ready',
       });
       if (sourceId) {
         const res = await fetch('/api/kb/process', {
@@ -1206,6 +1319,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
           throw new Error(data.error || 'Failed to index custom response');
         }
         await updateKnowledgeSource(sourceId, {
+          sourceName: question.slice(0, 200),
           content: formatted,
           processingStatus: 'ready',
         });
@@ -1213,6 +1327,10 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
       }
       setQnaNewQuestion('');
       setQnaNewAnswer('');
+      setQnaNewMode('exact');
+      setQnaNewVariants('');
+      setQnaAddOrigin('manual');
+      setQnaFlaggedBotReply(undefined);
       setQnaAddModalOpen(false);
       pushToast({
         title: 'Custom response added',
@@ -1233,7 +1351,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
   const handleUpdateCustomResponse = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeQnaItem || !activeWorkspace || savingQna) return;
+    if (!activeQnaItem || !activeWorkspace || !agent || savingQna) return;
     const question = qnaQuestionDraft.trim();
     const answer = qnaAnswerDraft.trim();
     if (!question || !answer) {
@@ -1246,38 +1364,93 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     }
     setSavingQna(true);
     try {
-      const formatted = formatQnaContent(question, answer);
-      await updateKnowledgeSource(activeQnaItem.id, {
-        content: formatted,
-        processingStatus: 'processing',
+      const formatted = formatCustomResponseContent({
+        question,
+        answer,
+        mode: qnaModeDraft,
+        variants: parseVariantsInput(qnaVariantsDraft),
+        originalBotReply: activeQnaItem.originalBotReply,
       });
-      const res = await fetch('/api/kb/process', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          workspaceId: activeWorkspace.id,
-          sourceId: activeQnaItem.id,
-          action: 'process',
-          textContent: formatted,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        await updateKnowledgeSource(activeQnaItem.id, {
-          processingStatus: 'failed',
+
+      if (activeQnaItem.kind === 'feedback') {
+        const sourceId = await addWebsiteOrTextKnowledge({
+          agentId: agent.id,
+          sourceType: 'text',
+          sourceName: question.slice(0, 200),
+          sourceUrl: 'qna://downvoted',
+          content: formatted,
+          processingStatus: 'ready',
         });
-        throw new Error(data.error || 'Failed to update custom response');
+        if (!sourceId) {
+          throw new Error('Unable to create custom response source');
+        }
+        const res = await fetch('/api/kb/process', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            workspaceId: activeWorkspace.id,
+            sourceId,
+            action: 'process',
+            textContent: formatted,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          await updateKnowledgeSource(sourceId, { processingStatus: 'failed' });
+          throw new Error(data.error || 'Failed to publish custom response');
+        }
+        await updateKnowledgeSource(sourceId, {
+          sourceName: question.slice(0, 200),
+          content: formatted,
+          processingStatus: 'ready',
+        });
+        await resolveWidgetFeedback(
+          activeQnaItem.feedback.id,
+          'resolved',
+          sourceId
+        );
+        setQnaEditState(null);
+        setSelectedQnaId(sourceId);
+        pushToast({
+          title: 'Custom response published',
+          description: 'Visitors asking this question will now receive your answer.',
+          variant: 'success',
+        });
+      } else {
+        await updateKnowledgeSource(activeQnaItem.source.id, {
+          sourceName: question.slice(0, 200),
+          content: formatted,
+          processingStatus: 'processing',
+        });
+        const res = await fetch('/api/kb/process', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            workspaceId: activeWorkspace.id,
+            sourceId: activeQnaItem.source.id,
+            action: 'process',
+            textContent: formatted,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          await updateKnowledgeSource(activeQnaItem.source.id, {
+            processingStatus: 'failed',
+          });
+          throw new Error(data.error || 'Failed to update custom response');
+        }
+        await updateKnowledgeSource(activeQnaItem.source.id, {
+          sourceName: question.slice(0, 200),
+          content: formatted,
+          processingStatus: 'ready',
+        });
+        setQnaEditState(null);
+        pushToast({
+          title: 'Custom response updated',
+          description: 'Your changes have been saved and published.',
+          variant: 'success',
+        });
       }
-      await updateKnowledgeSource(activeQnaItem.id, {
-        content: formatted,
-        processingStatus: 'ready',
-      });
-      setQnaEditState(null);
-      pushToast({
-        title: 'Custom response updated',
-        description: 'Your changes have been saved and re-trained.',
-        variant: 'success',
-      });
     } catch (err) {
       pushToast({
         title: 'Update failed',
@@ -1290,23 +1463,63 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     }
   };
 
-  const handleDeleteCustomResponse = async (source: KnowledgeSource) => {
-    if (deletingQnaId) return;
-    setDeletingQnaId(source.id);
+  const handleMoveCustomResponseToOpen = async () => {
+    if (!activeQnaItem || activeQnaItem.kind !== 'source' || savingQna) return;
+    const question = qnaQuestionDraft.trim() || activeQnaItem.question;
+    const answer = qnaAnswerDraft.trim();
+    setSavingQna(true);
     try {
-      await deleteKnowledgeSource(source);
-      if (selectedQnaId === source.id) {
+      const formatted = formatCustomResponseContent({
+        question,
+        answer,
+        mode: qnaModeDraft,
+        variants: parseVariantsInput(qnaVariantsDraft),
+        originalBotReply: activeQnaItem.originalBotReply,
+      });
+      await updateKnowledgeSource(activeQnaItem.source.id, {
+        sourceName: question.slice(0, 200),
+        content: formatted,
+        processingStatus: 'queued',
+      });
+      setQnaEditState(null);
+      pushToast({
+        title: 'Moved to Open',
+        description: 'Paused from live answers until you publish it again.',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Failed to pause',
+        description:
+          err instanceof Error ? err.message : 'Unable to move custom response to Open.',
+        variant: 'error',
+      });
+    } finally {
+      setSavingQna(false);
+    }
+  };
+
+  const handleDeleteCustomResponse = async (item: UnifiedCustomResponseItem) => {
+    if (deletingQnaId) return;
+    setDeletingQnaId(item.id);
+    try {
+      if (item.kind === 'source') {
+        await deleteKnowledgeSource(item.source);
+      } else {
+        await resolveWidgetFeedback(item.feedback.id, 'dismissed');
+      }
+      if (selectedQnaId === item.id) {
         setSelectedQnaId(null);
       }
       pushToast({
-        title: 'Custom response removed',
+        title: item.kind === 'feedback' ? 'Feedback dismissed' : 'Custom response removed',
         variant: 'success',
       });
     } catch (err) {
       pushToast({
         title: 'Delete failed',
         description:
-          err instanceof Error ? err.message : 'Unable to delete custom response.',
+          err instanceof Error ? err.message : 'Unable to remove custom response.',
         variant: 'error',
       });
     } finally {
@@ -2247,17 +2460,18 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     activeTab === 'members' ||
                     activeTab === 'auto-sync'
                   ? 'min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-white border-l border-gray-200'
-                  : activeTab === 'dashboard' ||
-                      activeTab === 'integrations' ||
-                      activeTab === 'links' ||
-                      activeTab === 'settings' ||
-                      activeTab === 'files' ||
-                      activeTab === 'appearance' ||
-                      activeTab === 'localization' ||
-                      activeTab === 'personas' ||
-                      activeTab === 'prompts'
-                    ? 'min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-white'
-                    : 'min-w-0 flex-1 px-4 py-6 sm:px-8'
+                  : activeTab === 'appearance'
+                    ? 'min-h-0 min-w-0 flex-1 overflow-x-clip bg-white'
+                    : activeTab === 'dashboard' ||
+                        activeTab === 'integrations' ||
+                        activeTab === 'links' ||
+                        activeTab === 'settings' ||
+                        activeTab === 'files' ||
+                        activeTab === 'localization' ||
+                        activeTab === 'personas' ||
+                        activeTab === 'prompts'
+                      ? 'min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-white'
+                      : 'min-w-0 flex-1 px-4 py-6 sm:px-8'
           }
         >
           <div
@@ -2506,7 +2720,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               </p>
                               <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
                                 <p className="flex-1 text-3xl font-bold text-gray-900 tabular-nums">
-                                  0%
+                                  {feedbackStats.positivePct}%
                                 </p>
                                 <button
                                   type="button"
@@ -2533,14 +2747,14 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               </p>
                               <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
                                 <p className="flex-1 text-3xl font-bold text-gray-900 tabular-nums">
-                                  0%
+                                  {feedbackStats.negativePct}%
                                 </p>
                                 <button
                                   type="button"
-                                  onClick={() => handleSelectTab('logs')}
+                                  onClick={() => handleSelectTab('custom-responses')}
                                   className="inline-flex items-center gap-1 text-sm font-semibold leading-6 text-blue-600 transition-all duration-150 hover:gap-1.5 hover:text-blue-700"
                                 >
-                                  View Feedback
+                                  Review Queue
                                   <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                                 </button>
                               </div>
@@ -2831,7 +3045,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                             <button
                               type="button"
                               onClick={() => setQnaTutorialOpen(true)}
-                              className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700"
+                              className="inline-flex items-center justify-center gap-1.5 bg-blue-600 text-sm font-semibold text-white shadow-xs ring-1 ring-inset ring-blue-600 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:ring-blue-700"
                             >
                               <svg
                                 aria-hidden="true"
@@ -2848,7 +3062,15 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setQnaAddModalOpen(true)}
+                          onClick={() => {
+                            setQnaAddOrigin('manual');
+                            setQnaFlaggedBotReply(undefined);
+                            setQnaNewQuestion('');
+                            setQnaNewAnswer('');
+                            setQnaNewMode('exact');
+                            setQnaNewVariants('');
+                            setQnaAddModalOpen(true);
+                          }}
                           className="inline-flex items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                         >
                           <svg
@@ -3070,50 +3292,74 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         </div>
 
                         <div className="flex-1 overflow-y-auto border-t border-gray-200 p-3">
-                          <ul className="relative z-0 space-y-2">
-                            {filteredCustomResponses.map((source) => {
-                              const parsed = parseQnaContent(source);
-                              const isSelected = activeQnaItem?.id === source.id;
-                              const status = getQnaStatus(source);
-                              const originLabel = getQnaOriginLabel(
-                                getQnaOrigin(source)
-                              );
-                              return (
-                                <li key={source.id}>
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedQnaId(source.id)}
-                                    className={`w-full rounded-xl border p-3 text-left transition-all duration-150 ${
-                                      isSelected
-                                        ? 'border-blue-200 bg-blue-50/70'
-                                        : 'border-gray-200 bg-white hover:bg-gray-50'
-                                    }`}
-                                  >
-                                    <div className="flex items-start justify-between gap-2">
-                                      <p className="line-clamp-2 text-sm font-semibold text-gray-900">
-                                        {parsed.question}
+                          {filteredCustomResponses.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50/70 px-4 py-10 text-center">
+                              <MessageSquare className="h-6 w-6 text-gray-400" />
+                              <p className="mt-2.5 text-sm font-semibold text-gray-900">
+                                No custom responses match
+                              </p>
+                              <p className="mt-1 text-xs text-gray-500">
+                                Add an exact Q&amp;A rule or adjust your status/origin filters.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setQnaAddOrigin('manual');
+                                  setQnaFlaggedBotReply(undefined);
+                                  setQnaNewQuestion('');
+                                  setQnaNewAnswer('');
+                                  setQnaNewMode('exact');
+                                  setQnaNewVariants('');
+                                  setQnaAddModalOpen(true);
+                                }}
+                                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-500"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                                Add Custom Response
+                              </button>
+                            </div>
+                          ) : (
+                            <ul className="relative z-0 space-y-2">
+                              {filteredCustomResponses.map((item) => {
+                                const isSelected = activeQnaItem?.id === item.id;
+                                const originLabel = getCustomResponseOriginLabel(
+                                  item.origin
+                                );
+                                return (
+                                  <li key={item.id}>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedQnaId(item.id)}
+                                      className={`w-full rounded-xl border p-3 text-left transition-all duration-150 ${
+                                        isSelected
+                                          ? 'border-blue-200 bg-blue-50/70'
+                                          : 'border-gray-200 bg-white hover:bg-gray-50'
+                                      }`}
+                                    >
+                                      <div className="flex items-start justify-between gap-2">
+                                        <p className="line-clamp-2 text-sm font-semibold text-gray-900">
+                                          {item.question}
+                                        </p>
+                                        <span
+                                          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
+                                            item.status === 'updated'
+                                              ? 'bg-emerald-50 text-emerald-700'
+                                              : 'bg-amber-50 text-amber-700'
+                                          }`}
+                                        >
+                                          {item.status === 'updated' ? 'Updated' : 'Open'}
+                                        </span>
+                                      </div>
+                                      <p className="mt-1 line-clamp-2 text-xs text-gray-600">
+                                        {item.answer || 'Needs your approved response before publishing.'}
                                       </p>
-                                      <span
-                                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
-                                          status === 'updated'
-                                            ? 'bg-emerald-50 text-emerald-700'
-                                            : 'bg-amber-50 text-amber-700'
-                                        }`}
-                                      >
-                                        {status === 'updated' ? 'Updated' : 'Open'}
-                                      </span>
-                                    </div>
-                                    <p className="mt-1 line-clamp-2 text-xs text-gray-600">
-                                      {parsed.answer || 'No response added yet.'}
-                                    </p>
-                                    <p className="mt-2 text-[11px] text-gray-400">
-                                      {originLabel}
-                                    </p>
-                                  </button>
-                                </li>
-                              );
-                            })}
-                          </ul>
+
+                                    </button>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
                         </div>
                       </div>
 
@@ -3123,25 +3369,40 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                             onSubmit={handleUpdateCustomResponse}
                             className="flex flex-1 flex-col justify-between p-6"
                           >
-                            <div className="space-y-6">
-                              <div className="flex items-center justify-between gap-4">
-                                <span className="text-xs font-medium text-gray-500">
-                                  {getQnaOriginLabel(getQnaOrigin(activeQnaItem))}
-                                </span>
+                            <div className="space-y-5">
+                              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
+                                <div className="flex items-center gap-2.5">
+                                  <span
+                                    className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${
+                                      activeQnaItem.status === 'updated'
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : 'bg-amber-50 text-amber-700'
+                                    }`}
+                                  >
+                                    {activeQnaItem.status === 'updated' ? 'Updated' : 'Open'}
+                                  </span>
+                                  <span className="text-xs font-medium text-gray-500">
+                                    {getCustomResponseOriginLabel(activeQnaItem.origin)}
+                                  </span>
+                                </div>
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    handleDeleteCustomResponse(activeQnaItem)
+                                    void handleDeleteCustomResponse(activeQnaItem)
                                   }
                                   disabled={deletingQnaId === activeQnaItem.id}
                                   className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                   {deletingQnaId === activeQnaItem.id
-                                    ? 'Deleting...'
-                                    : 'Delete'}
+                                    ? 'Removing...'
+                                    : activeQnaItem.kind === 'feedback'
+                                      ? 'Dismiss'
+                                      : 'Delete'}
                                 </button>
                               </div>
+
+
 
                               <div>
                                 <label
@@ -3159,6 +3420,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                       key: qnaEditKey,
                                       question: e.target.value,
                                       answer: qnaAnswerDraft,
+                                      mode: qnaModeDraft,
+                                      variantsText: qnaVariantsDraft,
                                     })
                                   }
                                   className="mt-2 block w-full rounded-xl border-0 px-3 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600"
@@ -3175,13 +3438,15 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 </label>
                                 <textarea
                                   id="qna-edit-answer"
-                                  rows={10}
+                                  rows={8}
                                   value={qnaAnswerDraft}
                                   onChange={(e) =>
                                     setQnaEditState({
                                       key: qnaEditKey,
                                       question: qnaQuestionDraft,
                                       answer: e.target.value,
+                                      mode: qnaModeDraft,
+                                      variantsText: qnaVariantsDraft,
                                     })
                                   }
                                   className="mt-2 block w-full resize-y rounded-xl border-0 px-3 py-2 text-sm leading-6 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-600"
@@ -3190,17 +3455,33 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               </div>
                             </div>
 
-                            <div className="mt-6 flex items-center justify-end border-t border-gray-200 pt-4">
+                            <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-gray-200 pt-4">
+                              {activeQnaItem.kind === 'source' &&
+                                activeQnaItem.status === 'updated' && (
+                                  <button
+                                    type="button"
+                                    disabled={savingQna}
+                                    onClick={() => void handleMoveCustomResponseToOpen()}
+                                    className="inline-flex items-center justify-center rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-colors hover:bg-gray-50 disabled:opacity-50"
+                                  >
+                                    Move to Open
+                                  </button>
+                                )}
                               <button
                                 type="submit"
                                 disabled={savingQna}
                                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-500 disabled:opacity-50"
                               >
-                                {savingQna ? 'Saving...' : 'Save Changes'}
+                                {savingQna
+                                  ? 'Saving...'
+                                  : activeQnaItem.status === 'open'
+                                    ? 'Save & Publish'
+                                    : 'Save Changes'}
                               </button>
                             </div>
                           </form>
                         )}
+
                       </div>
                     </div>
                   </>
@@ -3215,7 +3496,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                           <button
                             type="button"
                             onClick={() => setTextTutorialOpen(true)}
-                            className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700"
+                            className="inline-flex items-center justify-center gap-1.5 bg-blue-600 text-sm font-semibold text-white shadow-xs ring-1 ring-inset ring-blue-600 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:ring-blue-700"
                           >
                             <svg
                               aria-hidden="true"
@@ -4231,6 +4512,30 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                             {getPreviewLine(call)}
                                           </p>
                                           <div className="flex shrink-0 items-center gap-1.5">
+                                            {(() => {
+                                              const voteSummary = feedbackBySessionId.get(call.id);
+                                              if (!voteSummary) return null;
+                                              return (
+                                                <>
+                                                  {voteSummary.up > 0 && (
+                                                    <span
+                                                      title={`${voteSummary.up} positive rating${voteSummary.up === 1 ? '' : 's'}`}
+                                                      className="inline-flex items-center gap-0.5 text-emerald-600"
+                                                    >
+                                                      <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    </span>
+                                                  )}
+                                                  {voteSummary.down > 0 && (
+                                                    <span
+                                                      title={`${voteSummary.down} downvoted response${voteSummary.down === 1 ? '' : 's'}`}
+                                                      className="inline-flex items-center gap-0.5 text-rose-600"
+                                                    >
+                                                      <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    </span>
+                                                  )}
+                                                </>
+                                              );
+                                            })()}
                                             {call.isEscalated &&
                                               (call.escalationStatus === 'closed' ? (
                                                 <span
@@ -4778,6 +5083,29 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                               : 'AI Mode'}
                                         </span>
                                       )}
+
+                                      {(() => {
+                                        const headerVote = feedbackBySessionId.get(
+                                          activeSelectedCall.id
+                                        );
+                                        if (!headerVote) return null;
+                                        return (
+                                          <>
+                                            {headerVote.up > 0 && (
+                                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20 max-sm:hidden">
+                                                <ThumbsUp className="h-3 w-3" aria-hidden="true" />
+                                                <span className="tabular-nums">{headerVote.up}</span>
+                                              </span>
+                                            )}
+                                            {headerVote.down > 0 && (
+                                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-600/20 max-sm:hidden">
+                                                <ThumbsDown className="h-3 w-3" aria-hidden="true" />
+                                                <span className="tabular-nums">{headerVote.down}</span>
+                                              </span>
+                                            )}
+                                          </>
+                                        );
+                                      })()}
 
                                       {isImportant && (
                                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20 max-sm:hidden">
@@ -5384,8 +5712,12 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                                     <button
                                                       type="button"
                                                       onClick={() => {
+                                                        setQnaAddOrigin('marked');
+                                                        setQnaFlaggedBotReply(entry.text);
                                                         setQnaNewQuestion(precedingQuestion);
                                                         setQnaNewAnswer(entry.text);
+                                                        setQnaNewMode('exact');
+                                                        setQnaNewVariants('');
                                                         setQnaAddModalOpen(true);
                                                       }}
                                                       className="flex items-center gap-1 whitespace-nowrap"
@@ -6241,9 +6573,20 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                           Positive feedback
                         </p>
                         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
-                          <p className="text-sm font-medium text-gray-400">
-                            No ratings yet
-                          </p>
+                          {feedbackStats.totalRated > 0 ? (
+                            <div className="flex items-baseline gap-2.5">
+                              <p className="text-3xl font-bold text-gray-900 tabular-nums">
+                                {feedbackStats.positivePct}%
+                              </p>
+                              <span className="text-xs font-medium text-gray-500 tabular-nums">
+                                ({feedbackStats.totalRated} rated)
+                              </span>
+                            </div>
+                          ) : (
+                            <p className="text-sm font-medium text-gray-400">
+                              No ratings yet
+                            </p>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -9518,7 +9861,16 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="qna-add-title"
-          onClick={() => !savingQna && setQnaAddModalOpen(false)}
+          onClick={() => {
+            if (savingQna) return;
+            setQnaNewQuestion('');
+            setQnaNewAnswer('');
+            setQnaNewMode('exact');
+            setQnaNewVariants('');
+            setQnaAddOrigin('manual');
+            setQnaFlaggedBotReply(undefined);
+            setQnaAddModalOpen(false);
+          }}
         >
           <div
             className="relative w-full overflow-hidden bg-white shadow-xl mx-auto rounded-xl lg:max-w-2xl"
@@ -9527,7 +9879,16 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
             <div className="absolute right-0 top-0 pr-5 pt-5">
               <button
                 type="button"
-                onClick={() => !savingQna && setQnaAddModalOpen(false)}
+                onClick={() => {
+                  if (savingQna) return;
+                  setQnaNewQuestion('');
+                  setQnaNewAnswer('');
+                  setQnaNewMode('exact');
+                  setQnaNewVariants('');
+                  setQnaAddOrigin('manual');
+                  setQnaFlaggedBotReply(undefined);
+                  setQnaAddModalOpen(false);
+                }}
                 className="bg-white text-gray-400 rounded-lg hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
               >
                 <span className="sr-only">Close</span>
@@ -9535,11 +9896,18 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
               </button>
             </div>
             <form onSubmit={handleAddCustomResponse}>
-              <div className="max-h-[84vh] overflow-y-auto space-y-8 p-6 sm:p-8 lg:max-h-[90vh]">
+              <div className="max-h-[84vh] overflow-y-auto space-y-6 p-6 sm:p-8 lg:max-h-[90vh]">
                 <div>
-                  <p id="qna-add-title" className="text-lg font-bold text-gray-900">
-                    Add Custom Response
-                  </p>
+                  <div className="flex items-center gap-2.5">
+                    <p id="qna-add-title" className="text-lg font-bold text-gray-900">
+                      Add Custom Response
+                    </p>
+                    <span className="rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                      {qnaAddOrigin === 'marked'
+                        ? 'Added from Chat History'
+                        : 'Manually Added'}
+                    </span>
+                  </div>
                   <Link
                     href="/docs/guides/knowledge-sync"
                     target="_blank"
@@ -9556,7 +9924,18 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                   </Link>
                 </div>
 
-                <div className="space-y-6">
+                {qnaFlaggedBotReply && (
+                  <div className="rounded-xl border border-gray-200 bg-gray-50 p-3.5">
+                    <p className="text-xs font-semibold text-gray-700">
+                      Original Bot Reply from Chat History
+                    </p>
+                    <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-xs leading-relaxed text-gray-600">
+                      {qnaFlaggedBotReply}
+                    </p>
+                  </div>
+                )}
+
+                <div className="space-y-5">
                   <div>
                     <label
                       htmlFor="question"
@@ -9569,7 +9948,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         name="question"
                         id="question"
                         aria-label="Question"
-                        rows={3}
+                        rows={2}
                         required
                         value={qnaNewQuestion}
                         onChange={(e) => setQnaNewQuestion(e.target.value)}
@@ -9580,6 +9959,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       />
                     </div>
                   </div>
+
+
 
                   <div>
                     <label
@@ -9593,7 +9974,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         name="answer"
                         id="answer"
                         aria-label="Answer"
-                        rows={6}
+                        rows={5}
                         required
                         value={qnaNewAnswer}
                         onChange={(e) => setQnaNewAnswer(e.target.value)}
@@ -9622,6 +10003,10 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       if (savingQna) return;
                       setQnaNewQuestion('');
                       setQnaNewAnswer('');
+                      setQnaNewMode('exact');
+                      setQnaNewVariants('');
+                      setQnaAddOrigin('manual');
+                      setQnaFlaggedBotReply(undefined);
                       setQnaAddModalOpen(false);
                     }}
                     disabled={savingQna}

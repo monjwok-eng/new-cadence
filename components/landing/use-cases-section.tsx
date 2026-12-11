@@ -252,25 +252,7 @@ export function UseCasesSection() {
                   For a program running across 8 African markets, that kind of scale without added headcount is exactly what we needed.”
                 </span>
               </blockquote>
-              <div className="mt-4 flex items-center gap-4 md:mt-8">
-                <div className="relative size-11 shrink-0 overflow-hidden rounded-full bg-bg-brand-subtle-v2">
-                  <Image
-                    alt="LT Jacquin"
-                    fill
-                    referrerPolicy="no-referrer"
-                    className="object-cover"
-                    src="https://www.chatbase.co/__cb/_next/static/immutable/media/testimonial-jacquin.2s2tazts33xs-.webp"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-desktop-body-m-medium text-text-heading-v2">
-                    LT Jacquin
-                  </p>
-                  <p className="text-desktop-body-s-medium text-text-paragraph-4-v2">
-                    Group Head of J Force
-                  </p>
-                </div>
-              </div>
+
             </div>
           </div>
 

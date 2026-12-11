@@ -381,7 +381,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
       knowledgeSources.filter(
         (src) =>
           src.sourceType === 'website' &&
-          (src.agentId === agent.id || src.agentId === 'all' || !src.agentId)
+          src.agentId === agent.id
       ),
     [knowledgeSources, agent.id]
   );
@@ -390,8 +390,11 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
     if (realWebsiteLinks.length > 0) return realWebsiteLinks;
     if (clearedDemoFallback) return [];
     const dismissedSet = new Set(dismissedDemoIds);
-    return DEFAULT_DEMO_LINKS.filter((item) => !dismissedSet.has(item.id));
-  }, [realWebsiteLinks, clearedDemoFallback, dismissedDemoIds]);
+    return DEFAULT_DEMO_LINKS.filter((item) => !dismissedSet.has(item.id)).map((item) => ({
+      ...item,
+      agentId: agent.id,
+    }));
+  }, [realWebsiteLinks, clearedDemoFallback, dismissedDemoIds, agent.id]);
 
   const totalPagesUsed = useMemo(
     () =>

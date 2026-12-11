@@ -14,6 +14,12 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
   const [result, setResult] = useState<{
     answer: string;
     usedSources: string[];
+    customResponseMatched?: {
+      question: string;
+      mode: 'exact' | 'ai';
+      matchType: 'deterministic' | 'semantic';
+      confidence: number;
+    };
     retrievedChunks: { id: string; content: string; sourceName: string; score: number }[];
   } | null>(null);
 
@@ -27,9 +33,7 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
         (s) =>
           (!selectedAgentId ||
             selectedAgentId === 'all' ||
-            s.agentId === selectedAgentId ||
-            s.agentId === 'all' ||
-            !s.agentId) &&
+            s.agentId === selectedAgentId) &&
           s.processingStatus === 'ready' &&
           typeof s.content === 'string' &&
           s.content.trim().length > 0
@@ -37,6 +41,7 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
       .map((s) => ({
         sourceName: s.sourceName,
         sourceType: s.sourceType,
+        sourceUrl: s.sourceUrl,
         content: s.content || '',
       }));
 
@@ -205,9 +210,16 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
             <div className="mt-5 space-y-6">
               {/* Answer Box */}
               <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 dark:border-indigo-950/60 dark:bg-indigo-950/20">
-                <div className="flex items-center gap-2 text-xs font-semibold text-indigo-700 dark:text-indigo-400">
-                  <Bot className="h-4 w-4" />
-                  <span>Chatbot Answer ({selectedAgent?.name || 'Voice Chatbot'})</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-indigo-700 dark:text-indigo-400">
+                  <div className="flex items-center gap-2">
+                    <Bot className="h-4 w-4" />
+                    <span>Chatbot Answer ({selectedAgent?.name || 'Voice Chatbot'})</span>
+                  </div>
+                  {result.customResponseMatched && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-blue-600/10 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                      Custom Response · {result.customResponseMatched.mode === 'exact' ? 'Exact Reply' : 'AI-Polished'}
+                    </span>
+                  )}
                 </div>
                 <p className="mt-2.5 text-sm leading-relaxed text-neutral-900 dark:text-neutral-100 whitespace-pre-line">
                   {result.answer}

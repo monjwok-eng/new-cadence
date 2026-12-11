@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  PiBookOpenTextDuotone,
   PiChatCenteredTextFill,
   PiChatTextFill,
   PiCpuDuotone,
@@ -20,7 +21,7 @@ import {
   PiUserCircleDuotone,
 } from 'react-icons/pi';
 import { useApp } from '@/components/providers/app-provider';
-import { BrandMark } from '@/components/ui/brand-loader';
+import { CadenceLogo } from '@/components/ui/brand-loader';
 import { AccountDropdown } from '@/components/layout/account-dropdown';
 
 type HubIconComponent = React.ComponentType<{
@@ -43,7 +44,7 @@ export const HUB_NAV_ITEMS: HubNavItem[] = [
   { type: 'link', href: '/pricing', label: 'Billing', icon: PiCreditCardDuotone },
   { type: 'link', href: '/analytics', label: 'Plans', icon: PiScrollDuotone },
   { type: 'link', href: '/profile', label: 'Profile', icon: PiUserCircleDuotone },
-  { type: 'link', href: '/docs', label: 'Docs', icon: PiScrollDuotone },
+  { type: 'link', href: '/docs', label: 'Docs', icon: PiBookOpenTextDuotone },
   { type: 'action', action: 'support', label: 'Support', icon: PiChatCenteredTextFill },
   { type: 'action', action: 'feedback', label: 'Feedback', icon: PiChatTextFill },
 ];
@@ -74,12 +75,9 @@ export function HubHeaderBar({
               {leftMobileControl}
               <Link
                 href="/dashboard"
-                className="mr-auto flex shrink-0 items-center gap-2 text-gray-950 whitespace-nowrap lg:mx-0 lg:-ml-2 lg:gap-2.5"
+                className="mr-auto flex shrink-0 items-center gap-2 text-gray-950 whitespace-nowrap lg:mx-0 lg:-ml-2"
               >
-                <BrandMark className="h-6 w-7 text-blue-600 lg:h-7 lg:w-8" />
-                <span className="font-display text-lg font-bold tracking-tight text-gray-950 lg:text-[22px] lg:leading-none">
-                  Cadence
-                </span>
+                <CadenceLogo className="h-8 w-auto lg:h-10" />
               </Link>
             </div>
 

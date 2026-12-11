@@ -169,36 +169,7 @@ export function CustomerInteractionSection() {
                 </blockquote>
               </div>
 
-              <div className="flex items-center justify-between border-t border-border-subtle-v2 pt-6">
-                <div className="flex items-center gap-3.5">
-                  <Image
-                    src="/images/features/testimonial-jacquin.2s2tazts33xs-.webp"
-                    alt="LT Jacquin"
-                    width={48}
-                    height={48}
-                    referrerPolicy="no-referrer"
-                    className="h-11 w-11 sm:h-12 sm:w-12 rounded-full object-cover border border-border-subtle-v2"
-                  />
-                  <div>
-                    <p className="text-sm sm:text-[15px] font-medium text-text-heading-v2">
-                      LT Jacquin
-                    </p>
-                    <p className="text-xs sm:text-sm text-text-paragraph-4-v2">
-                      Group Head of J Force
-                    </p>
-                  </div>
-                </div>
-                <div className="shrink-0 opacity-80 transition-opacity hover:opacity-100">
-                  <Image
-                    src="/images/features/jumia-mono.3rsdiyd45qp3o.svg"
-                    alt="Jumia"
-                    width={110}
-                    height={20}
-                    referrerPolicy="no-referrer"
-                    className="h-4 sm:h-5 w-auto"
-                  />
-                </div>
-              </div>
+
             </div>
 
             {/* Right Photo Area */}

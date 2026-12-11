@@ -5,11 +5,25 @@ import { useParams } from 'next/navigation';
 import { useApp } from '@/components/providers/app-provider';
 import { ChatbotPanel } from '@/components/embed/chatbot-panel';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  formatCustomResponseContent,
+  isCustomResponseItem,
+  normalizeQuestionForMatch,
+  parseCustomResponseContent,
+} from '@/lib/custom-responses';
 
 export default function StandaloneAgentChatPage() {
   const params = useParams();
   const agentId = params.agentId as string;
-  const { isLoading, agents, knowledgeSources, actions, widgets, integrations } = useApp();
+  const {
+    isLoading,
+    agents,
+    knowledgeSources,
+    actions,
+    widgets,
+    integrations,
+    addWebsiteOrTextKnowledge,
+  } = useApp();
   const [expanded, setExpanded] = useState(false);
 
   const agent = useMemo(
@@ -33,7 +47,7 @@ export default function StandaloneAgentChatPage() {
       knowledgeSources
         .filter(
           (s) =>
-            (s.agentId === agentId || s.agentId === 'all' || !s.agentId) &&
+            s.agentId === agentId &&
             s.processingStatus === 'ready' &&
             typeof s.content === 'string' &&
             s.content.trim().length > 0
@@ -41,6 +55,7 @@ export default function StandaloneAgentChatPage() {
         .map((s) => ({
           sourceName: s.sourceName,
           sourceType: s.sourceType,
+          sourceUrl: s.sourceUrl,
           content: s.content || '',
         })),
     [knowledgeSources, agentId]
@@ -113,6 +128,31 @@ export default function StandaloneAgentChatPage() {
           sourcePageUrl={agent.websiteUrl || ''}
           expanded={expanded}
           onToggleExpand={() => setExpanded((prev) => !prev)}
+          onFeedbackSubmitted={async (payload) => {
+            if (payload.persistedToPublicFeedback || payload.vote !== 'down') {
+              return;
+            }
+            const normQ = normalizeQuestionForMatch(payload.userQuestion);
+            const alreadyExists = knowledgeSources.some((k) => {
+              if (k.agentId !== agent.id || !isCustomResponseItem(k)) return false;
+              const parsed = parseCustomResponseContent(k.content, k.sourceName);
+              return normalizeQuestionForMatch(parsed.question) === normQ;
+            });
+            if (alreadyExists) return;
+            await addWebsiteOrTextKnowledge({
+              agentId: agent.id,
+              sourceType: 'text',
+              sourceName: payload.userQuestion.slice(0, 200),
+              sourceUrl: 'qna://downvoted',
+              content: formatCustomResponseContent({
+                question: payload.userQuestion,
+                answer: '',
+                mode: 'exact',
+                originalBotReply: payload.assistantReply,
+              }),
+              processingStatus: 'queued',
+            }).catch(() => {});
+          }}
           fallbackInteractContext={{
             agentConfig: {
               name: agent.name,

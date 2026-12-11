@@ -42,16 +42,14 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     '5XL': 156,
   };
 
-  function buildCadenceLogoSvg(sizePx) {
+  function buildCadenceLogoSvg() {
     return (
-      '<svg width="' +
-      sizePx +
-      '" height="' +
-      sizePx +
-      '" viewBox="0 0 32 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;flex-shrink:0;">' +
-      '<path d="M5 12.5C5 6.5 11 3.5 19.5 3.5C24.5 3.5 27.5 6 27.5 9.2C27.5 12.1 24.2 13.8 19.5 13.8C14.2 13.8 10.2 12.2 6.2 14.2C5.4 14.6 5 13.8 5 12.5Z" fill="currentColor"/>' +
-      '<path d="M27 15.5C27 21.5 21 24.5 12.5 24.5C7.5 24.5 4.5 22 4.5 18.8C4.5 15.9 7.8 14.2 12.5 14.2C17.8 14.2 21.8 15.8 25.8 13.8C26.6 13.4 27 14.2 27 15.5Z" fill="currentColor"/>' +
-      '</svg>'
+      '<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;z-index:2147483646;border-radius:9999px;background-color:transparent;margin:0px;">' +
+      '<svg width="52%" height="52%" viewBox="0 0 32 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;flex-shrink:0;">' +
+      '<path d="M5 12.5C5 6.5 11 3.5 19.5 3.5C24.5 3.5 27.5 6 27.5 9.2C27.5 12.1 24.2 13.8 19.5 13.8C14.2 13.8 10.2 12.2 6.2 14.2C5.4 14.6 5 13.8 5 12.5Z" fill="currentColor"></path>' +
+      '<path d="M27 15.5C27 21.5 21 24.5 12.5 24.5C7.5 24.5 4.5 22 4.5 18.8C4.5 15.9 7.8 14.2 12.5 14.2C17.8 14.2 21.8 15.8 25.8 13.8C26.6 13.4 27 14.2 27 15.5Z" fill="currentColor"></path>' +
+      '</svg>' +
+      '</div>'
     );
   }
 
@@ -219,6 +217,19 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       tooltipParagraph.style.padding = '0';
       tooltipBtn.appendChild(tooltipParagraph);
 
+      var tooltipCone = document.createElement('div');
+      tooltipCone.setAttribute('aria-hidden', 'true');
+      tooltipCone.style.position = 'absolute';
+      tooltipCone.style.bottom = '-5px';
+      tooltipCone.style[isLeft ? 'left' : 'right'] = '22px';
+      tooltipCone.style.width = '11px';
+      tooltipCone.style.height = '11px';
+      tooltipCone.style.transform = 'rotate(45deg)';
+      tooltipCone.style.backgroundColor = isDark ? 'rgb(24, 24, 27)' : 'rgb(255, 255, 255)';
+      tooltipCone.style.borderRight = isDark ? '1px solid rgba(255, 255, 255, 0.15)' : '1px solid rgb(230, 233, 238)';
+      tooltipCone.style.borderBottom = isDark ? '1px solid rgba(255, 255, 255, 0.15)' : '1px solid rgb(230, 233, 238)';
+      tooltipBtn.appendChild(tooltipCone);
+
       tooltipBtn.addEventListener('click', function () {
         userInteracted = true;
         openPanel();
@@ -319,20 +330,21 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       };
     }
 
-    function syncButtonAppearance(renderedIconPx) {
+    var lastRenderedState = '';
+    function syncButtonAppearance() {
       var showBg = isOpen || !iconBgTransparent;
       button.style.backgroundColor = showBg ? iconBgColor : 'transparent';
+      button.style.color = iconBgTransparent && !isOpen ? primaryColor : textColor;
       button.style.boxShadow = showBg
         ? '0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1)'
         : 'none';
 
-      if (isOpen) {
-        button.innerHTML = buildCloseSvg();
-        button.setAttribute('aria-expanded', 'true');
-        button.setAttribute('aria-label', 'Close ' + agentName);
-        button.title = 'Close ' + agentName;
-      } else {
-        if (bubbleIconSrc) {
+      var targetState = isOpen ? 'open' : (bubbleIconSrc ? 'custom' : 'logo');
+      if (lastRenderedState !== targetState) {
+        lastRenderedState = targetState;
+        if (isOpen) {
+          button.innerHTML = buildCloseSvg();
+        } else if (bubbleIconSrc) {
           button.innerHTML = '';
           var img = document.createElement('img');
           img.src = bubbleIconSrc;
@@ -344,9 +356,15 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
           img.style.borderRadius = borderRadiusValue;
           button.appendChild(img);
         } else {
-          var svgSize = renderedIconPx >= 96 ? 48 : renderedIconPx >= 72 ? 36 : 24;
-          button.innerHTML = buildCadenceLogoSvg(svgSize);
+          button.innerHTML = buildCadenceLogoSvg();
         }
+      }
+
+      if (isOpen) {
+        button.setAttribute('aria-expanded', 'true');
+        button.setAttribute('aria-label', 'Close ' + agentName);
+        button.title = 'Close ' + agentName;
+      } else {
         button.setAttribute('aria-expanded', 'false');
         button.setAttribute('aria-label', 'Open ' + agentName);
         button.title = 'Chat with ' + agentName;
@@ -370,10 +388,10 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       button.style[clearSideProp] = 'auto';
       button.style.width = vp.renderedIconPx + 'px';
       button.style.height = vp.renderedIconPx + 'px';
-      syncButtonAppearance(vp.renderedIconPx);
+      syncButtonAppearance();
 
       if (tooltipWrap) {
-        tooltipWrap.style.bottom = vp.bottomOffset + vp.renderedIconPx + 10 + 'px';
+        tooltipWrap.style.bottom = vp.bottomOffset + vp.renderedIconPx + 12 + 'px';
         tooltipWrap.style[sideProp] = vp.horizontalOffset + 'px';
         tooltipWrap.style[clearSideProp] = 'auto';
         tooltipWrap.style.maxWidth = 'min(384px, calc(100vw - ' + (vp.horizontalOffset * 2) + 'px))';

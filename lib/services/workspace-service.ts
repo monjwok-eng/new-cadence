@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -15,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { User } from 'firebase/auth';
+import { isCustomResponseItem } from '@/lib/custom-responses';
 import { db, storage } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firestore-errors';
 import {
@@ -31,6 +33,8 @@ import {
   ChatbotWidgetConfig,
   EscalationSession,
   EscalationStatus,
+  FeedbackQueueStatus,
+  FeedbackVoteValue,
   HumanChatMessage,
   KnowledgeSource,
   Lead,
@@ -38,6 +42,7 @@ import {
   OnboardingData,
   PlanTier,
   PromptButtonItem,
+  PublicWidgetFeedback,
   TeamMember,
   UserProfile,
   VoiceAgent,
@@ -1145,6 +1150,99 @@ export function subscribePublicWidgetTurns(
   );
 }
 
+export function subscribePublicWidgetFeedback(
+  workspaceId: string,
+  ownerId: string,
+  currentUid: string,
+  onData: (items: PublicWidgetFeedback[]) => void
+) {
+  if (!workspaceId || !ownerId || ownerId !== currentUid) {
+    onData([]);
+    return () => {};
+  }
+  const q = query(
+    collection(db, 'public_widget_feedback'),
+    where('workspaceId', '==', workspaceId),
+    where('workspaceOwnerId', '==', ownerId),
+    limit(300)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: PublicWidgetFeedback[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        const createdAtTs = data.createdAt;
+        const updatedAtTs = data.updatedAt;
+        return {
+          id: String(data.id || d.id),
+          sessionId: String(data.sessionId || ''),
+          workspaceId: String(data.workspaceId || workspaceId),
+          workspaceOwnerId: String(data.workspaceOwnerId || ownerId),
+          agentId: String(data.agentId || ''),
+          agentName: String(data.agentName || 'AI Chatbot'),
+          hostDomain: data.hostDomain ? String(data.hostDomain) : undefined,
+          turnKey: String(data.turnKey || ''),
+          vote: (data.vote as FeedbackVoteValue) || 'down',
+          userQuestion: String(data.userQuestion || ''),
+          assistantReply: String(data.assistantReply || ''),
+          reason: data.reason ? String(data.reason) : undefined,
+          status: (data.status as FeedbackQueueStatus) || 'open',
+          linkedQnaId: data.linkedQnaId ? String(data.linkedQnaId) : undefined,
+          createdAt: formatTimestamp(createdAtTs),
+          updatedAt: formatTimestamp(updatedAtTs),
+          createdAtMs:
+            createdAtTs instanceof Timestamp
+              ? createdAtTs.toMillis()
+              : typeof data.createdAtMs === 'number'
+                ? data.createdAtMs
+                : Date.now(),
+          updatedAtMs:
+            updatedAtTs instanceof Timestamp
+              ? updatedAtTs.toMillis()
+              : typeof data.updatedAtMs === 'number'
+                ? data.updatedAtMs
+                : Date.now(),
+        };
+      });
+      items.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+      onData(items);
+    },
+    (error) => {
+      console.warn('Public widget feedback listener notice:', error);
+      onData([]);
+    }
+  );
+}
+
+export async function resolvePublicWidgetFeedbackInDb(
+  feedbackId: string,
+  status: 'resolved' | 'dismissed',
+  linkedQnaId?: string
+) {
+  const path = `public_widget_feedback/${feedbackId}`;
+  try {
+    const patch: Record<string, unknown> = {
+      status,
+      updatedAt: serverTimestamp(),
+    };
+    if (linkedQnaId) {
+      patch.linkedQnaId = sanitizeText(linkedQnaId, 128);
+    }
+    await updateDoc(doc(db, path), patch);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deletePublicWidgetFeedbackInDb(feedbackId: string) {
+  const path = `public_widget_feedback/${feedbackId}`;
+  try {
+    await deleteDoc(doc(db, path));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 function parseEscalationMessagesJson(raw: unknown): HumanChatMessage[] {
   if (typeof raw !== 'string' || !raw.trim()) return [];
   try {
@@ -1622,8 +1720,8 @@ export async function syncPublicWidgetDoc(
     description: sanitizeText(input.description || '', 1000),
     personality: input.personality || 'Professional',
     customInstructions: sanitizeText(input.customInstructions || '', 5000),
-    voiceId: sanitizeText(input.voiceId || 'voice_aria', 80),
-    voiceLabel: sanitizeText(input.voiceLabel || 'Aria', 120),
+    voiceId: sanitizeText(input.voiceId || 'voice_tom', 80),
+    voiceLabel: sanitizeText(input.voiceLabel || 'Tom · Male · English (US)', 120),
     language: sanitizeText(input.language || 'English (US)', 60),
     status: input.status || 'Active',
     websiteUrl: sanitizeText(input.websiteUrl || '', 1000),
@@ -1661,23 +1759,40 @@ export async function syncPublicWidgetKnowledgeBundle(
   agentId: string,
   sources: KnowledgeSource[]
 ) {
-  const relevant = sources.filter(
-    (s) =>
-      (s.agentId === agentId || s.agentId === 'all' || !s.agentId) &&
-      s.processingStatus === 'ready' &&
-      typeof s.content === 'string' &&
-      s.content.trim().length > 0
-  );
+  const relevant = sources
+    .filter(
+      (s) =>
+        s.agentId === agentId &&
+        s.processingStatus === 'ready' &&
+        typeof s.content === 'string' &&
+        s.content.trim().length > 0
+    )
+    .sort((a, b) => {
+      const aCustom = isCustomResponseItem(a) ? 0 : 1;
+      const bCustom = isCustomResponseItem(b) ? 0 : 1;
+      return aCustom - bCustom;
+    });
 
-  const compactItems: { sourceName: string; sourceType: string; content: string }[] = [];
+  const compactItems: {
+    sourceName: string;
+    sourceType: string;
+    sourceUrl?: string;
+    content: string;
+  }[] = [];
   let totalChars = 2; // '[]'
 
-  for (const src of relevant.slice(0, 40)) {
+  for (const src of relevant.slice(0, 60)) {
     const snippet = sanitizeText(src.content || '', 3500);
     if (!snippet) continue;
-    const item = {
+    const item: {
+      sourceName: string;
+      sourceType: string;
+      sourceUrl?: string;
+      content: string;
+    } = {
       sourceName: sanitizeText(src.sourceName, 120) || 'Knowledge Source',
       sourceType: src.sourceType,
+      ...(src.sourceUrl ? { sourceUrl: sanitizeText(src.sourceUrl, 200) } : {}),
       content: snippet,
     };
     const serialized = JSON.stringify(item);
@@ -1837,6 +1952,7 @@ export async function createKnowledgeUrlOrTextInDb(
     sourceName: string;
     sourceUrl?: string;
     content?: string;
+    processingStatus?: 'queued' | 'crawling' | 'processing' | 'ready' | 'failed';
   }
 ) {
   const sourceId = generateId('kb');
@@ -1852,7 +1968,9 @@ export async function createKnowledgeUrlOrTextInDb(
     agentId: input.agentId || 'all',
     sourceType: input.sourceType,
     sourceName: sanitizeText(input.sourceName, 200),
-    processingStatus: input.sourceType === 'text' ? 'ready' : 'pending_milestone_3',
+    processingStatus:
+      input.processingStatus ||
+      (input.sourceType === 'text' ? 'ready' : 'pending_milestone_3'),
     createdAt: now,
     updatedAt: now,
   };

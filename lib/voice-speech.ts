@@ -24,42 +24,6 @@ const VOICE_SPEECH_MAP: Record<string, VoiceSpeechProfile> = {
     pitch: 0.95,
     rate: 1.01,
   },
-  voice_aria: {
-    langPrefixes: ['en-US', 'en'],
-    preferredNames: ['aria', 'samantha', 'victoria', 'karen', 'zira', 'google us english', 'female'],
-    pitch: 1.06,
-    rate: 1.02,
-  },
-  voice_marcus: {
-    langPrefixes: ['en-US', 'en'],
-    preferredNames: ['alex', 'daniel', 'david', 'mark', 'guy', 'aaron', 'male'],
-    pitch: 0.9,
-    rate: 0.96,
-  },
-  voice_clara: {
-    langPrefixes: ['en-GB', 'en'],
-    preferredNames: ['serena', 'kate', 'libby', 'sonia', 'google uk english female', 'female'],
-    pitch: 1.04,
-    rate: 1.0,
-  },
-  voice_mateo: {
-    langPrefixes: ['es', 'en-US', 'en'],
-    preferredNames: ['mateo', 'jorge', 'diego', 'paul', 'carlos', 'male'],
-    pitch: 0.96,
-    rate: 1.05,
-  },
-  voice_noah: {
-    langPrefixes: ['en-AU', 'en-GB', 'en'],
-    preferredNames: ['lee', 'gordon', 'william', 'oliver', 'james', 'male'],
-    pitch: 0.94,
-    rate: 1.0,
-  },
-  voice_sora: {
-    langPrefixes: ['en-US', 'en'],
-    preferredNames: ['ava', 'allison', 'jenny', 'nova', 'google us english'],
-    pitch: 1.0,
-    rate: 1.03,
-  },
 };
 
 export function pickBrowserVoice(
@@ -68,7 +32,7 @@ export function pickBrowserVoice(
   language?: string
 ): { voice: SpeechSynthesisVoice | null; pitch: number; rate: number; lang: string } {
   const profile =
-    (voiceId && VOICE_SPEECH_MAP[voiceId]) || VOICE_SPEECH_MAP.voice_aria;
+    (voiceId && VOICE_SPEECH_MAP[voiceId]) || VOICE_SPEECH_MAP.voice_tom;
 
   const langHint =
     language?.toLowerCase().includes('spanish')

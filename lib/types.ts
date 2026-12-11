@@ -588,3 +588,28 @@ export interface AgentIntegration {
   createdAt?: string;
   updatedAt?: string;
 }
+
+export type CustomResponseDeliveryMode = 'exact' | 'ai';
+
+export type FeedbackVoteValue = 'up' | 'down' | 'cleared';
+export type FeedbackQueueStatus = 'open' | 'resolved' | 'dismissed';
+
+export interface PublicWidgetFeedback {
+  id: string;
+  sessionId: string;
+  workspaceId: string;
+  workspaceOwnerId: string;
+  agentId: string;
+  agentName: string;
+  hostDomain?: string;
+  turnKey: string;
+  vote: FeedbackVoteValue;
+  userQuestion: string;
+  assistantReply: string;
+  reason?: string;
+  status: FeedbackQueueStatus;
+  linkedQnaId?: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+

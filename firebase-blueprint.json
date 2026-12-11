@@ -424,6 +424,30 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "workspaceId", "workspaceOwnerId", "memberUids", "createdBy", "agentId", "provider", "status", "createdAt", "updatedAt"]
+    },
+    "PublicWidgetFeedback": {
+      "title": "PublicWidgetFeedback",
+      "description": "Visitor thumbs-up/thumbs-down feedback on chatbot replies, feeding downvoted questions into Custom Responses.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionId": { "type": "string", "minLength": 16, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceOwnerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hostDomain": { "type": "string", "maxLength": 253 },
+        "turnKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "vote": { "type": "string", "enum": ["up", "down", "cleared"] },
+        "userQuestion": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "assistantReply": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "linkedQnaId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sessionId", "workspaceId", "workspaceOwnerId", "agentId", "agentName", "turnKey", "vote", "userQuestion", "assistantReply", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -506,6 +530,10 @@
     "/public_widget_escalations/{sessionId}": {
       "schema": { "$ref": "#/entities/PublicWidgetEscalation" },
       "description": "Escalated human-support sessions linking widget visitors with verified workspace agents."
+    },
+    "/public_widget_feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/PublicWidgetFeedback" },
+      "description": "Visitor thumbs-up and thumbs-down feedback on chatbot replies, readable and manageable strictly by verified workspace owners/members."
     }
   }
 }

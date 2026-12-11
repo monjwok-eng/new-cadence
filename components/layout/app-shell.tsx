@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  PiBookOpenTextDuotone,
   PiChatCenteredTextFill,
   PiChatTextFill,
   PiCpuDuotone,
@@ -22,7 +23,7 @@ import {
 } from 'react-icons/pi';
 import { useApp } from '@/components/providers/app-provider';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
-import { BrandLoader, BrandMark } from '@/components/ui/brand-loader';
+import { CadenceLogo, BrandLoader } from '@/components/ui/brand-loader';
 import { AccountDropdown } from '@/components/layout/account-dropdown';
 
 type HubIconComponent = React.ComponentType<{
@@ -40,7 +41,7 @@ const HUB_NAV_ITEMS: HubNavItem[] = [
   { type: 'link', href: '/pricing', label: 'Billing', icon: PiCreditCardDuotone },
   { type: 'link', href: '/analytics', label: 'Plans', icon: PiScrollDuotone },
   { type: 'link', href: '/profile', label: 'Profile', icon: PiUserCircleDuotone },
-  { type: 'link', href: '/docs', label: 'Docs', icon: PiScrollDuotone },
+  { type: 'link', href: '/docs', label: 'Docs', icon: PiBookOpenTextDuotone },
   { type: 'action', action: 'support', label: 'Support', icon: PiChatCenteredTextFill },
   { type: 'action', action: 'feedback', label: 'Feedback', icon: PiChatTextFill },
 ];
@@ -268,12 +269,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex h-16 items-center justify-between gap-4">
                 <Link
                   href="/dashboard"
-                  className="mr-auto flex shrink-0 items-center gap-2 text-gray-950 whitespace-nowrap lg:mx-0 lg:-ml-2 lg:gap-2.5"
+                  className="mr-auto flex shrink-0 items-center gap-2 text-gray-950 whitespace-nowrap lg:mx-0 lg:-ml-2"
                 >
-                  <BrandMark className="h-7 w-8 text-blue-600 lg:h-9 lg:w-10" />
-                  <span className="font-display text-lg font-bold tracking-tight text-gray-950 lg:text-[22px] lg:leading-none">
-                    Cadence
-                  </span>
+                  <CadenceLogo className="h-8 w-auto lg:h-10" />
                 </Link>
 
                 <nav
@@ -344,7 +342,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <main className="min-w-0 flex-1 overflow-y-auto bg-white">
+          <main className="min-w-0 flex-1 bg-white">
             <div
               className={
                 pathname === '/create-chatbot'

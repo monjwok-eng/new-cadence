@@ -239,6 +239,7 @@ interface ChatTurn {
   speaker: 'user' | 'agent' | 'system';
   senderName?: string;
   content: string;
+  userQuestion?: string;
   sources?: string[];
   followUps?: string[];
   feedback?: 'up' | 'down' | null;
@@ -292,7 +293,12 @@ export interface ChatbotFallbackContext {
       schedulingUrl?: string;
     };
   };
-  knowledgeItems: { sourceName: string; sourceType: string; content: string }[];
+  knowledgeItems: {
+    sourceName: string;
+    sourceType: string;
+    sourceUrl?: string;
+    content: string;
+  }[];
   actions?: AgentAction[];
   widgets?: AgentWidget[];
   preferLiveActions?: boolean;
@@ -317,6 +323,7 @@ export function ChatbotPanel({
   onClose,
   fallbackInteractContext,
   onLeadCaptured,
+  onFeedbackSubmitted,
   className = '',
 }: {
   agent: ChatbotPanelAgent;
@@ -335,6 +342,14 @@ export function ChatbotPanel({
     inquirySummary?: string;
     sourcePageUrl?: string;
     sessionId?: string;
+  }) => Promise<void> | void;
+  onFeedbackSubmitted?: (payload: {
+    sessionId: string;
+    turnKey: string;
+    vote: 'up' | 'down' | 'cleared';
+    userQuestion: string;
+    assistantReply: string;
+    persistedToPublicFeedback: boolean;
   }) => Promise<void> | void;
   className?: string;
 }) {
@@ -1060,12 +1075,74 @@ export function ChatbotPanel({
     setActiveTab(!hideHomePage && stayOnHomeIfNoThread ? 'home' : 'chat');
   };
 
-  const handleFeedback = (msgId: string, vote: 'up' | 'down') => {
+  const handleFeedback = async (msgId: string, vote: 'up' | 'down') => {
+    const idx = messages.findIndex((m) => m.id === msgId);
+    if (idx === -1) return;
+    const targetMsg = messages[idx];
+    const nextFeedback: 'up' | 'down' | null =
+      targetMsg.feedback === vote ? null : vote;
+    const voteToPersist: 'up' | 'down' | 'cleared' = nextFeedback ?? 'cleared';
+
+    let precedingQuestion = targetMsg.userQuestion?.trim() || '';
+    if (!precedingQuestion) {
+      for (let i = idx - 1; i >= 0; i -= 1) {
+        if (messages[i]?.speaker === 'user' && messages[i]?.content.trim()) {
+          precedingQuestion = messages[i].content.trim();
+          break;
+        }
+      }
+    }
+    const resolvedQuestion = (
+      precedingQuestion ||
+      welcomeMessage ||
+      'Visitor question'
+    ).slice(0, 2000);
+    const resolvedReply = (targetMsg.content || '').trim().slice(0, 4000);
+
     setMessages((prev) =>
-      prev.map((m) =>
-        m.id === msgId ? { ...m, feedback: m.feedback === vote ? null : vote } : m
-      )
+      prev.map((m) => (m.id === msgId ? { ...m, feedback: nextFeedback } : m))
     );
+
+    if (!resolvedReply) return;
+
+    const currentHost =
+      hostDomain ||
+      (typeof window !== 'undefined' ? window.location.hostname : '');
+    let persisted = false;
+    try {
+      const res = await fetch(
+        `/api/widget/${encodeURIComponent(agent.id)}/feedback`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId,
+            turnKey: msgId,
+            vote: voteToPersist,
+            userQuestion: resolvedQuestion,
+            assistantReply: resolvedReply,
+            host: currentHost,
+          }),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      persisted = Boolean(res.ok && data?.saved);
+    } catch {
+      persisted = false;
+    }
+
+    if (onFeedbackSubmitted) {
+      await Promise.resolve(
+        onFeedbackSubmitted({
+          sessionId,
+          turnKey: msgId,
+          vote: voteToPersist,
+          userQuestion: resolvedQuestion,
+          assistantReply: resolvedReply,
+          persistedToPublicFeedback: persisted,
+        })
+      ).catch(() => {});
+    }
   };
 
   const handleOpenEmailTranscriptPrompt = (msgId: string) => {
@@ -1386,6 +1463,7 @@ export function ChatbotPanel({
               id: agentMsgId,
               speaker: 'agent',
               content: fullText,
+              userQuestion: cleanText,
               sources: Array.isArray(payload.sourcesUsed)
                 ? payload.sourcesUsed
                 : undefined,
@@ -2593,7 +2671,7 @@ export function ChatbotPanel({
             <div className="flex min-w-0 items-center gap-3">
               <span
                 className={`relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--cb-radius-control,9999px)] ${
-                  botIconSrc ? 'bg-transparent p-0' : 'bg-white/15 p-1.5'
+                  botIconSrc ? 'bg-transparent p-0' : 'bg-white/15'
                 }`}
               >
                 {botIconSrc ? (
@@ -2603,7 +2681,7 @@ export function ChatbotPanel({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <BrandMark className="h-full w-full" />
+                  <BrandMark className="h-4 w-4" />
                 )}
               </span>
               <h1

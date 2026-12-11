@@ -29,7 +29,7 @@ import {
   ThumbsUp,
   X,
 } from 'lucide-react';
-import { BrandMark } from '@/components/ui/brand-loader';
+import { CadenceLogo } from '@/components/ui/brand-loader';
 import {
   ALL_DOCS_PAGES,
   DOCS_TABS,
@@ -250,12 +250,9 @@ function DocsShellInner({ page }: { page: DocsPageEntry }) {
             <div className="flex flex-1 items-center gap-x-4">
               <Link
                 href="/docs/changelog/overview"
-                className="flex shrink-0 items-center gap-2.5 whitespace-nowrap select-none"
+                className="flex shrink-0 items-center gap-2 whitespace-nowrap select-none"
               >
-                <BrandMark className="h-7 w-7 text-[#155DEE]" />
-                <span className="font-display text-lg font-bold tracking-tight text-gray-900">
-                  Cadence
-                </span>
+                <CadenceLogo className="h-8 w-auto" />
                 <span className="text-sm font-medium text-gray-400">Docs</span>
               </Link>
             </div>
@@ -373,10 +370,8 @@ function DocsShellInner({ page }: { page: DocsPageEntry }) {
                 onClick={() => setMobileNavOpen(false)}
                 className="flex items-center gap-2"
               >
-                <BrandMark className="h-6 w-6 text-[#155DEE]" />
-                <span className="font-display text-base font-bold text-gray-900">
-                  Cadence Docs
-                </span>
+                <CadenceLogo className="h-8 w-auto" />
+                <span className="text-sm font-medium text-gray-400">Docs</span>
               </Link>
               <button
                 type="button"

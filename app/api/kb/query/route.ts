@@ -3,7 +3,7 @@ import {
   fetchPublicWidgetConfig,
   fetchPublicWidgetKnowledge,
   generateGroundedVoiceReply,
-  retrieveTopSnippets,
+  resolveCustomResponseAndSnippets,
 } from '@/lib/rag-server';
 
 export async function POST(req: NextRequest) {
@@ -108,7 +108,12 @@ export async function POST(req: NextRequest) {
         ? await fetchPublicWidgetKnowledge(String(agentId))
         : [];
 
-    const retrievedChunks = retrieveTopSnippets(items, cleanQuestion, 5);
+    const { customMatch, snippets: retrievedChunks } =
+      await resolveCustomResponseAndSnippets({
+        items,
+        userMessage: cleanQuestion,
+        topK: 5,
+      });
     const configuredModel =
       typeof agentConfig?.gptModel === 'string' && agentConfig.gptModel.trim()
         ? agentConfig.gptModel
@@ -117,6 +122,7 @@ export async function POST(req: NextRequest) {
       agent,
       model: configuredModel,
       snippets: retrievedChunks,
+      customMatch,
       totalKnowledgeCount: items.length,
       userMessage: cleanQuestion,
     });
@@ -124,6 +130,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       answer: responseText,
       usedSources: sourcesUsed,
+      ...(customMatch
+        ? {
+            customResponseMatched: {
+              question: customMatch.entry.question,
+              mode: customMatch.entry.mode,
+              matchType: customMatch.matchType,
+              confidence: customMatch.confidence,
+            },
+          }
+        : {}),
       retrievedChunks: retrievedChunks.map((c) => ({
         id: c.id,
         content: c.content,

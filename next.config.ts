@@ -66,9 +66,10 @@ export default function nextConfig(phase: string): NextConfig {
       ],
     },
     output: 'standalone',
-    transpilePackages: ['motion'],
     experimental: {
       devtoolSegmentExplorer: false,
+      webpackMemoryOptimizations: true,
+      optimizePackageImports: ['lucide-react', 'motion', 'react-icons', 'firebase'],
     },
     async rewrites() {
       return [

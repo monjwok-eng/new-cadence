@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown, ChevronRight, X } from 'lucide-react';
+import { CadenceLogo } from '@/components/ui/brand-loader';
 
 interface NavDropdownItem {
   label: string;
@@ -198,15 +199,11 @@ export function LandingNavbar({
           className="relative mx-auto flex h-[62px] w-full max-w-(--breakpoint-xl) items-center justify-between px-6 text-[var(--nav-text)] lg:h-auto lg:min-h-[60px] lg:py-3"
         >
           <div className="flex items-center gap-4 xl:gap-8">
-            {/* Cadence Brand Wordmark matching Dashboard */}
             <Link
               href="/"
               className="pointer-events-auto inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-black"
             >
-              <CadenceBrandMark className="h-[22px] w-auto text-blue-600 lg:h-6" />
-              <span className="font-display text-[20px] font-bold leading-6 tracking-[-0.03em] text-black lg:text-[21px]">
-                Cadence
-              </span>
+              <CadenceLogo className="h-8 w-auto lg:h-10" />
             </Link>
 
             {/* Desktop Navigation Links */}
@@ -410,10 +407,7 @@ export function LandingNavbar({
                 onClick={closeMobile}
                 className="inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap text-gray-950"
               >
-                <CadenceBrandMark className="h-[22px] w-auto text-blue-600" />
-                <span className="font-display text-[20px] font-bold leading-none tracking-[-0.03em] text-gray-950">
-                  Cadence
-                </span>
+                <CadenceLogo className="h-8 w-auto" />
               </Link>
 
               <button
