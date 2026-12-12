@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MotionConfig } from 'motion/react';
 import { useApp } from '@/components/providers/app-provider';
@@ -14,12 +14,32 @@ import { DirectIntegrationsSection } from '@/components/landing/direct-integrati
 import { AgentLoopSection } from '@/components/landing/agent-loop-section';
 import { BottomCtaSection } from '@/components/landing/bottom-cta-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
+import { FloatingChatbotLauncher } from '@/components/embed/floating-chatbot-launcher';
 
 export function LandingPage() {
   const router = useRouter();
-  const { authReady, firebaseUser, openCookieSettings } = useApp();
+  const { authReady, firebaseUser, openCookieSettings, agents } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+
+  const landingAgent = useMemo(
+    () =>
+      agents.find((a) => a.status === 'Active') ||
+      agents[0] || {
+        id: 'landing-demo-agent',
+        name: 'Cadence Support',
+        businessName: 'Cadence AI',
+        accentColor: '#000000',
+        welcomeMessage: 'Hi there! Welcome to Cadence. Ask me anything about our AI agents!',
+        widgetConfig: {
+          tooltip: 'Chat with Cadence AI assistant',
+          brandColor: '#000000',
+          iconShape: 'CIRCLE',
+          iconSize: 'SMALL',
+        },
+      },
+    [agents]
+  );
 
   useEffect(() => {
     if (authReady && firebaseUser) {
@@ -105,6 +125,8 @@ export function LandingPage() {
         <LandingFooter onOpenCookieSettings={openCookieSettings} />
 
         <CookieConsentBanner />
+
+        {landingAgent && <FloatingChatbotLauncher agent={landingAgent} />}
       </div>
     </MotionConfig>
   );

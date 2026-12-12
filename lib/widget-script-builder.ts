@@ -163,9 +163,9 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     popup.style.background = isDark ? '#111827' : '#ffffff';
     popup.style.boxShadow = '0 24px 56px -12px rgba(15, 23, 42, 0.24)';
     popup.style.opacity = '0';
-    popup.style.transform = 'translateY(12px) scale(0.96)';
+    popup.style.transform = 'translateY(8px)';
     popup.style.transition =
-      'opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1), width 200ms ease, height 200ms ease';
+      'opacity 100ms ease, transform 100ms ease, width 150ms ease, height 150ms ease';
 
     // Tooltip Bubble Above Launcher
     var tooltipWrap = null;
@@ -301,7 +301,6 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     button.type = 'button';
     button.setAttribute('aria-expanded', 'false');
     button.setAttribute('aria-label', 'Open ' + agentName);
-    button.title = 'Chat with ' + agentName;
     button.style.position = 'fixed';
     button.style.zIndex = '2147483000';
     button.style.display = 'flex';
@@ -363,11 +362,9 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       if (isOpen) {
         button.setAttribute('aria-expanded', 'true');
         button.setAttribute('aria-label', 'Close ' + agentName);
-        button.title = 'Close ' + agentName;
       } else {
         button.setAttribute('aria-expanded', 'false');
         button.setAttribute('aria-label', 'Open ' + agentName);
-        button.title = 'Chat with ' + agentName;
       }
     }
 
@@ -450,7 +447,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       syncLayout();
       window.requestAnimationFrame(function () {
         popup.style.opacity = '1';
-        popup.style.transform = 'translateY(0) scale(1)';
+        popup.style.transform = 'translateY(0)';
       });
     }
 
@@ -458,11 +455,11 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
       isOpen = false;
       popup.setAttribute('aria-hidden', 'true');
       popup.style.opacity = '0';
-      popup.style.transform = 'translateY(12px) scale(0.96)';
+      popup.style.transform = 'translateY(8px)';
       syncLayout();
       window.setTimeout(function () {
         if (!isOpen) popup.style.display = 'none';
-      }, 190);
+      }, 110);
     }
 
     button.addEventListener('click', function () {
