@@ -54,6 +54,9 @@ const PUBLIC_ROUTES = [
   '/reset-password',
   '/embed/widget',
   '/pricing',
+  '/enterprise',
+  '/customers',
+  '/use-cases',
   '/docs',
   '/privacy-policy',
 ];
@@ -230,7 +233,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   if (!isReady) {
-    return <BrandLoader />;
+    return isOnboardingRoute || isPricingRoute ? (
+      <div className="min-h-screen bg-[#fafafa]" />
+    ) : (
+      <BrandLoader />
+    );
+  }
+
+  // Keep onboarding UI mounted smoothly while navigating immediately to /pricing after the setup loader
+  if (isOnboardingRoute && user && user.onboardingCompleted && !user.planSelected) {
+    return <ErrorBoundary>{children}</ErrorBoundary>;
   }
 
   if (
@@ -238,10 +250,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ((!user.onboardingCompleted && !isOnboardingRoute) ||
       (user.onboardingCompleted && !user.planSelected && !isPricingRoute))
   ) {
-    return <BrandLoader />;
+    return <div className="min-h-screen bg-[#fafafa]" />;
   }
 
-  if (isOnboardingRoute) {
+  const isPostOnboardingPlanSelect = Boolean(
+    user && !user.planSelected && isPricingRoute
+  );
+
+  if (isOnboardingRoute || isPostOnboardingPlanSelect) {
     return <ErrorBoundary>{children}</ErrorBoundary>;
   }
 

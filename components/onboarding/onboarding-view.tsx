@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import { BrandMark } from '@/components/ui/brand-loader';
-import { VOICE_OPTIONS } from '@/lib/demo-data';
+import { saveOnboardingDraft } from '@/lib/onboarding-draft';
 import {
   ACTION_STACK_OPTIONS,
   COMPANY_SIZE_OPTIONS,
@@ -24,7 +24,11 @@ import {
   ROLE_PRESETS,
 } from './onboarding-data';
 import { OnboardingPreviewStage } from './onboarding-preview-stage';
-import { OnboardingCrawlProgress } from './onboarding-crawl-progress';
+import {
+  ConfirmedOnboardingCrawl,
+  OnboardingCrawlProgress,
+  OnboardingCrawlState,
+} from './onboarding-crawl-progress';
 
 function SelectableChip({
   option,
@@ -63,10 +67,6 @@ export function OnboardingView() {
   const {
     user,
     activeWorkspace,
-    agents,
-    addAgent,
-    addWebsiteOrTextKnowledge,
-    updateKnowledgeSource,
     saveOnboardingProgress,
     pushToast,
   } = useApp();
@@ -76,6 +76,12 @@ export function OnboardingView() {
   const [step, setStep] = useState<number>(1);
   const [previewReady, setPreviewReady] = useState(false);
   const [crawlingActive, setCrawlingActive] = useState(false);
+  const [crawlState, setCrawlState] = useState<OnboardingCrawlState>({
+    status: 'idle',
+    pages: [],
+    discoveredLinks: [],
+    extractedText: '',
+  });
 
   const [referralSource, setReferralSource] = useState<string>(
     initialData?.referralSource || ''
@@ -147,6 +153,147 @@ export function OnboardingView() {
     return true;
   }, [step, referralSource, companySize, instructions]);
 
+  const buildOnboardingPayload = () => ({
+    referralSource,
+    companySize,
+    websiteUrl: normalizedWebsiteUrl,
+    otherSourceSummary: otherSourceSummary.trim(),
+    agentRole,
+    instructions: instructions.trim(),
+    techStack,
+    deployChannels,
+  });
+
+  const startCrawlAndSetup = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const payload = buildOnboardingPayload();
+      // Persist onboarding answers without setting onboardingCompleted=true yet
+      // so AppShell keeps the user on /onboarding through crawl & setup loaders.
+      await saveOnboardingProgress(payload, false);
+
+      setCrawlingActive(true);
+
+      if (normalizedWebsiteUrl) {
+        setCrawlState({
+          status: 'crawling',
+          pages: [],
+          discoveredLinks: [],
+          extractedText: '',
+        });
+
+        // Kick off real website crawl so "Here are the links we found" renders live discovered URLs
+        fetch('/api/kb/process', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'crawl',
+            mode: 'website',
+            sourceUrl: normalizedWebsiteUrl,
+            maxPages: 15,
+            recursionDepth: 2,
+          }),
+        })
+          .then(async (res) => {
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data?.success) {
+              setCrawlState({
+                status: 'ready',
+                pages: Array.isArray(data.pages) ? data.pages : [],
+                discoveredLinks: Array.isArray(data.discoveredLinks)
+                  ? data.discoveredLinks
+                  : [],
+                extractedText:
+                  typeof data.extractedText === 'string' ? data.extractedText : '',
+                pageTitle: typeof data.pageTitle === 'string' ? data.pageTitle : '',
+              });
+            } else {
+              setCrawlState({
+                status: 'error',
+                pages: [],
+                discoveredLinks: [],
+                extractedText: '',
+                error:
+                  typeof data?.error === 'string'
+                    ? data.error
+                    : 'Unable to crawl website subpages.',
+              });
+            }
+          })
+          .catch((err) => {
+            setCrawlState({
+              status: 'error',
+              pages: [],
+              discoveredLinks: [],
+              extractedText: '',
+              error:
+                err instanceof Error
+                  ? err.message
+                  : 'Network error while crawling website.',
+            });
+          });
+      }
+    } catch (err) {
+      pushToast({
+        title: 'Unable to save setup',
+        description:
+          err instanceof Error ? err.message : 'Please check your connection and try again.',
+        variant: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCrawlAndLoaderComplete = async (confirmed: ConfirmedOnboardingCrawl) => {
+    const payload = buildOnboardingPayload();
+    let domainHost = '';
+    if (normalizedWebsiteUrl) {
+      try {
+        domainHost = new URL(normalizedWebsiteUrl).hostname.replace(/^www\./i, '');
+      } catch {
+        domainHost = '';
+      }
+    }
+    const workspaceLabel = activeWorkspace?.name
+      ?.replace(/'s Workspace$/i, '')
+      .trim();
+    const businessLabel = domainHost || workspaceLabel || 'My Business';
+
+    if (user?.id) {
+      saveOnboardingDraft(user.id, {
+        uid: user.id,
+        workspaceId: activeWorkspace?.id || '',
+        createdAtMs: Date.now(),
+        referralSource: payload.referralSource,
+        companySize: payload.companySize,
+        websiteUrl: payload.websiteUrl,
+        otherSourceSummary: payload.otherSourceSummary,
+        agentRole: payload.agentRole,
+        instructions: payload.instructions,
+        techStack: payload.techStack,
+        deployChannels: payload.deployChannels,
+        businessName: businessLabel,
+        pageTitle: confirmed.pageTitle || crawlState.pageTitle,
+        crawlSuccess: crawlState.status === 'ready',
+        crawlError: crawlState.error,
+        discoveredLinks: crawlState.discoveredLinks,
+        selectedUrls: confirmed.selectedUrls,
+        excludedPaths: confirmed.excludedPaths,
+        crawledPages: confirmed.pages,
+        combinedExtractedText: confirmed.combinedExtractedText,
+      });
+    }
+
+    try {
+      await saveOnboardingProgress(payload, true);
+    } catch {
+      // Continue to pricing even if background save retries
+    }
+    router.replace('/pricing');
+  };
+
   const handleNext = async () => {
     setWebsiteError('');
     if (step === 3 && websiteDomain.trim()) {
@@ -160,6 +307,10 @@ export function OnboardingView() {
         setWebsiteError('Enter a valid domain such as www.example.com.');
         return;
       }
+
+      // Website entered on Step 3 -> Crawl pasted website & launch link selector + setup loaders
+      await startCrawlAndSetup();
+      return;
     }
 
     if (step < 6) {
@@ -167,112 +318,8 @@ export function OnboardingView() {
       return;
     }
 
-    // Final onboarding step (Step 6 -> persist + provision initial agent + show Full Preview Stage)
-    if (saving) return;
-    setSaving(true);
-    try {
-      const payload = {
-        referralSource,
-        companySize,
-        websiteUrl: normalizedWebsiteUrl,
-        otherSourceSummary: otherSourceSummary.trim(),
-        agentRole,
-        instructions: instructions.trim(),
-        techStack,
-        deployChannels,
-      };
-
-      await saveOnboardingProgress(payload, true);
-
-      // Provision starter agent & knowledge sources if workspace doesn't already have an agent
-      if (activeWorkspace && agents.length === 0) {
-        const domainHost = normalizedWebsiteUrl
-          ? new URL(normalizedWebsiteUrl).hostname.replace(/^www\./, '')
-          : '';
-        const businessLabel =
-          activeWorkspace.name?.replace(/'s Workspace$/i, '').trim() ||
-          domainHost ||
-          'My Business';
-        const defaultVoice = VOICE_OPTIONS[0];
-        const personality =
-          agentRole === 'Sales & Lead Gen'
-            ? 'Friendly'
-            : agentRole === 'Technical Specialist'
-              ? 'Professional'
-              : 'Professional';
-
-        const agentId = await addAgent({
-          name: `${businessLabel} AI Agent`,
-          businessName: businessLabel,
-          description: `${agentRole} assistant trained on ${domainHost || 'company knowledge'}.`,
-          personality,
-          customInstructions: instructions.trim(),
-          voiceId: defaultVoice.id,
-          voiceLabel: `${defaultVoice.name} · ${defaultVoice.gender} · ${defaultVoice.language}`,
-          language: defaultVoice.language,
-          status: 'Active',
-          websiteUrl: normalizedWebsiteUrl,
-          welcomeMessage: `Hi! Ask me anything about ${businessLabel}.`,
-          accentColor: '#171717',
-          widgetPosition: 'bottom-right',
-          widgetTheme: 'light',
-          launcherLabel: 'Talk with us',
-          leadCaptureEnabled: true,
-        });
-
-        if (normalizedWebsiteUrl) {
-          const parsed = new URL(normalizedWebsiteUrl);
-          const sourceId = await addWebsiteOrTextKnowledge({
-            agentId,
-            sourceType: 'website',
-            sourceName: parsed.hostname + (parsed.pathname === '/' ? '' : parsed.pathname),
-            sourceUrl: parsed.toString(),
-          });
-          if (sourceId) {
-            fetch('/api/kb/process', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                workspaceId: activeWorkspace.id,
-                sourceId,
-                action: 'crawl',
-                sourceUrl: parsed.toString(),
-              }),
-            })
-              .then(async (res) => {
-                const data = await res.json();
-                if (res.ok && data.extractedText) {
-                  await updateKnowledgeSource(sourceId, {
-                    content: data.extractedText,
-                    processingStatus: 'ready',
-                  });
-                }
-              })
-              .catch(() => {});
-          }
-        }
-
-        if (otherSourceSummary.trim()) {
-          await addWebsiteOrTextKnowledge({
-            agentId,
-            sourceType: 'text',
-            sourceName: 'Onboarding Notes & FAQs',
-            content: otherSourceSummary.trim(),
-          });
-        }
-      }
-
-      setCrawlingActive(true);
-    } catch (err) {
-      pushToast({
-        title: 'Unable to save setup',
-        description:
-          err instanceof Error ? err.message : 'Please check your connection and try again.',
-        variant: 'error',
-      });
-    } finally {
-      setSaving(false);
-    }
+    // Final onboarding step (Step 6)
+    await startCrawlAndSetup();
   };
 
   if (crawlingActive) {
@@ -280,10 +327,8 @@ export function OnboardingView() {
       <OnboardingCrawlProgress
         websiteUrl={normalizedWebsiteUrl}
         agentRole={agentRole}
-        onComplete={() => {
-          setCrawlingActive(false);
-          setPreviewReady(true);
-        }}
+        crawlState={crawlState}
+        onComplete={handleCrawlAndLoaderComplete}
       />
     );
   }
@@ -460,6 +505,12 @@ export function OnboardingView() {
                           onChange={(e) => {
                             setWebsiteDomain(e.target.value);
                             if (websiteError) setWebsiteError('');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleNext();
+                            }
                           }}
                           placeholder="www.example.com"
                           className="w-full bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-none"

@@ -368,7 +368,7 @@ export function HeroSection() {
                 Start free trial
               </Link>
               <Link
-                href="/docs/introduction/quickstart"
+                href="/enterprise"
                 className="inline-flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-border-subtle-v2 bg-bg-surface-raised-v2 bg-[image:linear-gradient(0deg,rgba(228,228,231,0)_50%,rgba(228,228,231,0.2)_100%)] px-5 py-3 text-[15.5px] font-medium text-black shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out hover:[@media(hover:hover)]:bg-bg-brand-subtler-v2 focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-bg-surface-raised-v2 disabled:pointer-events-none disabled:opacity-50 md:h-12 md:w-auto lg:text-desktop-body-m-medium"
               >
                 Get a demo

@@ -120,7 +120,7 @@ function SignupForm() {
     try {
       await signInWithGoogle();
       setSuccessMsg('Connected with Google. Preparing onboarding...');
-      pushToast({ title: 'Signed in with Google', variant: 'success' });
+      pushToast({ title: 'Signed in', variant: 'success' });
     } catch (err) {
       setErrors({
         form: err instanceof Error ? err.message : 'Google sign-up failed.',

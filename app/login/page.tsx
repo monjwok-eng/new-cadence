@@ -83,7 +83,7 @@ function LoginForm() {
     signInWithEmail(email, password)
       .then(() => {
         setSuccessMsg('Signed in. Loading your workspace...');
-        pushToast({ title: 'Welcome back', variant: 'success' });
+        pushToast({ title: 'Signed in', variant: 'success' });
       })
       .catch((err) => {
         setErrors({

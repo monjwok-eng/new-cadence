@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
 import { ChevronDown, X } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import { BrandMark } from '@/components/ui/brand-loader';
@@ -152,28 +151,20 @@ export function FloatingChatbotLauncher({
 
   const windowBottomOffset = bottomOffset + renderedIconPx + 14;
 
-  const bubbleIconSrc = cfg?.bubbleIconSrc?.trim() || cfg?.customIconSrc?.trim() || '';
+  const bubbleIconSrc =
+    cfg?.bubbleIconSrc?.trim() ||
+    cfg?.customIconSrc?.trim() ||
+    'https://backend.chatbase.co/storage/v1/object/public/chat-icons/321eb88c-aefe-4a8d-b954-86a1e0e31f21/sOPP2YnPFq7HwIOoWV3qt.gif';
 
   return (
     <>
-      <motion.div
-        initial={false}
-        animate={
-          open
-            ? { opacity: 1, y: 0, scale: 1, visibility: 'visible' as const }
-            : {
-                opacity: 0,
-                y: 12,
-                scale: 0.96,
-                transitionEnd: { visibility: 'hidden' as const },
-              }
-        }
-        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+      <div
         role="dialog"
         aria-label={`${agent.name} chatbot`}
         aria-hidden={!open}
         dir={rtl ? 'rtl' : 'ltr'}
         style={{
+          display: open ? 'flex' : 'none',
           bottom: isMobileViewport ? 0 : `${windowBottomOffset}px`,
           top: isMobileViewport ? 0 : undefined,
           [isLeft ? 'left' : 'right']: isMobileViewport ? 0 : `${horizontalOffset}px`,
@@ -190,12 +181,10 @@ export function FloatingChatbotLauncher({
             ? '100dvh'
             : `calc(100dvh - ${windowBottomOffset + 20}px)`,
         }}
-        className={`!m-0 fixed z-[100] flex flex-col overflow-hidden transition-[width,height] duration-200 max-sm:!inset-0 max-sm:!w-full max-sm:!h-dvh max-sm:!max-h-dvh max-sm:!rounded-none max-sm:!border-0 ${
+        className={`!m-0 fixed z-[100] flex-col overflow-hidden transition-[width,height] duration-150 max-sm:!inset-0 max-sm:!w-full max-sm:!h-dvh max-sm:!max-h-dvh max-sm:!rounded-none max-sm:!border-0 ${
           isMobileViewport
             ? 'rounded-none border-0'
             : 'rounded-2xl border shadow-[0_24px_56px_-12px_rgba(15,23,42,0.24)]'
-        } ${
-          open ? 'pointer-events-auto' : 'pointer-events-none'
         } ${
           isDark
             ? 'border-gray-800 bg-gray-900'
@@ -288,7 +277,7 @@ export function FloatingChatbotLauncher({
             },
           }}
         />
-      </motion.div>
+      </div>
 
       {/* Tooltip Bubble Above Launcher */}
       {!open && !hideTooltip && !tooltipDismissed && (
@@ -350,7 +339,6 @@ export function FloatingChatbotLauncher({
           onClick={() => setOpen((prev) => !prev)}
           aria-expanded={open}
           aria-label={open ? `Close ${agent.name}` : `Open ${agent.name}`}
-          title={open ? `Close ${agent.name}` : `Chat with ${agent.name}`}
           style={{
             bottom: `${bottomOffset}px`,
             [isLeft ? 'left' : 'right']: `${horizontalOffset}px`,

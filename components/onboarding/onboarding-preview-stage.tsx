@@ -1,18 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowRight,
-  Check,
+  ArrowLeft,
+  ArrowUp,
   ChevronRight,
-  Cpu,
+  FileText,
   Globe,
-  Sparkles,
-  ThumbsDown,
-  ThumbsUp,
-  User,
-  Webhook,
+  Layers,
+  Radio,
+  RotateCcw,
 } from 'lucide-react';
 import { BrandMark } from '@/components/ui/brand-loader';
 
@@ -32,372 +30,544 @@ interface OnboardingPreviewStageProps {
   onBackToEdit?: () => void;
 }
 
+interface ChatMessage {
+  id: string;
+  sender: 'user' | 'agent';
+  text: string;
+}
+
+function formatBrandDisplay(host: string): string {
+  const bare = host.replace(/^www\./i, '').split('/')[0] || '';
+  if (!bare) return 'Your Business';
+  const root = bare.split('.')[0] || bare;
+  return root.charAt(0).toUpperCase() + root.slice(1);
+}
+
+function getStarterPromptPair(
+  agentRole: string,
+  brandTitle: string,
+  cleanDomain: string,
+  hasWebsite: boolean
+): {
+  messages: ChatMessage[];
+  quickPrompts: string[];
+} {
+  const sourceLabel = hasWebsite ? cleanDomain : 'your knowledge base';
+
+  switch (agentRole) {
+    case 'Sales agent':
+      return {
+        messages: [
+          {
+            id: 'starter-user',
+            sender: 'user',
+            text: `Hi! Can you compare ${brandTitle}'s plans and show what's included?`,
+          },
+          {
+            id: 'starter-agent',
+            sender: 'agent',
+            text: `Welcome to ${brandTitle}. I'm trained on ${sourceLabel} to answer pricing questions, walk through features, and connect your team when you're ready.\n\nWhat are you looking to accomplish?`,
+          },
+        ],
+        quickPrompts: ['Compare plans & pricing', 'Book a walkthrough'],
+      };
+    case 'Lead capture':
+      return {
+        messages: [
+          {
+            id: 'starter-user',
+            sender: 'user',
+            text: `Hi! I'd like to learn more about working with ${brandTitle}.`,
+          },
+          {
+            id: 'starter-agent',
+            sender: 'agent',
+            text: `Hi there! I represent ${brandTitle}. I can answer questions using ${sourceLabel} and pass your inquiry straight to the right person.\n\nWhat project or goal can I help with?`,
+          },
+        ],
+        quickPrompts: ['Tell me what you offer', 'Request a follow-up'],
+      };
+    case 'Appointment booking':
+      return {
+        messages: [
+          {
+            id: 'starter-user',
+            sender: 'user',
+            text: `Hi! Can I schedule a session with the ${brandTitle} team?`,
+          },
+          {
+            id: 'starter-agent',
+            sender: 'agent',
+            text: `Of course. I can share availability, answer pre-booking questions from ${sourceLabel}, and confirm the right time slot for you.\n\nWhich day works best?`,
+          },
+        ],
+        quickPrompts: ['Check available times', 'What should I prepare?'],
+      };
+    case 'Customer support':
+    default:
+      return {
+        messages: [
+          {
+            id: 'starter-user',
+            sender: 'user',
+            text: `Hi! Can you help me get started with ${brandTitle}?`,
+          },
+          {
+            id: 'starter-agent',
+            sender: 'agent',
+            text: `Hello! I'm your ${brandTitle} AI assistant trained on ${sourceLabel}. I can resolve common questions, share setup guides, and escalate to a teammate whenever needed.\n\nHow can I help you today?`,
+          },
+        ],
+        quickPrompts: ['How do I get started?', 'Contact human support'],
+      };
+  }
+}
+
 export function OnboardingPreviewStage({
   step,
   isFullStage = false,
-  userName = 'Account Owner',
-  userEmail = 'you@company.com',
   companySize,
   websiteUrl,
   otherSourceSummary,
-  agentRole = 'Customer support',
+  agentRole,
   instructions,
   techStack = [],
   deployChannels = [],
   onContinueToPricing,
   onBackToEdit,
 }: OnboardingPreviewStageProps) {
-  const [liked, setLiked] = useState<'up' | 'down' | null>(null);
-
-  const cleanDomain = websiteUrl?.trim()
-    ? websiteUrl
+  const shouldReduceMotion = useReducedMotion();
+  const hasWebsite = Boolean(websiteUrl?.trim());
+  const cleanDomain = hasWebsite
+    ? websiteUrl!
         .trim()
         .replace(/^https?:\/\//i, '')
         .replace(/\/+$/, '')
     : 'yourwebsite.com';
 
-  const activeInstructions =
+  const brandName = cleanDomain.split('/')[0].replace(/^www\./i, '');
+  const brandTitle = hasWebsite ? formatBrandDisplay(brandName) : 'Your Business';
+  const roleLabel = agentRole?.trim() || 'Customer support';
+
+  const activeInstructionsSummary =
     instructions?.trim() ||
-    'Answer customer questions clearly and concisely. Stay polite and professional. Escalate billing or account issues to a human agent when unsure.';
+    (hasWebsite
+      ? `${brandTitle} AI Agent trained on ${cleanDomain} to guide visitors and handle ${roleLabel.toLowerCase()} inquiries.`
+      : 'Your AI Agent will use your website pages, help docs, and custom instructions to answer visitor questions accurately.');
 
-  const activeTechLabel =
-    techStack.length > 0 ? techStack.slice(0, 3).join(', ') : 'CRM & Actions API';
+  const starter = getStarterPromptPair(roleLabel, brandTitle, cleanDomain, hasWebsite);
 
-  const activeChannelLabel =
-    deployChannels.length > 0 ? deployChannels.slice(0, 2).join(' · ') : 'Chat Bubble · Voice';
+  const [customMessages, setCustomMessages] = useState<ChatMessage[]>([]);
+  const [inputValue, setInputValue] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const replyTimeoutRef = useRef<number | null>(null);
+  const messagesScrollRef = useRef<HTMLDivElement | null>(null);
+  const messageIdRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (replyTimeoutRef.current !== null) {
+        window.clearTimeout(replyTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const displayedMessages = [...starter.messages, ...customMessages];
+
+  useEffect(() => {
+    const el = messagesScrollRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [displayedMessages.length, isTyping]);
+
+  const sendTestPrompt = (rawText: string) => {
+    const text = rawText.trim();
+    if (!text || isTyping) return;
+
+    messageIdRef.current += 1;
+    const userMsg: ChatMessage = {
+      id: `user-${messageIdRef.current}`,
+      sender: 'user',
+      text,
+    };
+
+    setCustomMessages((prev) => [...prev, userMsg]);
+    setInputValue('');
+    setIsTyping(true);
+
+    if (replyTimeoutRef.current !== null) {
+      window.clearTimeout(replyTimeoutRef.current);
+    }
+
+    replyTimeoutRef.current = window.setTimeout(() => {
+      const notesClause = otherSourceSummary?.trim()
+        ? ' and your attached FAQ notes'
+        : '';
+      const stackClause =
+        techStack.length > 0
+          ? ` I can also trigger workflows connected to ${techStack.slice(0, 2).join(' and ')}.`
+          : '';
+      const channelClause =
+        deployChannels.length > 0
+          ? ` Ready for ${deployChannels.slice(0, 2).join(' & ')}.`
+          : '';
+
+      const replyText = hasWebsite
+        ? `Based on ${cleanDomain}${notesClause}, here's how ${brandTitle} handles "${text}": our ${roleLabel.toLowerCase()} workflow responds immediately with grounded answers.${stackClause}${channelClause}`
+        : `Here is how your ${roleLabel.toLowerCase()} agent would respond to "${text}" once trained on your knowledge base.${notesClause ? ' Your custom FAQ notes are already included.' : ''}${stackClause}`;
+
+      messageIdRef.current += 1;
+      setCustomMessages((prev) => [
+        ...prev,
+        {
+          id: `agent-${messageIdRef.current}`,
+          sender: 'agent',
+          text: replyText,
+        },
+      ]);
+      setIsTyping(false);
+    }, 650);
+  };
+
+  const handleStopTyping = () => {
+    if (replyTimeoutRef.current !== null) {
+      window.clearTimeout(replyTimeoutRef.current);
+      replyTimeoutRef.current = null;
+    }
+    setIsTyping(false);
+  };
+
+  const handleSendMessage = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    sendTestPrompt(inputValue);
+  };
+
+  const metadataParts = [
+    !isFullStage ? `Step ${Math.min(Math.max(step, 1), 6)} of 6` : 'Agent Blueprint',
+    roleLabel,
+    companySize || null,
+  ].filter(Boolean);
+
+  const highlightModelCard = step === 4;
+  const highlightSourcesCard = step === 3 || step === 5 || step === 6;
 
   return (
     <div
-      className={`relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-[#F5F5F4] ${
-        isFullStage ? 'min-h-screen w-full px-6 py-12' : 'h-full w-full px-6 py-10'
+      className={`relative flex flex-col justify-between overflow-y-auto bg-[#fafafa] font-sans text-neutral-900 antialiased ${
+        isFullStage
+          ? 'min-h-screen w-full p-4 sm:p-8 lg:p-12'
+          : 'h-full w-full px-6 py-6 xl:px-10 xl:py-8'
       }`}
     >
-      {/* Subtle Geometric Rotated-Diamond Backdrop Pattern */}
+      {/* Subtle architectural diamond lines */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.45]"
+        className="pointer-events-none absolute inset-0 overflow-hidden select-none"
       >
+        <div className="absolute top-[16%] left-[52%] -translate-x-1/2 -translate-y-1/2 opacity-[0.18]">
+          <div className="h-56 w-56 rotate-45 rounded-3xl border border-neutral-300" />
+          <div className="absolute -top-6 -left-6 h-68 w-68 rotate-45 rounded-3xl border border-neutral-300/60" />
+        </div>
+        <div className="absolute right-[10%] bottom-[16%] opacity-[0.14]">
+          <div className="h-44 w-44 rotate-45 rounded-3xl border border-neutral-300" />
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="relative z-10 flex w-full flex-1 items-center justify-center">
         <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 1px 1px, #d4d4d4 1px, transparent 0)',
-            backgroundSize: '28px 28px',
-          }}
-        />
-        <div className="absolute -top-16 -left-16 h-64 w-64 rotate-45 rounded-3xl border border-neutral-300/60 bg-white/30" />
-        <div className="absolute -bottom-20 -right-20 h-72 w-72 rotate-45 rounded-3xl border border-neutral-300/60 bg-white/30" />
-      </div>
-
-      {/* Top Bar when Full Stage */}
-      {isFullStage && (
-        <div className="fixed inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-5 sm:px-10">
-          <div className="flex items-center gap-2 text-neutral-900">
-            <BrandMark className="h-6 w-7 text-neutral-900" />
-            <span className="font-display text-lg font-bold tracking-tight">
-              Cadence
-            </span>
-          </div>
-          {onBackToEdit && (
-            <button
-              type="button"
-              onClick={onBackToEdit}
-              className="rounded-lg border border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50"
-            >
-              Back to setup
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Stage Heading (Full Stage) */}
-      {isFullStage && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
-          className="relative z-10 mb-8 text-center"
+          className={`flex w-full flex-col gap-4 ${
+            isFullStage ? 'max-w-[840px]' : 'max-w-[560px]'
+          }`}
         >
-          <p className="font-mono text-xs uppercase tracking-widest text-[#F94C1F]">
-            Workspace Provisioned
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl">
-            Your AI Agent blueprint is ready
-          </h1>
-          <p className="mt-1.5 text-sm text-neutral-500">
-            Trained on <span className="font-medium text-neutral-800">{cleanDomain}</span> ·{' '}
-            {agentRole} · {activeChannelLabel}
-          </p>
-        </motion.div>
-      )}
-
-      {/* Main 3-Column Visual Stage (Left Cards · Center Phone · Right Cards) */}
-      <div className="relative z-10 flex w-full max-w-[980px] items-center justify-center gap-6 xl:gap-10">
-        {/* Left Floating Stack */}
-        <div className="hidden w-[250px] shrink-0 flex-col gap-4 xl:flex">
-          {/* Card 1: Model & instructions */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.05 }}
-            className="rounded-2xl border border-neutral-200/90 bg-white p-4 shadow-[0_8px_28px_rgba(15,23,42,0.05)]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-neutral-100 text-neutral-800">
-                  <Sparkles className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-xs font-semibold text-neutral-900">
-                  Model &amp; instructions
-                </span>
-              </div>
-              <span className="rounded-[4px] bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
-                {agentRole}
+          {/* Live Agent Preview Header */}
+          <div className="flex items-center justify-between gap-3 px-0.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#171717] text-white shadow-2xs">
+                <BrandMark className="h-4 w-4 text-white" />
               </span>
-            </div>
-            <p className="mt-3 line-clamp-3 text-[11.5px] leading-relaxed text-neutral-500">
-              {activeInstructions}
-            </p>
-            <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-2.5 text-[11px] text-neutral-500">
-              <span className="flex items-center gap-1.5">
-                <Cpu className="h-3 w-3 text-neutral-400" />
-                Cadence Voice + Chat
-              </span>
-              <span className="font-mono text-[10px] text-neutral-400">Step {Math.min(step, 6)}/6</span>
-            </div>
-          </motion.div>
-
-          {/* Card 2: Sources */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.12 }}
-            className="rounded-2xl border border-neutral-200/90 bg-white p-4 shadow-[0_8px_28px_rgba(15,23,42,0.05)]"
-          >
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                <Globe className="h-3.5 w-3.5" />
-              </span>
-              <span className="text-xs font-semibold text-neutral-900">Sources</span>
-            </div>
-            <div className="mt-3 space-y-2">
-              <div className="flex items-center justify-between rounded-lg border border-neutral-100 bg-neutral-50/70 px-2.5 py-2">
-                <span className="truncate text-[11.5px] font-medium text-neutral-800">
-                  {cleanDomain}
-                </span>
-                <span className="ml-2 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
-                  <Check className="h-2.5 w-2.5" />
-                </span>
-              </div>
-              {otherSourceSummary?.trim() && (
-                <div className="flex items-center justify-between rounded-lg border border-neutral-100 bg-neutral-50/70 px-2.5 py-1.5">
-                  <span className="truncate text-[11px] text-neutral-600">
-                    Custom knowledge notes
-                  </span>
-                  <span className="text-[10px] font-medium text-emerald-700">Added</span>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Center Phone Mockup */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.4 }}
-          className="w-full max-w-[330px] rounded-[34px] border-[7px] border-[#171717] bg-white p-3.5 shadow-[0_24px_64px_rgba(15,23,42,0.14)]"
-        >
-          {/* Phone Notch */}
-          <div className="mx-auto mb-3 h-4 w-24 rounded-full bg-[#171717]" />
-
-          {/* Agent Header */}
-          <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#171717] text-white">
-                <BrandMark className="h-4 w-4" />
-              </div>
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-neutral-900">
-                  Cadence AI Agent
+                <p className="truncate text-sm font-semibold tracking-tight text-neutral-950">
+                  {hasWebsite ? `${brandTitle} AI Agent` : 'Live Agent Preview'}
                 </p>
-                <p className="truncate text-[10.5px] text-emerald-600">
-                  Online · {cleanDomain}
+                <p className="truncate text-xs text-neutral-500">
+                  {metadataParts.join(' · ')}
                 </p>
               </div>
             </div>
-            <span className="rounded-[4px] bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-neutral-600">
-              Live
-            </span>
+
+            {isFullStage && onBackToEdit && (
+              <button
+                type="button"
+                onClick={onBackToEdit}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 whitespace-nowrap"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to edit
+              </button>
+            )}
           </div>
 
-          {/* Chat Thread */}
-          <div className="my-4 space-y-3 text-[12px]">
-            <motion.div
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: 0.1 }}
-              className="max-w-[88%] rounded-2xl rounded-tl-xs bg-neutral-100 px-3.5 py-2.5 leading-relaxed text-neutral-800"
+          {/* Layout Container */}
+          <div
+            className={`flex w-full gap-4 ${
+              isFullStage ? 'flex-col lg:flex-row lg:items-stretch' : 'flex-col'
+            }`}
+          >
+            {/* Blueprint Config Summary */}
+            <div
+              className={`grid gap-3 ${
+                isFullStage
+                  ? 'w-full shrink-0 grid-cols-1 sm:grid-cols-2 lg:w-[320px] lg:grid-cols-1'
+                  : 'grid-cols-1 sm:grid-cols-2'
+              }`}
             >
-              Hi! Ask me anything about <span className="font-medium">{cleanDomain}</span> — or tap to speak live.
-            </motion.div>
+              {/* Card 1: Model & Instructions */}
+              <div
+                className={`rounded-xl border bg-white p-3.5 transition-colors ${
+                  highlightModelCard
+                    ? 'border-neutral-400 shadow-[0_2px_12px_rgba(0,0,0,0.03)]'
+                    : 'border-neutral-200/90'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-neutral-500">
+                    Model &amp; Instructions
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-800 whitespace-nowrap">
+                    <svg
+                      className="h-3.5 w-3.5 text-neutral-700"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polygon points="12 2 2 8.5 2 15.5 12 22 22 15.5 22 8.5 12 2" />
+                      <line x1="12" y1="22" x2="12" y2="15.5" />
+                      <polyline points="22 8.5 12 15.5 2 8.5" />
+                      <polyline points="2 15.5 12 8.5 22 15.5" />
+                      <line x1="12" y1="2" x2="12" y2="8.5" />
+                    </svg>
+                    GPT-4.1
+                  </span>
+                </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: 0.25 }}
-              className="ml-auto max-w-[84%] rounded-2xl rounded-tr-xs bg-[#171717] px-3.5 py-2.5 leading-relaxed text-white"
-            >
-              How quickly can our team launch on {cleanDomain}?
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: 0.4 }}
-              className="space-y-1.5"
-            >
-              <div className="max-w-[90%] rounded-2xl rounded-tl-xs bg-neutral-100 px-3.5 py-2.5 leading-relaxed text-neutral-800">
-                Your agent is indexed on your site and configured for{' '}
-                <span className="font-medium">{agentRole.toLowerCase()}</span>. Paste one line of embed code or connect{' '}
-                <span className="font-medium">{activeChannelLabel}</span>.
+                <AnimatePresence mode="wait">
+                  <motion.p
+                    key={activeInstructionsSummary.slice(0, 60)}
+                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                    transition={{ duration: 0.2 }}
+                    className="mt-2 line-clamp-3 text-xs leading-relaxed text-neutral-600"
+                  >
+                    {activeInstructionsSummary}
+                  </motion.p>
+                </AnimatePresence>
               </div>
 
-              <div className="flex items-center justify-between px-1 text-[10.5px] text-neutral-400">
-                <span>Just now</span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label="Helpful response"
-                    onClick={() => setLiked('up')}
-                    className={`rounded p-1 transition-colors ${
-                      liked === 'up'
-                        ? 'bg-emerald-50 text-emerald-600'
-                        : 'hover:bg-neutral-100 hover:text-neutral-700'
-                    }`}
-                  >
-                    <ThumbsUp className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Needs improvement"
-                    onClick={() => setLiked('down')}
-                    className={`rounded p-1 transition-colors ${
-                      liked === 'down'
-                        ? 'bg-rose-50 text-rose-600'
-                        : 'hover:bg-neutral-100 hover:text-neutral-700'
-                    }`}
-                  >
-                    <ThumbsDown className="h-3 w-3" />
-                  </button>
+              {/* Card 2: Sources, Stack & Channels */}
+              <div
+                className={`rounded-xl border bg-white p-3.5 transition-colors ${
+                  highlightSourcesCard
+                    ? 'border-neutral-400 shadow-[0_2px_12px_rgba(0,0,0,0.03)]'
+                    : 'border-neutral-200/90'
+                }`}
+              >
+                <span className="block text-[11px] font-medium text-neutral-500">
+                  Sources &amp; Setup
+                </span>
+
+                <div className="mt-2 space-y-2 text-xs">
+                  <div className="flex items-center gap-2 text-neutral-800">
+                    <Globe className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
+                    <span className="truncate font-medium">
+                      {hasWebsite ? cleanDomain : 'Website URL pending'}
+                    </span>
+                  </div>
+
+                  {otherSourceSummary?.trim() && (
+                    <div className="flex items-center gap-2 text-neutral-600">
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
+                      <span className="truncate">Custom FAQ notes included</span>
+                    </div>
+                  )}
+
+                  {techStack.length > 0 && (
+                    <div className="flex items-center gap-2 text-neutral-600">
+                      <Layers className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
+                      <span className="truncate">
+                        {techStack.slice(0, 3).join(' · ')}
+                        {techStack.length > 3 ? ` +${techStack.length - 3}` : ''}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2 text-neutral-600">
+                    <Radio className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
+                    <span className="truncate">
+                      {deployChannels.length > 0
+                        ? deployChannels.slice(0, 3).join(' · ')
+                        : 'Website chat widget'}
+                    </span>
+                  </div>
                 </div>
               </div>
+            </div>
+
+            {/* Interactive Live Chatbot Preview Card */}
+            <motion.div
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+              className={`flex flex-1 flex-col justify-between overflow-hidden rounded-2xl border border-neutral-200/90 bg-white shadow-[0_12px_32px_rgba(0,0,0,0.04)] ${
+                isFullStage ? 'min-h-[450px]' : 'min-h-[380px] max-h-[470px]'
+              }`}
+            >
+              {/* Widget Top Header */}
+              <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#171717] text-white">
+                    <BrandMark className="h-3.5 w-4 text-white" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-neutral-900">
+                      {brandTitle} Assistant
+                    </p>
+                    <p className="truncate text-[11px] text-neutral-500">
+                      {hasWebsite ? cleanDomain : roleLabel}
+                    </p>
+                  </div>
+                </div>
+
+                {customMessages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomMessages([])}
+                    title="Reset preview chat"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 whitespace-nowrap"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Reset
+                  </button>
+                )}
+              </div>
+
+              {/* Chat Thread */}
+              <div
+                ref={messagesScrollRef}
+                className="flex-1 space-y-3 overflow-y-auto px-4 py-4"
+              >
+                <AnimatePresence initial={false}>
+                  {displayedMessages.map((m) => (
+                    <motion.div
+                      key={m.id}
+                      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className={`flex ${
+                        m.sender === 'user' ? 'justify-end' : 'justify-start'
+                      }`}
+                    >
+                      <div
+                        className={`max-w-[85%] text-xs leading-relaxed ${
+                          m.sender === 'user'
+                            ? 'rounded-2xl rounded-br-xs bg-[#171717] px-3.5 py-2.5 text-white'
+                            : 'rounded-2xl rounded-bl-xs border border-neutral-200/80 bg-neutral-50/70 px-3.5 py-2.5 whitespace-pre-line text-neutral-800'
+                        }`}
+                      >
+                        {m.text}
+                      </div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+
+                {isTyping && (
+                  <div className="flex justify-start">
+                    <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-xs border border-neutral-200/80 bg-neutral-50/70 px-3.5 py-2.5">
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-400" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-400 [animation-delay:150ms]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-400 [animation-delay:300ms]" />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Starter Prompt Chips + Input Composer */}
+              <div className="border-t border-neutral-100 px-4 pt-2.5 pb-3">
+                {customMessages.length === 0 && (
+                  <div className="mb-2.5 flex flex-wrap gap-1.5">
+                    {starter.quickPrompts.map((prompt) => (
+                      <button
+                        key={prompt}
+                        type="button"
+                        onClick={() => sendTestPrompt(prompt)}
+                        className="cursor-pointer rounded-lg border border-neutral-200 bg-neutral-50/80 px-2.5 py-1 text-[11px] font-medium text-neutral-700 transition-colors hover:border-neutral-300 hover:bg-neutral-100 whitespace-nowrap"
+                      >
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <form onSubmit={handleSendMessage} className="relative flex items-center">
+                  <input
+                    type="text"
+                    value={inputValue}
+                    onChange={(e) => setInputValue(e.target.value)}
+                    placeholder={
+                      hasWebsite
+                        ? `Ask ${brandTitle} anything...`
+                        : 'Test your agent here...'
+                    }
+                    className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50/60 pr-11 pl-3.5 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white focus:ring-1 focus:ring-neutral-900 focus:outline-none"
+                  />
+                  {isTyping ? (
+                    <button
+                      type="button"
+                      onClick={handleStopTyping}
+                      aria-label="Stop response"
+                      title="Stop generating"
+                      className="absolute right-1.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#171717] text-white transition-opacity hover:opacity-90"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 rounded-[2px] bg-white"
+                      />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={!inputValue.trim()}
+                      aria-label="Send test message"
+                      className="absolute right-1.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#171717] text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-20"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </form>
+              </div>
             </motion.div>
           </div>
-
-          {/* Input Bar */}
-          <div className="flex items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[11.5px] text-neutral-400">
-            <span>Ask a question...</span>
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#171717] text-white">
-              <ArrowRight className="h-3 w-3" />
-            </span>
-          </div>
-        </motion.div>
-
-        {/* Right Floating Stack */}
-        <div className="hidden w-[250px] shrink-0 flex-col gap-4 xl:flex">
-          {/* Card 3: User information */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.16 }}
-            className="rounded-2xl border border-neutral-200/90 bg-white p-4 shadow-[0_8px_28px_rgba(15,23,42,0.05)]"
-          >
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-neutral-100 text-neutral-800">
-                <User className="h-3.5 w-3.5" />
-              </span>
-              <span className="text-xs font-semibold text-neutral-900">
-                User information
-              </span>
-            </div>
-            <div className="mt-3 space-y-2 text-[11.5px]">
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-400">Owner</span>
-                <span className="max-w-[140px] truncate font-medium text-neutral-800">
-                  {userName}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-400">Email</span>
-                <span className="max-w-[140px] truncate font-medium text-neutral-800">
-                  {userEmail}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-400">Team</span>
-                <span className="max-w-[140px] truncate font-medium text-neutral-800">
-                  {companySize || 'Configuring...'}
-                </span>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Card 4: Connecting to API / Tech Stack */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.22 }}
-            className="rounded-2xl border border-neutral-200/90 bg-white p-4 shadow-[0_8px_28px_rgba(15,23,42,0.05)]"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-                  <Webhook className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-xs font-semibold text-neutral-900">
-                  Connecting to API
-                </span>
-              </div>
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            </div>
-            <p className="mt-2.5 truncate text-[11.5px] text-neutral-500">
-              {activeTechLabel}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {(deployChannels.length > 0 ? deployChannels.slice(0, 3) : ['Chat Bubble', 'Voice']).map(
-                (channel) => (
-                  <span
-                    key={channel}
-                    className="rounded-[4px] border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10.5px] font-medium text-neutral-700"
-                  >
-                    {channel}
-                  </span>
-                )
-              )}
-            </div>
-          </motion.div>
         </div>
       </div>
 
-      {/* Floating Continue Button on Full Stage */}
-      {isFullStage && onContinueToPricing && (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: 0.2 }}
-          className="fixed right-6 bottom-6 z-30"
-        >
+      {/* Bottom Right Continue Button for Full Stage */}
+      {isFullStage && (
+        <div className="relative z-20 mx-auto flex w-full max-w-[840px] justify-end pt-3 pb-1">
           <button
             type="button"
             onClick={onContinueToPricing}
-            data-testid="preview-continue"
-            className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#171717] px-5 text-sm font-medium text-white shadow-lg transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-4 py-2 text-xs font-medium text-neutral-800 shadow-2xs transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
           >
             <span>Continue</span>
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-3.5 w-3.5 text-neutral-600" />
           </button>
-        </motion.div>
+        </div>
       )}
     </div>
   );

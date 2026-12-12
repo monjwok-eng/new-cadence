@@ -306,7 +306,7 @@ export function LandingNavbar({
                 Login
               </Link>
               <Link
-                href="/docs/introduction/quickstart"
+                href="/enterprise"
                 className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-[var(--nav-cta-border)] bg-[color:var(--nav-cta-bg)] bg-[image:var(--nav-cta-sheen)] px-4 py-2 text-desktop-body-s-medium text-black shadow-[var(--nav-cta-shadow)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-[color:var(--nav-cta-bg)] disabled:pointer-events-none disabled:opacity-50 hover:[@media(hover:hover)]:bg-[color:var(--nav-cta-hover-bg)] hover:[@media(hover:hover)]:text-black"
               >
                 Get a demo
@@ -519,7 +519,7 @@ export function LandingNavbar({
                 </Link>
                 <div className="grid grid-cols-2 gap-3">
                   <Link
-                    href="/docs/introduction/quickstart"
+                    href="/enterprise"
                     onClick={closeMobile}
                     className="flex h-12 items-center justify-center rounded-[10px] border border-gray-200 bg-white px-4 text-[15px] font-medium text-gray-900 shadow-2xs transition-colors hover:bg-gray-50 active:bg-gray-100"
                   >

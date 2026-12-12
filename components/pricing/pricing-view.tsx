@@ -18,13 +18,24 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
-import { BrandLoader } from '@/components/ui/brand-loader';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CookieConsentBanner } from '@/components/ui/cookie-consent-banner';
 import { LandingNavbar } from '@/components/landing/landing-navbar';
-import { BottomCtaSection } from '@/components/landing/bottom-cta-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
 import { BillingCycle, PlanTier } from '@/lib/types';
+import { VOICE_OPTIONS } from '@/lib/demo-data';
+import { ROLE_PRESETS } from '@/components/onboarding/onboarding-data';
+import {
+  clearOnboardingDraft,
+  getDisplayPlanName,
+  loadOnboardingDraft,
+  saveOnboardingDraft,
+} from '@/lib/onboarding-draft';
+import {
+  ChoosePlanStage,
+  OnboardingPlanSelectionInput,
+} from './choose-plan-stage';
+import { PublicPricingView } from './public-pricing-view';
 
 interface PricingTierConfig {
   id: PlanTier;
@@ -40,87 +51,63 @@ interface PricingTierConfig {
 const PRICING_TIERS: PricingTierConfig[] = [
   {
     id: 'Starter',
-    name: 'Starter',
-    audience: 'For early-stage websites',
-    monthlyPrice: '$49',
-    yearlyPrice: '$39',
-    unit: '/mo',
+    name: 'Hobby',
+    audience: '700 msg credits /m',
+    monthlyPrice: '$40',
+    yearlyPrice: '$32',
+    unit: '/m',
     limits: [
-      'Up to 3 voice chatbots',
-      '500 visitor voice chats/mo',
-      '2 websites with domain allowlists',
-      'Embeddable "Powered by Cadence" widget',
+      'Access to advanced models',
+      '2 members',
+      'Integrations & attachments',
+      'Basic analytics',
     ],
     featured: false,
   },
   {
-    id: 'Growth',
-    name: 'Growth',
-    audience: 'For scaling businesses',
-    monthlyPrice: '$199',
-    yearlyPrice: '$159',
-    unit: '/mo',
+    id: 'Basic',
+    name: 'Basic',
+    audience: '4,000 msg credits /m',
+    monthlyPrice: '$150',
+    yearlyPrice: '$120',
+    unit: '/m',
     limits: [
-      'Up to 15 voice chatbots',
-      '3,000 visitor voice chats/mo',
-      'Website URL crawling + PDF/DOCX uploads',
-      'Lead capture inbox & role governance',
+      'Access to frontier models',
+      'Unlimited members, no seat fees',
+      'Actions, Procedures & Widgets',
+      'Voice, Helpdesk & API access',
     ],
     featured: true,
   },
   {
-    id: 'Enterprise',
-    name: 'Enterprise',
-    audience: 'For multi-site organizations',
-    monthlyPrice: 'Custom',
-    yearlyPrice: 'Custom',
-    unit: '',
+    id: 'Business',
+    name: 'Business',
+    audience: '15,000 msg credits /m',
+    monthlyPrice: '$500',
+    yearlyPrice: '$400',
+    unit: '/m',
     limits: [
-      'Unlimited voice chatbots & domains',
-      'Custom CRM webhooks & SLA',
-      'Multi-workspace RBAC governance',
-      'Dedicated onboarding & security review',
+      'Everything in Basic, plus:',
+      'Advanced analytics',
+      'Sources suggestions',
+      'Tickets & Zendesk macros as sources',
     ],
     featured: false,
   },
-];
-
-const COMPARISON_ROWS = [
   {
-    feature: 'Voice & text chatbots',
-    starter: 'Up to 3',
-    growth: 'Up to 15',
-    enterprise: 'Unlimited',
-  },
-  {
-    feature: 'Visitor voice conversations / mo',
-    starter: '500',
-    growth: '3,000',
-    enterprise: 'Custom volume',
-  },
-  {
-    feature: 'Allowed website domains',
-    starter: '2 domains',
-    growth: '10 domains',
-    enterprise: 'Unlimited',
-  },
-  {
-    feature: 'Knowledge sources (URL + PDF / DOCX)',
-    starter: 'URLs + FAQs',
-    growth: 'Full auto-sync',
-    enterprise: 'Custom API + SSO',
-  },
-  {
-    feature: 'Lead capture inbox & transcript logs',
-    starter: 'Included',
-    growth: 'Included + export',
-    enterprise: 'Custom webhooks',
-  },
-  {
-    feature: 'Security & compliance',
-    starter: 'Domain allowlists',
-    growth: 'RBAC + audit logs',
-    enterprise: 'SOC 2, GDPR & HIPAA',
+    id: 'Enterprise',
+    name: 'Enterprise',
+    audience: 'Custom solutions',
+    monthlyPrice: "Let's talk",
+    yearlyPrice: "Let's talk",
+    unit: '',
+    limits: [
+      'Higher limits & flexible billing',
+      'Custom roles, SSO & audit logs',
+      'White-labeling & HIPAA-eligible',
+      'Priority support, CSM & SLAs',
+    ],
+    featured: false,
   },
 ];
 
@@ -136,15 +123,21 @@ export function PricingView() {
     teamMembers,
     apiKeys,
     calls,
+    addAgent,
+    addWebsiteOrTextKnowledge,
+    updateKnowledgeSource,
+    syncPublicWidgets,
     selectPricingPlan,
     openCookieSettings,
     pushToast,
   } = useApp();
 
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(
-    user?.billingCycle || 'yearly'
+    user?.billingCycle || (user && !user.planSelected ? 'monthly' : 'yearly')
   );
   const [selectingTier, setSelectingTier] = useState<PlanTier | null>(null);
+  const [onboardingBusyKey, setOnboardingBusyKey] = useState<string | null>(null);
+  const [onboardingRedirecting, setOnboardingRedirecting] = useState(false);
   const [quotaShare, setQuotaShare] = useState(50);
   const [savedQuotaShare, setSavedQuotaShare] = useState(50);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -183,6 +176,7 @@ export function PricingView() {
   const primaryApiKey = apiKeys[0]?.maskedKey || 'No API key generated yet';
   const currentPlanName: PlanTier =
     activeWorkspace?.planName || user?.selectedPlan || 'Starter';
+  const currentPlanLabel = getDisplayPlanName(currentPlanName);
   const effectiveBillingCycle: BillingCycle = user?.billingCycle || billingCycle;
   const subscriptionStatus = localCanceled
     ? 'canceled'
@@ -190,7 +184,13 @@ export function PricingView() {
 
   const chatbotsCount = agents.length;
   const maxChatbots =
-    currentPlanName === 'Enterprise' ? 50 : currentPlanName === 'Growth' ? 15 : 3;
+    currentPlanName === 'Enterprise'
+      ? 50
+      : currentPlanName === 'Business'
+        ? 25
+        : currentPlanName === 'Basic' || currentPlanName === 'Growth'
+          ? 15
+          : 3;
   const chatbotsPercent = Math.min(
     100,
     Math.round((chatbotsCount / Math.max(1, maxChatbots)) * 100)
@@ -203,9 +203,11 @@ export function PricingView() {
   const maxPages =
     currentPlanName === 'Enterprise'
       ? 100000
-      : currentPlanName === 'Growth'
-        ? 50000
-        : 10000;
+      : currentPlanName === 'Business'
+        ? 75000
+        : currentPlanName === 'Basic' || currentPlanName === 'Growth'
+          ? 50000
+          : 10000;
   const maxPagesLabel =
     maxPages >= 1000 ? `${Math.round(maxPages / 1000)}K` : String(maxPages);
   const pagesPercent = Math.min(
@@ -215,7 +217,13 @@ export function PricingView() {
 
   const membersCount = teamMembers.length || 1;
   const maxMembers =
-    currentPlanName === 'Enterprise' ? 50 : currentPlanName === 'Growth' ? 10 : 3;
+    currentPlanName === 'Enterprise' ||
+    currentPlanName === 'Business' ||
+    currentPlanName === 'Basic'
+      ? 50
+      : currentPlanName === 'Growth'
+        ? 10
+        : 2;
   const membersPercent = Math.min(
     100,
     Math.round((membersCount / Math.max(1, maxMembers)) * 100)
@@ -239,20 +247,303 @@ export function PricingView() {
     if (plan === 'Enterprise') {
       return { amount: 'Custom', unit: cycle === 'yearly' ? ' /year' : ' /month' };
     }
+    if (plan === 'Business') {
+      return cycle === 'yearly'
+        ? { amount: '$4,800.00', unit: ' /year (Inc. tax)' }
+        : { amount: '$500.00', unit: ' /month' };
+    }
+    if (plan === 'Basic') {
+      return cycle === 'yearly'
+        ? { amount: '$1,440.00', unit: ' /year (Inc. tax)' }
+        : { amount: '$150.00', unit: ' /month' };
+    }
     if (plan === 'Growth') {
       return cycle === 'yearly'
         ? { amount: '$1,908.00', unit: ' /year (Inc. tax)' }
         : { amount: '$199.00', unit: ' /month' };
     }
     return cycle === 'yearly'
-      ? { amount: '$468.00', unit: ' /year (Inc. tax)' }
-      : { amount: '$49.00', unit: ' /month' };
+      ? { amount: '$384.00', unit: ' /year (Inc. tax)' }
+      : { amount: '$40.00', unit: ' /month' };
   };
 
   const activePrice = getPlanPriceDisplay(currentPlanName, effectiveBillingCycle);
   const addonRate = effectiveBillingCycle === 'yearly' ? 468 : 49;
   const extraMsgRate = effectiveBillingCycle === 'yearly' ? 240 : 25;
   const rateSuffix = effectiveBillingCycle === 'yearly' ? '/yr' : '/mo';
+
+  const normalizeUrlForMatch = (raw: string): string => {
+    try {
+      const parsed = new URL(raw);
+      const cleanPath =
+        parsed.pathname.length > 1 && parsed.pathname.endsWith('/')
+          ? parsed.pathname.slice(0, -1)
+          : parsed.pathname || '/';
+      return `${parsed.origin}${cleanPath}${parsed.search}`.toLowerCase();
+    } catch {
+      return raw.trim().toLowerCase();
+    }
+  };
+
+  const provisionChatbotAfterPlanSelection = async (): Promise<string | null> => {
+    if (!user?.id) return null;
+
+    const draft = loadOnboardingDraft(user.id);
+    if (draft?.agentCreatedId) {
+      return draft.agentCreatedId;
+    }
+
+    // Avoid duplicating chatbots if workspace already has agents and no pending draft exists
+    if (!draft && agents.length > 0) {
+      return agents[0].id;
+    }
+
+    const websiteUrl = draft?.websiteUrl || user.onboardingData?.websiteUrl || '';
+    const otherSourceSummary =
+      draft?.otherSourceSummary || user.onboardingData?.otherSourceSummary || '';
+    const agentRole =
+      draft?.agentRole || user.onboardingData?.agentRole || ROLE_PRESETS[0].id;
+    const baseInstructions =
+      draft?.instructions ||
+      user.onboardingData?.instructions ||
+      ROLE_PRESETS[0].instructions;
+    const techStack = draft?.techStack || user.onboardingData?.techStack || [];
+    const deployChannels =
+      draft?.deployChannels || user.onboardingData?.deployChannels || [];
+    const companySize = draft?.companySize || user.onboardingData?.companySize || '';
+    const excludedPaths = draft?.excludedPaths || [];
+
+    let host = '';
+    if (websiteUrl) {
+      try {
+        host = new URL(websiteUrl).hostname.replace(/^www\./i, '');
+      } catch {
+        host = '';
+      }
+    }
+
+    const workspaceBaseName = activeWorkspace?.name
+      ?.replace(/'s Workspace$/i, '')
+      .trim();
+    const businessName =
+      (draft?.businessName || host || workspaceBaseName || 'My Business').slice(0, 120);
+    const agentName = (host ? `${host} AI Agent` : `${businessName} AI Agent`).slice(
+      0,
+      120
+    );
+
+    const extraContext = [
+      companySize ? `Company size: ${companySize}` : '',
+      agentRole ? `Primary role: ${agentRole}` : '',
+      techStack.length ? `Tech stack: ${techStack.join(', ')}` : '',
+      deployChannels.length ? `Target channels: ${deployChannels.join(', ')}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    const fullInstructions = (
+      extraContext ? `${baseInstructions}\n\n${extraContext}` : baseInstructions
+    ).slice(0, 5000);
+
+    const allowedDomains = host
+      ? Array.from(
+          new Set([host, host.startsWith('www.') ? host.slice(4) : `www.${host}`])
+        )
+      : [];
+
+    const defaultVoice = VOICE_OPTIONS[0];
+    const personality = agentRole === 'Customer support' ? 'Friendly' : 'Professional';
+
+    const agentId = await addAgent({
+      name: agentName,
+      businessName,
+      description: `${agentRole} voice and chat agent configured during onboarding.`,
+      personality,
+      customInstructions: fullInstructions,
+      voiceId: defaultVoice.id,
+      voiceLabel: `${defaultVoice.name} · ${defaultVoice.gender} · ${defaultVoice.language}`,
+      language: defaultVoice.language,
+      status: 'Active',
+      websiteUrl,
+      welcomeMessage: `Hi! Ask me anything about ${businessName}.`,
+      accentColor: '#2563eb',
+      widgetPosition: 'bottom-right',
+      widgetTheme: 'light',
+      launcherLabel: 'Talk with us',
+      leadCaptureEnabled: true,
+      allowedDomains,
+      ...(excludedPaths.length > 0
+        ? { widgetConfig: { excludedPaths: excludedPaths.slice(0, 12) } }
+        : {}),
+    });
+
+    if (draft) {
+      saveOnboardingDraft(user.id, {
+        ...draft,
+        agentCreatedId: agentId,
+      });
+    }
+
+    // Create knowledge base sources from selected crawled links & onboarding notes
+    const crawledPages = draft?.crawledPages || [];
+    const selectedUrls = draft?.selectedUrls || (websiteUrl ? [websiteUrl] : []);
+    const selectedKeySet = new Set(selectedUrls.map(normalizeUrlForMatch));
+    const crawledKeyMap = new Map<
+      string,
+      { url: string; title: string; markdown: string }
+    >();
+    for (const page of crawledPages) {
+      if (page.markdown?.trim()) {
+        crawledKeyMap.set(normalizeUrlForMatch(page.url), page);
+      }
+    }
+
+    let createdWebsiteSources = 0;
+    const savedKeys = new Set<string>();
+
+    // 1. Add already-crawled pages checked by the user
+    for (const page of crawledPages) {
+      const key = normalizeUrlForMatch(page.url);
+      if (selectedKeySet.size > 0 && !selectedKeySet.has(key)) continue;
+      if (savedKeys.has(key) || !page.markdown?.trim()) continue;
+      if (createdWebsiteSources >= 15) break;
+
+      savedKeys.add(key);
+      createdWebsiteSources += 1;
+      await addWebsiteOrTextKnowledge({
+        agentId,
+        sourceType: 'website',
+        sourceName: (page.title || host || page.url).slice(0, 180),
+        sourceUrl: page.url,
+        content: page.markdown.slice(0, 19500),
+        processingStatus: 'ready',
+      });
+    }
+
+    // 2. Fallback to combined extracted text if no individual page matched
+    if (
+      createdWebsiteSources === 0 &&
+      websiteUrl &&
+      draft?.combinedExtractedText?.trim()
+    ) {
+      savedKeys.add(normalizeUrlForMatch(websiteUrl));
+      createdWebsiteSources += 1;
+      await addWebsiteOrTextKnowledge({
+        agentId,
+        sourceType: 'website',
+        sourceName: (draft.pageTitle || host || websiteUrl).slice(0, 180),
+        sourceUrl: websiteUrl,
+        content: draft.combinedExtractedText.slice(0, 19500),
+        processingStatus: 'ready',
+      });
+    }
+
+    // 3. Scrape any extra checked URLs that weren't in the initial 15-page crawl batch
+    const unscrapedSelected = selectedUrls
+      .filter((u) => {
+        const k = normalizeUrlForMatch(u);
+        return !savedKeys.has(k) && !crawledKeyMap.has(k);
+      })
+      .slice(0, 5);
+
+    for (const extraUrl of unscrapedSelected) {
+      const cleanTitle = extraUrl.replace(/^https?:\/\//i, '').slice(0, 180);
+      const sourceId = await addWebsiteOrTextKnowledge({
+        agentId,
+        sourceType: 'website',
+        sourceName: cleanTitle || host || 'Website Page',
+        sourceUrl: extraUrl,
+        processingStatus: 'crawling',
+      });
+      if (sourceId) {
+        try {
+          const res = await fetch('/api/kb/process', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'crawl',
+              mode: 'single',
+              sourceUrl: extraUrl,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data?.success && typeof data?.extractedText === 'string' && data.extractedText.trim()) {
+            await updateKnowledgeSource(sourceId, {
+              sourceName:
+                typeof data.pageTitle === 'string' && data.pageTitle.trim()
+                  ? data.pageTitle.slice(0, 180)
+                  : cleanTitle,
+              content: data.extractedText.slice(0, 19500),
+              processingStatus: 'ready',
+            });
+          } else {
+            await updateKnowledgeSource(sourceId, { processingStatus: 'failed' });
+          }
+        } catch {
+          await updateKnowledgeSource(sourceId, { processingStatus: 'failed' }).catch(
+            () => {}
+          );
+        }
+      }
+    }
+
+    // 4. Add optional onboarding notes/FAQ text knowledge source
+    if (otherSourceSummary.trim()) {
+      await addWebsiteOrTextKnowledge({
+        agentId,
+        sourceType: 'text',
+        sourceName: 'Onboarding Notes & FAQs',
+        content: otherSourceSummary.trim().slice(0, 19500),
+        processingStatus: 'ready',
+      });
+    }
+
+    await syncPublicWidgets().catch(() => {});
+    return agentId;
+  };
+
+  const handleChooseOnboardingPlan = async (input: OnboardingPlanSelectionInput) => {
+    if (onboardingBusyKey || onboardingRedirecting) return;
+    setOnboardingBusyKey(input.actionKey);
+    try {
+      // Create chatbot + crawled knowledge base first while AppShell stays on /pricing
+      // so the pricing page is never unmounted mid-provisioning.
+      const targetPath = '/dashboard';
+      router.prefetch(targetPath);
+
+      setOnboardingRedirecting(true);
+      await selectPricingPlan({
+        planName: input.planName,
+        billingCycle,
+        subscriptionStatus: input.subscriptionStatus,
+        billingProvider: 'cadence-billing',
+        ...(input.enterpriseContact
+          ? { enterpriseContact: input.enterpriseContact }
+          : {}),
+      });
+
+      if (user?.id) {
+        clearOnboardingDraft(user.id);
+      }
+
+      const planLabel = getDisplayPlanName(input.planName);
+      pushToast({
+        title: `${planLabel} plan activated`,
+        description: 'Your chatbot and knowledge base are ready.',
+        variant: 'success',
+      });
+
+      router.replace(targetPath);
+    } catch (err) {
+      setOnboardingRedirecting(false);
+      setOnboardingBusyKey(null);
+      pushToast({
+        title: 'Could not complete setup',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'error',
+      });
+    }
+  };
 
   const handleSelectWorkspacePlan = async (
     tier: PricingTierConfig,
@@ -411,7 +702,7 @@ export function PricingView() {
   };
 
   if (!authReady) {
-    return <BrandLoader />;
+    return <div className="min-h-screen bg-[#fafafa]" />;
   }
 
   // Public Marketing Pricing Page for unauthenticated visitors (/pricing)
@@ -425,165 +716,11 @@ export function PricingView() {
           onCloseMobileMenu={() => setMobileMenuOpen(false)}
         />
 
-        <main>
-          {/* Pricing Hero & Plans Section */}
-          <section className="w-full bg-bg-surface-v2 border-b border-border-subtle-v2">
-            <div className="mx-auto max-w-[1240px] lg:border-x border-border-subtle-v2 bg-white px-6 py-14 sm:py-20 lg:px-20">
-              <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-                <div className="max-w-2xl">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-600">
-                    Transparent Plans
-                  </p>
-                  <h1 className="mt-3 text-balance font-display text-mobile-h1-medium text-gray-950 lg:text-[3rem] lg:leading-[1.06] lg:tracking-[-0.03em]">
-                    Start on Starter, scale as visitor conversations grow
-                  </h1>
-                  <p className="mt-4 text-base text-gray-600 leading-relaxed">
-                    Every Cadence workspace includes the 4-step Chatbot Builder, Website &amp; Docs Knowledge Base, Embed Studio, and Leads Inbox.
-                  </p>
-                </div>
-
-                {/* Billing Cycle Switcher */}
-                <div className="inline-flex items-center gap-1 self-start rounded-xl border border-gray-200 bg-gray-100 p-1">
-                  <button
-                    type="button"
-                    onClick={() => setBillingCycle('monthly')}
-                    className={`cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      billingCycle === 'monthly'
-                        ? 'bg-white text-blue-600 shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    Monthly
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillingCycle('yearly')}
-                    className={`cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      billingCycle === 'yearly'
-                        ? 'bg-white text-blue-600 shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    Yearly · Save 20%
-                  </button>
-                </div>
-              </div>
-
-              {/* 3-Column Pricing Grid */}
-              <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
-                {PRICING_TIERS.map((tier) => {
-                  const displayPrice =
-                    billingCycle === 'yearly' ? tier.yearlyPrice : tier.monthlyPrice;
-                  const ctaHref =
-                    tier.id === 'Enterprise'
-                      ? '/signup?plan=Enterprise'
-                      : `/signup?plan=${encodeURIComponent(tier.id)}`;
-
-                  return (
-                    <div
-                      key={tier.id}
-                      className={`flex flex-col justify-between rounded-2xl border p-8 transition-shadow ${
-                        tier.featured
-                          ? 'border-blue-600 bg-white shadow-[0_16px_40px_rgba(37,99,235,0.12)] ring-1 ring-blue-600/20'
-                          : 'border-gray-200 bg-white hover:shadow-sm'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs font-medium text-gray-500">{tier.audience}</p>
-                          {tier.featured && (
-                            <span className="text-xs font-semibold text-blue-600">
-                              Most Popular
-                            </span>
-                          )}
-                        </div>
-                        <h2 className="mt-2 font-display text-2xl font-bold text-gray-950">
-                          {tier.name}
-                        </h2>
-                        <div className="mt-6 flex items-baseline gap-1">
-                          <span className="font-display text-[42px] font-bold leading-none text-gray-950 tabular-nums">
-                            {displayPrice}
-                          </span>
-                          {tier.unit && (
-                            <span className="text-sm font-medium text-gray-500">
-                              {tier.unit}
-                            </span>
-                          )}
-                        </div>
-                        {tier.unit && billingCycle === 'yearly' && (
-                          <p className="mt-1.5 text-xs text-blue-600 font-medium">
-                            Billed annually
-                          </p>
-                        )}
-                        <ul className="mt-8 space-y-3.5 text-sm text-gray-700">
-                          {tier.limits.map((lim) => (
-                            <li key={lim} className="flex items-start gap-3">
-                              <Check className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-                              <span>{lim}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <Link
-                        href={ctaHref}
-                        className={`mt-10 block w-full rounded-xl px-5 py-3 text-center text-sm font-semibold transition-colors whitespace-nowrap ${
-                          tier.featured
-                            ? 'bg-blue-600 text-white shadow-xs hover:bg-blue-700'
-                            : 'border border-gray-200 bg-white text-gray-900 hover:bg-gray-50'
-                        }`}
-                      >
-                        {tier.id === 'Enterprise'
-                          ? 'Talk to sales'
-                          : `Get started with ${tier.name}`}
-                      </Link>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Plan Comparison Table */}
-              <div className="mt-16 overflow-hidden rounded-2xl border border-gray-200 bg-white">
-                <div className="border-b border-gray-200 bg-gray-50 px-6 py-4">
-                  <h2 className="font-display text-base font-bold text-gray-950">
-                    Compare workspace capabilities
-                  </h2>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-gray-200 text-xs text-gray-500">
-                      <tr>
-                        <th className="px-6 py-3.5 font-medium">Capability</th>
-                        <th className="px-6 py-3.5 font-medium">Starter</th>
-                        <th className="px-6 py-3.5 font-semibold text-blue-600">Growth</th>
-                        <th className="px-6 py-3.5 font-medium">Enterprise</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                      {COMPARISON_ROWS.map((row) => (
-                        <tr key={row.feature} className="hover:bg-gray-50/50">
-                          <td className="px-6 py-4 font-medium text-gray-900">
-                            {row.feature}
-                          </td>
-                          <td className="px-6 py-4 text-gray-600 tabular-nums">
-                            {row.starter}
-                          </td>
-                          <td className="px-6 py-4 font-medium text-gray-900 tabular-nums">
-                            {row.growth}
-                          </td>
-                          <td className="px-6 py-4 text-gray-600 tabular-nums">
-                            {row.enterprise}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <BottomCtaSection />
+        <main className="isolate flex min-h-screen flex-col">
+          <PublicPricingView
+            billingCycle={billingCycle}
+            onChangeBillingCycle={setBillingCycle}
+          />
         </main>
 
         <LandingFooter onOpenCookieSettings={openCookieSettings} />
@@ -592,13 +729,38 @@ export function PricingView() {
     );
   }
 
+  // Post-onboarding "Choose your plan" stage before workspace chatbot creation
+  if ((user && !user.planSelected) || onboardingRedirecting) {
+    const planStage = (
+      <ChoosePlanStage
+        billingCycle={billingCycle}
+        onChangeBillingCycle={setBillingCycle}
+        busyActionKey={onboardingBusyKey}
+        defaultCompanyName={
+          activeWorkspace?.name?.replace(/'s Workspace$/i, '').trim() || ''
+        }
+        onSelectPlan={handleChooseOnboardingPlan}
+      />
+    );
+
+    if (onboardingRedirecting) {
+      return (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#fafafa]">
+          {planStage}
+        </div>
+      );
+    }
+
+    return planStage;
+  }
+
   const billingHistoryRows = [
     {
       id: 'txn_01m8nsgpcpsppe3f0m882d00yt',
       amount: subscriptionStatus === 'trialing' ? '$0.00' : activePrice.amount,
       method: `${paymentCard.brand} ${paymentCard.last4}`,
       datePaid: 'Nov 30, 2026',
-      product: currentPlanName,
+      product: currentPlanLabel,
       cycle: effectiveBillingCycle,
       paymentStatus: 'Completed',
       subscriptionStatus:
@@ -715,7 +877,7 @@ export function PricingView() {
               <div className="p-6">
                 <div className="flex items-center gap-2">
                   <p className="text-lg font-semibold text-gray-900">
-                    {currentPlanName}
+                    {currentPlanLabel}
                   </p>
                   {subscriptionStatus === 'canceled' ? (
                     <span className="bg-red-50 text-xs font-semibold text-red-600 ring-1 ring-inset ring-red-200 rounded-md px-2 py-1">
@@ -1592,7 +1754,7 @@ export function PricingView() {
           aria-modal="true"
           aria-labelledby="change-plan-title"
         >
-          <div className="relative w-full max-w-4xl overflow-hidden rounded-2xl bg-white p-6 shadow-xl sm:p-8">
+          <div className="relative w-full max-w-5xl overflow-hidden rounded-2xl bg-white p-6 shadow-xl sm:p-8">
             <button
               type="button"
               onClick={() => setChangePlanOpen(false)}
@@ -1641,7 +1803,7 @@ export function PricingView() {
               </div>
             </div>
 
-            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
               {PRICING_TIERS.map((tier) => {
                 const isCurrent =
                   currentPlanName === tier.id &&

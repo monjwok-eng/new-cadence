@@ -835,6 +835,11 @@ export function ChatbotPanel({
     setStreamingMessageId(null);
   };
 
+  const handleStopGeneration = () => {
+    stopActiveStream();
+    setSending(false);
+  };
+
   useEffect(() => {
     return () => {
       stopActiveStream();
@@ -3950,7 +3955,24 @@ export function ChatbotPanel({
                         </svg>
                       </button>
 
-                      {inputValue.trim().length > 0 || attachedFiles.length > 0 ? (
+                      {sending ? (
+                        <button
+                          type="button"
+                          onClick={handleStopGeneration}
+                          aria-label="Stop response"
+                          title="Stop generating"
+                          style={{
+                            backgroundColor: primaryColor,
+                            color: textColor,
+                          }}
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full p-1.5 shadow-none transition duration-200 hover:opacity-90"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-2.5 w-2.5 rounded-[2px] bg-white"
+                          />
+                        </button>
+                      ) : inputValue.trim().length > 0 || attachedFiles.length > 0 ? (
                         <button
                           type="submit"
                           disabled={!canSend}
