@@ -348,9 +348,25 @@ export async function POST(req: NextRequest) {
     }
 
     const userMessage = rawText.slice(0, 2000);
-    const threadOrSpace =
-      messageObj?.thread?.name || spaceObj?.name || `dm_${Date.now()}`;
-    const sessionId = sanitizeFirestoreSessionId(threadOrSpace);
+    const extractedSpaceName =
+      (typeof spaceObj?.name === 'string' && spaceObj.name.trim()) ||
+      (typeof messageObj?.thread?.name === 'string' &&
+        messageObj.thread.name.match(/^(spaces\/[^/]+)/)?.[1]) ||
+      (typeof messageObj?.name === 'string' &&
+        messageObj.name.match(/^(spaces\/[^/]+)/)?.[1]) ||
+      '';
+    const senderFallback =
+      (typeof messageObj?.sender?.name === 'string' &&
+        messageObj.sender.name.trim()) ||
+      (typeof body.chat?.user?.name === 'string' &&
+        body.chat.user.name.trim()) ||
+      '';
+    const conversationKey = extractedSpaceName
+      ? `${extractedSpaceName}_${widget.id.slice(-12)}`
+      : senderFallback
+        ? `${senderFallback}_${widget.id.slice(-12)}`
+        : messageObj?.thread?.name || `dm_${Date.now()}`;
+    const sessionId = sanitizeFirestoreSessionId(conversationKey);
 
     const bookingEnabled = Boolean(
       widget.widgetConfig?.leadCollection?.bookingEnabled
