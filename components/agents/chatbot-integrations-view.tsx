@@ -328,12 +328,12 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     inputType: 'text',
     inputMode: 'numeric',
     helperText:
-      'The number of the Google Cloud project your Chat app belongs to: Google Cloud console, project settings. We use it to check that messages really come from Google Chat.',
+      'The number of the Google Cloud project your Chat app belongs to: Google Cloud console -> Project settings. Cadence verifies every incoming Google Chat request against this project number.',
     docsHref: '/docs/guides/embed-sdk',
     tutorialSteps: [
-      'Open Google Cloud Console, select your project, and enable the Google Chat API.',
-      'Copy the numeric Project Number from Project Settings and paste it into the field above.',
-      'Set your Chat app endpoint to point to your Cadence Chatbot ID so workspace messages route cleanly.',
+      'Open Google Cloud Console, enable the Google Chat API, and open its Configuration tab.',
+      'Copy your numeric Project Number from Project Settings, paste it into the field below, and click Connect.',
+      'Copy the HTTP endpoint URL that appears after connecting, paste it under Connection settings → HTTP endpoint URL in Google Cloud Console, and select "Use a common HTTP endpoint URL for all triggers".',
     ],
   },
   {
@@ -571,11 +571,28 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
     [integrations, agent.id]
   );
 
+  const googleChatDoc = useMemo(
+    () =>
+      integrations.find(
+        (item) => item.agentId === agent.id && item.provider === 'google-chat'
+      ),
+    [integrations, agent.id]
+  );
+
+  const googleChatEndpointUrl = useMemo(() => {
+    const appOrigin =
+      process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
+      'https://new-cadence-gamma.vercel.app';
+    return `${appOrigin}/api/webhooks/google-chat?agentId=${encodeURIComponent(agent.id)}`;
+  }, [agent.id]);
+
   const [activeIntegration, setActiveIntegration] =
     useState<IntegrationDefinition | null>(null);
   const [configValue, setConfigValue] = useState('');
   const [showTutorial, setShowTutorial] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [copiedGoogleEndpoint, setCopiedGoogleEndpoint] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Calendly OAuth & live API states
   const [oauthPending, setOauthPending] = useState(false);
@@ -866,6 +883,12 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
       );
       return hasOAuthDoc || hasWidgetBooking;
     }
+    if (integration.id === 'google-chat') {
+      return Boolean(
+        agent.widgetConfig?.googleChatProjectNumber?.trim() ||
+          (googleChatDoc?.status === 'connected' && googleChatDoc.configValue?.trim())
+      );
+    }
     return Boolean(connectedMap[integration.id]);
   };
 
@@ -875,6 +898,13 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
         calendlyDoc?.schedulingUrl?.trim() ||
         agent.widgetConfig?.leadCollection?.bookingLink?.trim() ||
         connectedMap['calendly']?.value ||
+        ''
+      );
+    }
+    if (integration.id === 'google-chat') {
+      return (
+        agent.widgetConfig?.googleChatProjectNumber?.trim() ||
+        googleChatDoc?.configValue?.trim() ||
         ''
       );
     }
@@ -896,6 +926,8 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
     setShowTutorial(false);
     setOauthPending(false);
     setOauthError(null);
+    setFormError(null);
+    setCopiedGoogleEndpoint(false);
     setBlockedAuthUrl(null);
     setCalendlySetupNotice(null);
     setShowManualCalendly(false);
@@ -1190,8 +1222,20 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
     const trimmed = configValue.trim();
     if (!trimmed) return;
 
+    setFormError(null);
     const finalValue =
       activeIntegration.id === 'calendly' ? normalizeBookingUrl(trimmed) : trimmed;
+
+    if (activeIntegration.id === 'google-chat' && !/^\d{6,20}$/.test(finalValue)) {
+      const msg = 'Enter a valid numeric Google Cloud project number (6–20 digits).';
+      setFormError(msg);
+      pushToast({
+        title: 'Invalid Google Cloud project number',
+        description: msg,
+        variant: 'error',
+      });
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -1202,6 +1246,19 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
           provider: 'calendly',
           status: 'connected',
           schedulingUrl: finalValue,
+          configValue: finalValue,
+        });
+      } else if (activeIntegration.id === 'google-chat') {
+        await updateAgent(agent.id, {
+          widgetConfig: {
+            ...(agent.widgetConfig || {}),
+            googleChatProjectNumber: finalValue,
+          },
+        });
+        await upsertAgentIntegration({
+          agentId: agent.id,
+          provider: 'google-chat',
+          status: 'connected',
           configValue: finalValue,
         });
       }
@@ -1219,14 +1276,23 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
         description:
           activeIntegration.id === 'calendly'
             ? `Visitors can now book appointments with ${agent.name}.`
-            : `${agent.name} is now linked to ${finalValue}.`,
+            : activeIntegration.id === 'google-chat'
+              ? `${agent.name} is ready to reply in Google Chat for project ${finalValue}.`
+              : `${agent.name} is now linked to ${finalValue}.`,
         variant: 'success',
       });
-      setActiveIntegration(null);
-    } catch {
+      if (activeIntegration.id !== 'google-chat') {
+        setActiveIntegration(null);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message.includes('Google Cloud project number')
+          ? err.message
+          : 'Please check your input and try again.';
+      setFormError(msg);
       pushToast({
         title: `Failed to connect ${activeIntegration.name}`,
-        description: 'Please check your input and try again.',
+        description: msg,
         variant: 'error',
       });
     } finally {
@@ -1237,11 +1303,21 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
   const handleDisconnectIntegration = async () => {
     if (!activeIntegration || isSaving) return;
     setIsSaving(true);
+    setFormError(null);
     try {
       if (activeIntegration.id === 'calendly') {
         await syncAgentBookingLink(false, '');
         if (calendlyDoc?.id) {
           await deleteAgentIntegration(calendlyDoc.id);
+        }
+      } else if (activeIntegration.id === 'google-chat') {
+        const nextWidgetConfig = { ...(agent.widgetConfig || {}) };
+        delete nextWidgetConfig.googleChatProjectNumber;
+        await updateAgent(agent.id, {
+          widgetConfig: nextWidgetConfig,
+        });
+        if (googleChatDoc?.id) {
+          await deleteAgentIntegration(googleChatDoc.id);
         }
       }
 
@@ -1274,6 +1350,20 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
       pushToast({
         title: 'Unable to copy',
         description: 'Copy the URL manually.',
+        variant: 'error',
+      });
+    }
+  };
+
+  const handleCopyGoogleEndpoint = async () => {
+    try {
+      await navigator.clipboard.writeText(googleChatEndpointUrl);
+      setCopiedGoogleEndpoint(true);
+      setTimeout(() => setCopiedGoogleEndpoint(false), 1800);
+    } catch {
+      pushToast({
+        title: 'Unable to copy',
+        description: 'Copy the HTTP endpoint URL manually.',
         variant: 'error',
       });
     }
@@ -1835,47 +1925,91 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
                 </div>
               ) : (
                 <form onSubmit={handleSaveIntegration} className="space-y-5">
-                  <div>
-                    <label
-                      htmlFor="integration-config-input"
-                      className="mb-1.5 block text-sm font-medium text-gray-700"
-                    >
-                      {activeIntegration.fieldLabel}
-                      <span className="ml-1 text-red-500">*</span>
-                    </label>
-                    <input
-                      id="integration-config-input"
-                      type={activeIntegration.inputType || 'text'}
-                      inputMode={activeIntegration.inputMode}
-                      required
-                      value={configValue}
-                      onChange={(e) => setConfigValue(e.target.value)}
-                      placeholder={activeIntegration.fieldPlaceholder}
-                      className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
-                    />
-                    <p className="mt-1.5 text-xs leading-relaxed text-gray-500">
-                      {activeIntegration.helperText}
-                    </p>
-                  </div>
+                  {formError && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                      {formError}
+                    </div>
+                  )}
 
-                  <button
-                    type="submit"
-                    disabled={isSaving}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-600 ring-1 ring-inset ring-emerald-200 transition-all duration-150 hover:bg-emerald-600 hover:text-white hover:ring-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {activeConnected ? (
-                      <CheckCircle2 className="h-4 w-4" aria-hidden={true} />
-                    ) : (
-                      <Plus className="h-4 w-4" aria-hidden={true} />
-                    )}
-                    <span>
-                      {isSaving
-                        ? 'Saving...'
-                        : activeConnected
-                          ? 'Save Changes'
-                          : 'Connect'}
-                    </span>
-                  </button>
+                  {activeIntegration.id === 'google-chat' && activeConnected ? (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 text-left">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-gray-800">
+                          HTTP endpoint URL
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleCopyGoogleEndpoint}
+                          className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-700 ring-1 ring-gray-200 hover:bg-gray-50"
+                        >
+                          {copiedGoogleEndpoint ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-600" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              <span>Copy URL</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <p className="mt-1.5 break-all rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 font-mono text-[11px] text-gray-800">
+                        {googleChatEndpointUrl}
+                      </p>
+                      <p className="mt-1.5 text-[11px] leading-relaxed text-gray-600">
+                        Paste this into Google Cloud Console under Connection settings → HTTP endpoint URL (and use a common HTTP endpoint URL for all triggers).
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <div>
+                        <label
+                          htmlFor="integration-config-input"
+                          className="mb-1.5 block text-sm font-medium text-gray-700"
+                        >
+                          {activeIntegration.fieldLabel}
+                          <span className="ml-1 text-red-500">*</span>
+                        </label>
+                        <input
+                          id="integration-config-input"
+                          type={activeIntegration.inputType || 'text'}
+                          inputMode={activeIntegration.inputMode}
+                          required
+                          value={configValue}
+                          onChange={(e) => {
+                            setConfigValue(e.target.value);
+                            if (formError) setFormError(null);
+                          }}
+                          placeholder={activeIntegration.fieldPlaceholder}
+                          className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                        />
+                        <p className="mt-1.5 text-xs leading-relaxed text-gray-500">
+                          {activeIntegration.helperText}
+                        </p>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isSaving}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-600 ring-1 ring-inset ring-emerald-200 transition-all duration-150 hover:bg-emerald-600 hover:text-white hover:ring-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {activeConnected ? (
+                          <CheckCircle2 className="h-4 w-4" aria-hidden={true} />
+                        ) : (
+                          <Plus className="h-4 w-4" aria-hidden={true} />
+                        )}
+                        <span>
+                          {isSaving
+                            ? 'Saving...'
+                            : activeConnected
+                              ? 'Save Changes'
+                              : 'Connect'}
+                        </span>
+                      </button>
+                    </>
+                  )}
 
                   {(activeConnected || activeIntegration.billingHref) && (
                     <div className="flex items-center justify-between gap-3 pt-0.5">
@@ -1892,13 +2026,23 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
                         <span />
                       )}
 
-                      {activeIntegration.billingHref && (
-                        <Link
-                          href={activeIntegration.billingHref}
-                          className="text-xs font-medium text-blue-600 hover:underline"
+                      {activeIntegration.id === 'google-chat' && activeConnected ? (
+                        <button
+                          type="button"
+                          onClick={() => setActiveIntegration(null)}
+                          className="rounded-lg bg-gray-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-gray-800"
                         >
-                          View plan options
-                        </Link>
+                          Done
+                        </button>
+                      ) : (
+                        activeIntegration.billingHref && (
+                          <Link
+                            href={activeIntegration.billingHref}
+                            className="text-xs font-medium text-blue-600 hover:underline"
+                          >
+                            View plan options
+                          </Link>
+                        )
                       )}
                     </div>
                   )}

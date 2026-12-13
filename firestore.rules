@@ -492,6 +492,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidGoogleProjectNumber(val) {
+      return val is string && val.size() >= 6 && val.size() <= 20 && val.matches('^[0-9]{6,20}$');
+    }
+
+    function isValidPublicGoogleChatApp(data, projectNumber) {
+      return data.keys().hasAll(['id', 'projectNumber', 'agentId', 'workspaceId', 'workspaceOwnerId', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'projectNumber', 'agentId', 'workspaceId', 'workspaceOwnerId', 'status', 'updatedAt'])
+        && data.id == projectNumber
+        && data.projectNumber == projectNumber
+        && isValidGoogleProjectNumber(projectNumber)
+        && isValidId(data.agentId)
+        && isValidId(data.workspaceId)
+        && isValidId(data.workspaceOwnerId)
+        && data.status in ['connected', 'disconnected']
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
     match /users/{userId} {
       allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
@@ -1033,6 +1050,33 @@ service cloud.firestore {
           )
         );
       allow delete: if isVerified() && isValidId(feedbackId) && isWorkspaceMember(existing().workspaceId);
+    }
+
+    // --- Public Google Chat Project Number -> Chatbot Routing Projection (Zero PII) ---
+    match /public_google_chat_apps/{projectNumber} {
+      allow list: if false;
+      allow get: if isValidId(projectNumber) && isValidGoogleProjectNumber(projectNumber) && (
+        existing().status == 'connected' ||
+        (isVerified() && isWorkspaceMember(existing().workspaceId))
+      );
+      allow create: if isVerified() && isValidId(projectNumber)
+        && isValidPublicGoogleChatApp(incoming(), projectNumber)
+        && isWorkspaceMember(incoming().workspaceId)
+        && incoming().workspaceOwnerId == getWorkspace(incoming().workspaceId).ownerId
+        && exists(/databases/$(database)/documents/workspaces/$(incoming().workspaceId)/voice_agents/$(incoming().agentId))
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(projectNumber)
+        && isValidPublicGoogleChatApp(incoming(), projectNumber)
+        && isWorkspaceMember(existing().workspaceId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['agentId', 'status', 'updatedAt'])
+        && incoming().id == existing().id
+        && incoming().projectNumber == existing().projectNumber
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().workspaceOwnerId == existing().workspaceOwnerId
+        && exists(/databases/$(database)/documents/workspaces/$(existing().workspaceId)/voice_agents/$(incoming().agentId))
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerified() && isValidId(projectNumber)
+        && isWorkspaceMember(existing().workspaceId);
     }
   }
 }

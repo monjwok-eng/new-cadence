@@ -487,6 +487,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     }
     root.appendChild(button);
     whenDomReady(function () {
+      if (document.getElementById(root.id)) return;
       document.body.appendChild(root);
     });
 

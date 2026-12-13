@@ -22,12 +22,20 @@ export async function GET(
   var baseOrigin = ${JSON.stringify(origin)};
   var hideBubble = ${JSON.stringify(hideBubble)};
 
+  window.$cadence = window.$cadence || [];
   window.__cadenceWidgetsLoaded = window.__cadenceWidgetsLoaded || {};
-  if (window.__cadenceWidgetsLoaded[agentId]) return;
-  window.__cadenceWidgetsLoaded[agentId] = true;
-
+  window.__cadenceWidgetConfigs = window.__cadenceWidgetConfigs || {};
   var hostName = window.location.hostname || '';
   var pageUrl = window.location.href || '';
+
+  if (window.__cadenceWidgetsLoaded[agentId]) {
+    if (window.__cadenceWidgetConfigs[agentId]) {
+      renderInlineContainers(window.__cadenceWidgetConfigs[agentId], baseOrigin, hostName, pageUrl);
+    }
+    return;
+  }
+  window.__cadenceWidgetsLoaded[agentId] = true;
+
   var configUrl = baseOrigin + '/api/widget/' + encodeURIComponent(agentId) + '/config?host=' + encodeURIComponent(hostName);
 
   fetch(configUrl, { method: 'GET', mode: 'cors' })
@@ -37,6 +45,7 @@ export async function GET(
     })
     .then(function (data) {
       if (!data || !data.widget) return;
+      window.__cadenceWidgetConfigs[agentId] = data.widget;
       renderInlineContainers(data.widget, baseOrigin, hostName, pageUrl);
       if (!hideBubble) {
         renderFloatingWidget(data.widget, baseOrigin, hostName, pageUrl);

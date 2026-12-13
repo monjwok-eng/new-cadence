@@ -2084,27 +2084,6 @@ export function ChatbotSettingsView({
                         )}
                       </div>
                     </div>
-                    <div>
-                      <span className="block text-sm font-medium leading-6 text-gray-900">Chat Bubble Icon</span>
-                      <div className="flex flex-wrap items-center gap-3 mt-2">
-                        <div
-                          className={`h-12 w-12 overflow-hidden shadow-sm ${
-                            iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-xl'
-                          }`}
-                        >
-                          <img
-                            src="https://backend.chatbase.co/storage/v1/object/public/chat-icons/321eb88c-aefe-4a8d-b954-86a1e0e31f21/sOPP2YnPFq7HwIOoWV3qt.gif"
-                            alt="Chatbase AI Agent"
-                            style={{
-                              width: '100%',
-                              height: '100%',
-                              borderRadius: 'inherit',
-                            }}
-                            className="block object-cover"
-                          />
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 </div>
 

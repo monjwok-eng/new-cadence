@@ -1126,7 +1126,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
   const dashboardEmbedCode = useMemo(() => {
     const id = agent?.id || agentId;
-    return `<script type="text/javascript">window.$cadence=[];(function(){var d=document,s=d.createElement("script");s.src="${appOrigin}/widget/${id}.js";s.async=true;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
+    return `<script src="${appOrigin}/widget/${id}.js" async></script>`;
   }, [agent?.id, agentId, appOrigin]);
 
   const handleCopyDashboardValue = async (key: 'id' | 'embed', text: string) => {
@@ -2964,7 +2964,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 Embed Code
                               </h3>
                               <p className="mt-1 text-sm font-normal text-blue-700">
-                                Copy this code and paste it in your website&apos;s HTML to embed your chatbot.
+                                Copy this universal snippet and paste it into your HTML, React, or Next.js site to embed your chatbot.
                               </p>
                               <div className="mt-4">
                                 <div className="relative max-w-2xl rounded-lg bg-blue-100 p-3">

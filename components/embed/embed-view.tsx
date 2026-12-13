@@ -14,8 +14,12 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VoiceAgent } from '@/lib/types';
 
+type EmbedFormat = 'html' | 'nextjs' | 'react';
+
 type PlatformKey =
   | 'general'
+  | 'nextjs'
+  | 'react'
   | 'wordpress'
   | 'shopify'
   | 'squarespace'
@@ -35,7 +39,21 @@ const PLATFORMS: {
     emoji: '🌐',
     label: 'General',
     heading: '🌐 General Installation Instructions',
-    tip: 'For specific platform instructions, click on your platform tab above (WordPress, Shopify, etc.) for detailed step-by-step guidance.',
+    tip: 'For specific platform instructions, click on your platform tab above (Next.js, React, WordPress, Shopify, etc.) for detailed step-by-step guidance.',
+  },
+  {
+    key: 'nextjs',
+    emoji: '▲',
+    label: 'Next.js',
+    heading: '▲ Next.js Installation Instructions',
+    tip: 'The universal <script src="..." async></script> tag contains no inline curly braces, so it works directly inside Next.js JSX (app/layout.tsx or app/page.tsx) as well as plain HTML.',
+  },
+  {
+    key: 'react',
+    emoji: '⚛️',
+    label: 'React',
+    heading: '⚛️ React Installation Instructions',
+    tip: 'Paste the universal <script src="..." async></script> tag into index.html (works in all React versions) or directly inside JSX in React 19+.',
   },
   {
     key: 'wordpress',
@@ -212,16 +230,29 @@ function EmbedEditor({
 }) {
   const { pushToast } = useApp();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [embedFormat, setEmbedFormat] = useState<EmbedFormat>('html');
   const [activePlatform, setActivePlatform] = useState<PlatformKey>('general');
   const origin = INSTALL_ORIGIN;
 
   const id = selectedAgent.id || 'your_chatbot_id';
 
-  const jsEmbedCode = `<script type="text/javascript">window.$cadence=[];(function(){var d=document,s=d.createElement("script");s.src="${origin}/widget/${id}.js";s.async=true;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
+  const universalJsEmbedCode = `<script src="${origin}/widget/${id}.js" async></script>`;
 
-  const iframeEmbedCode = `<iframe\n  src="${origin}/embed/widget/${id}"\n  width="400"\n  height="600"\n  frameborder="0"\n  allow="microphone; autoplay; clipboard-write"\n  referrerpolicy="strict-origin">\n</iframe>`;
+  const jsEmbedCode = universalJsEmbedCode;
 
-  const inlineEmbedCode = `<!-- Add container(s) where you want the chat -->\n<div class="cadence-chat-widget" data-chatbot-id="${id}" style="width: 100%; height: 600px;"></div>\n\n<!-- Include the JavaScript embed code with ?hideBubble=true -->\n<script type="text/javascript">window.$cadence=[];(function(){var d=document,s=d.createElement("script");s.src="${origin}/widget/${id}.js?hideBubble=true";s.async=true;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
+  const htmlIframeEmbedCode = `<iframe\n  src="${origin}/embed/widget/${id}"\n  width="400"\n  height="600"\n  frameborder="0"\n  allow="microphone; autoplay; clipboard-write"\n  referrerpolicy="strict-origin">\n</iframe>`;
+
+  const jsxIframeEmbedCode = `<iframe\n  src="${origin}/embed/widget/${id}"\n  width={400}\n  height={600}\n  style={{ border: 'none' }}\n  allow="microphone; autoplay; clipboard-write"\n  referrerPolicy="strict-origin"\n/>`;
+
+  const iframeEmbedCode =
+    embedFormat === 'html' ? htmlIframeEmbedCode : jsxIframeEmbedCode;
+
+  const htmlInlineEmbedCode = `<!-- Add container(s) where you want the chat -->\n<div class="cadence-chat-widget" data-chatbot-id="${id}" style="width: 100%; height: 600px;"></div>\n\n<!-- Include the universal script with ?hideBubble=true -->\n<script src="${origin}/widget/${id}.js?hideBubble=true" async></script>`;
+
+  const jsxInlineEmbedCode = `{/* Add container(s) where you want the chat */}\n<div\n  className="cadence-chat-widget"\n  data-chatbot-id="${id}"\n  style={{ width: '100%', height: '600px' }}\n/>\n\n{/* Include the universal script with ?hideBubble=true */}\n<script src="${origin}/widget/${id}.js?hideBubble=true" async></script>`;
+
+  const inlineEmbedCode =
+    embedFormat === 'html' ? htmlInlineEmbedCode : jsxInlineEmbedCode;
 
   const handleCopyText = async (
     key: string,
@@ -325,31 +356,65 @@ function EmbedEditor({
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <h3 className="text-base font-bold text-blue-900">
-                  Embed Options
-                </h3>
-                <p className="text-sm font-normal text-blue-700 mt-1">
-                  Choose between three embedding methods. Most users should use
-                  the JavaScript embed (recommended).
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-blue-900">
+                      Embed Options
+                    </h3>
+                    <p className="text-sm font-normal text-blue-700 mt-1">
+                      Choose between three embedding methods and select HTML,
+                      Next.js, or React.
+                    </p>
+                  </div>
+                  <div
+                    role="group"
+                    aria-label="Code format"
+                    className="inline-flex rounded-lg border border-blue-200 bg-white p-1"
+                  >
+                    {(
+                      [
+                        { key: 'html', label: 'HTML' },
+                        { key: 'nextjs', label: 'Next.js' },
+                        { key: 'react', label: 'React' },
+                      ] as const
+                    ).map((fmt) => {
+                      const active = embedFormat === fmt.key;
+                      return (
+                        <button
+                          key={fmt.key}
+                          type="button"
+                          onClick={() => setEmbedFormat(fmt.key)}
+                          className={
+                            active
+                              ? 'rounded-md bg-blue-600 px-3 py-1 text-xs font-semibold text-white transition-colors'
+                              : 'rounded-md px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 transition-colors'
+                          }
+                        >
+                          {fmt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 <div className="mt-4 space-y-4">
                   {/* Option 1: JavaScript Embed */}
                   <div className="bg-white rounded-lg border border-blue-200 p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <h4 className="text-sm font-semibold text-blue-900">
-                        JavaScript Embed
+                        Universal JavaScript Embed
                       </h4>
                       <span className="inline-flex items-center bg-green-100 text-xs font-medium text-green-800 rounded px-2 py-0.5">
-                        Recommended
+                        Works Everywhere
                       </span>
                     </div>
                     <p className="text-xs text-blue-700 mb-3">
-                      Best for most websites. Automatically positions the
-                      chatbot and works on all pages.
+                      One snippet for HTML, React, Next.js, WordPress, Shopify,
+                      and any website builder. Zero inline JS so it pastes
+                      cleanly into JSX too.
                     </p>
                     <div className="relative bg-blue-50 rounded-lg p-3">
-                      <code className="block select-all break-words font-mono text-xs leading-relaxed text-blue-800 pr-16">
+                      <code className="block select-all whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-blue-800 pr-16">
                         {jsEmbedCode}
                       </code>
                       <button
@@ -358,8 +423,8 @@ function EmbedEditor({
                           handleCopyText(
                             'javascript',
                             jsEmbedCode,
-                            'JavaScript Embed copied',
-                            'Paste before </body> on your website to launch the floating chatbot.'
+                            'Embed script copied',
+                            'Paste into your HTML, React JSX, or Next.js layout to launch the floating chatbot.'
                           )
                         }
                         className="absolute inline-flex items-center gap-1 text-xs font-medium text-blue-600 transition-all duration-150 right-2 top-2 rounded-md px-2 py-1 hover:bg-blue-200 hover:text-blue-500"
@@ -571,6 +636,70 @@ function EmbedEditor({
                           <strong>Save and publish:</strong> Save your changes
                           and publish/update your website. The chatbot will
                           appear automatically on your site.
+                        </li>
+                      </ol>
+                    )}
+
+                    {activePlatform === 'nextjs' && (
+                      <ol className="list-inside list-decimal text-sm text-gray-700 space-y-3">
+                        <li>
+                          <strong>Copy the Universal Embed:</strong> Copy the{' '}
+                          <code className="bg-gray-100 text-xs rounded px-1 py-0.5">
+                            &lt;script src=&quot;...&quot; async&gt;&lt;/script&gt;
+                          </code>{' '}
+                          snippet above.
+                        </li>
+                        <li>
+                          <strong>Paste into your layout or page:</strong> Open{' '}
+                          <code className="bg-gray-100 text-xs rounded px-1 py-0.5">
+                            app/layout.tsx
+                          </code>{' '}
+                          or{' '}
+                          <code className="bg-gray-100 text-xs rounded px-1 py-0.5">
+                            app/page.tsx
+                          </code>{' '}
+                          and paste the snippet directly inside your JSX.
+                        </li>
+                        <li>
+                          <strong>Save and preview:</strong> Next.js and React
+                          19 automatically hoist and run the async script
+                          without any extra imports.
+                        </li>
+                      </ol>
+                    )}
+
+                    {activePlatform === 'react' && (
+                      <ol className="list-inside list-decimal text-sm text-gray-700 space-y-3">
+                        <li>
+                          <strong>Copy the Universal Embed:</strong> Copy the{' '}
+                          <code className="bg-gray-100 text-xs rounded px-1 py-0.5">
+                            &lt;script src=&quot;...&quot; async&gt;&lt;/script&gt;
+                          </code>{' '}
+                          snippet above.
+                        </li>
+                        <li>
+                          <strong>Paste into React:</strong> Paste it into{' '}
+                          <code className="bg-gray-100 text-xs rounded px-1 py-0.5">
+                            index.html
+                          </code>{' '}
+                          before{' '}
+                          <code className="bg-gray-100 text-xs rounded px-1 py-0.5">
+                            &lt;/body&gt;
+                          </code>{' '}
+                          (works in every React version), or directly in JSX on
+                          React 19+.
+                        </li>
+                        <li>
+                          <strong>For inline embeds:</strong> Switch the format
+                          toggle above to <strong>React</strong> for JSX-ready{' '}
+                          <code className="bg-gray-100 text-xs rounded px-1 py-0.5">
+                            className
+                          </code>{' '}
+                          and{' '}
+                          <code className="bg-gray-100 text-xs rounded px-1 py-0.5">
+                            style
+                          </code>{' '}
+                          props.
                         </li>
                       </ol>
                     )}

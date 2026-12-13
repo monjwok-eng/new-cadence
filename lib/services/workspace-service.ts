@@ -461,6 +461,10 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
       Number.isFinite(config.rateLimitThreadMaxMessages)
         ? Math.max(1, Math.min(1000, Math.round(config.rateLimitThreadMaxMessages)))
         : 20,
+    ...(config.googleChatProjectNumber &&
+    /^\d{6,20}$/.test(config.googleChatProjectNumber.trim())
+      ? { googleChatProjectNumber: config.googleChatProjectNumber.trim() }
+      : {}),
   };
   let json = JSON.stringify(clean);
   if (json.length > 4000 && clean.workingHours) {
@@ -3469,6 +3473,88 @@ export async function upsertAgentIntegrationInDb(
 
   const cleanStatus: 'connected' | 'disconnected' =
     input.status === 'disconnected' ? 'disconnected' : 'connected';
+  const isGoogleChat = cleanProvider === 'google-chat';
+  const googleProjectNumber =
+    typeof optionalFields.configValue === 'string'
+      ? optionalFields.configValue.trim()
+      : '';
+
+  if (isGoogleChat && cleanStatus === 'connected' && !/^\d{6,20}$/.test(googleProjectNumber)) {
+    throw new Error('Please enter a valid numeric Google Cloud project number (6-20 digits).');
+  }
+
+  const syncGoogleChatLookup = async (previousProjectNumber?: string) => {
+    if (!isGoogleChat) return;
+    const prevNum = (previousProjectNumber || '').trim();
+    if (prevNum && /^\d{6,20}$/.test(prevNum) && (prevNum !== googleProjectNumber || cleanStatus === 'disconnected')) {
+      const oldPublicPath = `public_google_chat_apps/${prevNum}`;
+      try {
+        await deleteDoc(doc(db, oldPublicPath));
+      } catch (err) {
+        const code = (err as { code?: string })?.code;
+        if (code !== 'not-found') {
+          handleFirestoreError(err, OperationType.DELETE, oldPublicPath);
+        }
+      }
+    }
+
+    if (cleanStatus === 'connected' && /^\d{6,20}$/.test(googleProjectNumber)) {
+      const publicPath = `public_google_chat_apps/${googleProjectNumber}`;
+      const publicRef = doc(db, publicPath);
+      let publicSnap;
+      try {
+        publicSnap = await getDoc(publicRef);
+      } catch (err) {
+        const code = (err as { code?: string })?.code;
+        if (code === 'permission-denied') {
+          throw new Error(
+            'This Google Cloud project number is already connected to another workspace.'
+          );
+        }
+        handleFirestoreError(err, OperationType.GET, publicPath);
+      }
+
+      if (publicSnap && publicSnap.exists()) {
+        const existingPublic = publicSnap.data();
+        if (existingPublic.workspaceId && existingPublic.workspaceId !== workspace.id) {
+          throw new Error(
+            'This Google Cloud project number is already connected to another workspace.'
+          );
+        }
+        try {
+          await updateDoc(publicRef, {
+            agentId: cleanAgentId,
+            status: cleanStatus,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          if (isPermissionDeniedError(err)) {
+            throw new Error(
+              'This Google Cloud project number is already connected to another workspace.'
+            );
+          }
+          handleFirestoreError(err, OperationType.UPDATE, publicPath);
+        }
+      } else {
+        try {
+          await setDoc(publicRef, {
+            id: googleProjectNumber,
+            projectNumber: googleProjectNumber,
+            agentId: cleanAgentId,
+            workspaceId: workspace.id,
+            workspaceOwnerId: workspace.ownerId,
+            status: cleanStatus,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          if (isPermissionDeniedError(err)) {
+            return;
+          }
+          handleFirestoreError(err, OperationType.CREATE, publicPath);
+        }
+      }
+    }
+  };
 
   const saveLocalFallback = (): AgentIntegration => {
     const existingList = readLocalIntegrations(workspace.id);
@@ -3509,13 +3595,16 @@ export async function upsertAgentIntegrationInDb(
 
   const now = serverTimestamp();
   if (existingSnap && existingSnap.exists()) {
+    const existingData = existingSnap.data();
+    const prevGoogleNumber =
+      typeof existingData.configValue === 'string' ? existingData.configValue : undefined;
     try {
       await updateDoc(docRef, {
         status: cleanStatus,
         ...optionalFields,
         updatedAt: now,
       });
-      const existingData = existingSnap.data();
+      await syncGoogleChatLookup(prevGoogleNumber);
       return {
         id: integrationId,
         workspaceId: workspace.id,
@@ -3562,6 +3651,9 @@ export async function upsertAgentIntegrationInDb(
           (existingData.configValue ? String(existingData.configValue) : undefined),
       };
     } catch (error) {
+      if (error instanceof Error && error.message.includes('Google Cloud project number')) {
+        throw error;
+      }
       if (isPermissionDeniedError(error)) {
         return saveLocalFallback();
       }
@@ -3569,6 +3661,7 @@ export async function upsertAgentIntegrationInDb(
     }
   } else {
     try {
+      await syncGoogleChatLookup();
       await setDoc(docRef, {
         id: integrationId,
         workspaceId: workspace.id,
@@ -3594,6 +3687,9 @@ export async function upsertAgentIntegrationInDb(
         ...(optionalFields as Partial<AgentIntegration>),
       };
     } catch (error) {
+      if (error instanceof Error && error.message.includes('Google Cloud project number')) {
+        throw error;
+      }
       if (isPermissionDeniedError(error)) {
         return saveLocalFallback();
       }
@@ -3616,8 +3712,26 @@ export async function deleteAgentIntegrationInDb(
   }
 
   const path = `workspaces/${workspaceId}/integrations/${integrationId}`;
+  const docRef = doc(db, path);
   try {
-    await deleteDoc(doc(db, path));
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const data = snap.data();
+      const projectNumber =
+        typeof data.configValue === 'string' ? data.configValue.trim() : '';
+      if (data.provider === 'google-chat' && /^\d{6,20}$/.test(projectNumber)) {
+        const publicPath = `public_google_chat_apps/${projectNumber}`;
+        try {
+          await deleteDoc(doc(db, publicPath));
+        } catch (err) {
+          const code = (err as { code?: string })?.code;
+          if (code !== 'not-found' && !isPermissionDeniedError(err)) {
+            handleFirestoreError(err, OperationType.DELETE, publicPath);
+          }
+        }
+      }
+    }
+    await deleteDoc(docRef);
   } catch (error) {
     if (isPermissionDeniedError(error)) {
       return;

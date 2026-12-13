@@ -35,7 +35,7 @@ export function OverviewView() {
     e.preventDefault();
     e.stopPropagation();
 
-    const snippet = `<script type="text/javascript">window.$cadence=[];(function(){var d=document,s=d.createElement("script");s.src="${origin}/widget/${agentId}.js";s.async=true;d.getElementsByTagName("head")[0].appendChild(s);})();</script>`;
+    const snippet = `<script src="${origin}/widget/${agentId}.js" async></script>`;
     try {
       await navigator.clipboard.writeText(snippet);
       setCopiedAgentId(agentId);

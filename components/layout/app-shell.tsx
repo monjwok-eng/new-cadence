@@ -127,6 +127,56 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router,
   ]);
 
+  useEffect(() => {
+    if (pathname === '/') return;
+
+    const isAuthPage =
+      pathname.startsWith('/login') ||
+      pathname.startsWith('/signup') ||
+      pathname.startsWith('/forgot-password') ||
+      pathname.startsWith('/reset-password');
+
+    const removeLandingWidget = () => {
+      document
+        .querySelectorAll('[data-cadence-widget="agent_1797118684405_ajab85qq"]')
+        .forEach((el) => el.remove());
+      if (isAuthPage) {
+        document
+          .querySelectorAll('[data-cadence-widget]')
+          .forEach((el) => el.remove());
+      }
+      document
+        .querySelectorAll('script[src*="agent_1797118684405_ajab85qq.js"]')
+        .forEach((el) => el.remove());
+      const win = window as Window & {
+        __cadenceWidgetsLoaded?: Record<string, boolean>;
+        __cadenceWidgetConfigs?: Record<string, unknown>;
+      };
+      if (win.__cadenceWidgetsLoaded) {
+        delete win.__cadenceWidgetsLoaded['agent_1797118684405_ajab85qq'];
+      }
+      if (win.__cadenceWidgetConfigs) {
+        delete win.__cadenceWidgetConfigs['agent_1797118684405_ajab85qq'];
+      }
+    };
+
+    removeLandingWidget();
+
+    const observer = new MutationObserver(() => {
+      if (
+        document.querySelector(
+          '[data-cadence-widget="agent_1797118684405_ajab85qq"]'
+        ) ||
+        (isAuthPage && document.querySelector('[data-cadence-widget]'))
+      ) {
+        removeLandingWidget();
+      }
+    });
+    observer.observe(document.body, { childList: true });
+
+    return () => observer.disconnect();
+  }, [pathname]);
+
   if (isPublicRoute && (!firebaseUser || pathname !== '/pricing')) {
     return <ErrorBoundary>{children}</ErrorBoundary>;
   }

@@ -448,6 +448,21 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "sessionId", "workspaceId", "workspaceOwnerId", "agentId", "agentName", "turnKey", "vote", "userQuestion", "assistantReply", "status", "createdAt", "updatedAt"]
+    },
+    "PublicGoogleChatApp": {
+      "title": "PublicGoogleChatApp",
+      "description": "Zero-PII lookup mapping a Google Cloud Project Number to an active Cadence chatbot for authenticated Google Chat webhook routing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 6, "maxLength": 20, "pattern": "^[0-9]{6,20}$" },
+        "projectNumber": { "type": "string", "minLength": 6, "maxLength": 20, "pattern": "^[0-9]{6,20}$" },
+        "agentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceOwnerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["connected", "disconnected"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectNumber", "agentId", "workspaceId", "workspaceOwnerId", "status", "updatedAt"]
     }
   },
   "firestore": {
@@ -534,6 +549,10 @@
     "/public_widget_feedback/{feedbackId}": {
       "schema": { "$ref": "#/entities/PublicWidgetFeedback" },
       "description": "Visitor thumbs-up and thumbs-down feedback on chatbot replies, readable and manageable strictly by verified workspace owners/members."
+    },
+    "/public_google_chat_apps/{projectNumber}": {
+      "schema": { "$ref": "#/entities/PublicGoogleChatApp" },
+      "description": "Zero-PII lookup table mapping a verified Google Cloud Project Number to its Cadence chatbot."
     }
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MotionConfig } from 'motion/react';
 import { useApp } from '@/components/providers/app-provider';
@@ -14,46 +14,18 @@ import { DirectIntegrationsSection } from '@/components/landing/direct-integrati
 import { AgentLoopSection } from '@/components/landing/agent-loop-section';
 import { BottomCtaSection } from '@/components/landing/bottom-cta-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
-import { FloatingChatbotLauncher } from '@/components/embed/floating-chatbot-launcher';
 
 export function LandingPage() {
   const router = useRouter();
-  const { authReady, firebaseUser, openCookieSettings, agents } = useApp();
+  const { authReady, firebaseUser, openCookieSettings } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-
-  const landingAgent = useMemo(
-    () =>
-      agents.find((a) => a.status === 'Active') ||
-      agents[0] || {
-        id: 'landing-demo-agent',
-        name: 'Cadence Support',
-        businessName: 'Cadence AI',
-        accentColor: '#000000',
-        welcomeMessage: 'Hi there! Welcome to Cadence. Ask me anything about our AI agents!',
-        widgetConfig: {
-          tooltip: 'Chat with Cadence AI assistant',
-          brandColor: '#000000',
-          iconShape: 'CIRCLE',
-          iconSize: 'SMALL',
-        },
-      },
-    [agents]
-  );
 
   useEffect(() => {
     if (authReady && firebaseUser) {
       router.replace('/dashboard');
     }
   }, [authReady, firebaseUser, router]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    document.getElementById('cadence-widget-script')?.remove();
-    document
-      .querySelectorAll('[data-cadence-widget]')
-      .forEach((el) => el.remove());
-  }, []);
 
   useEffect(() => {
     let rafId = 0;
@@ -118,7 +90,11 @@ export function LandingPage() {
 
         <CookieConsentBanner />
 
-        {landingAgent && <FloatingChatbotLauncher agent={landingAgent} />}
+        <script
+          src="https://new-cadence-gamma.vercel.app/widget/agent_1797118684405_ajab85qq.js"
+          async
+        />
+
       </div>
     </MotionConfig>
   );

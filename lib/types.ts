@@ -105,6 +105,7 @@ export interface ChatbotWidgetConfig {
   gptModel?: string;
   rateLimitThreadEnabled?: boolean;
   rateLimitThreadMaxMessages?: number;
+  googleChatProjectNumber?: string;
   locale?: string;
   chatHome?: {
     home?: string;
