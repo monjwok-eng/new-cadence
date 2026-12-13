@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
-import { BrandMark } from '@/components/ui/brand-loader';
 import { ChatbotPanel } from '@/components/embed/chatbot-panel';
 import {
   formatCustomResponseContent,
@@ -151,9 +150,7 @@ export function FloatingChatbotLauncher({
 
   const windowBottomOffset = bottomOffset + renderedIconPx + 14;
 
-  const bubbleIconSrc =
-    cfg?.bubbleIconSrc?.trim() ||
-    cfg?.customIconSrc?.trim() ||
+  const defaultBubbleIconSrc =
     'https://backend.chatbase.co/storage/v1/object/public/chat-icons/321eb88c-aefe-4a8d-b954-86a1e0e31f21/sOPP2YnPFq7HwIOoWV3qt.gif';
 
   return (
@@ -352,11 +349,13 @@ export function FloatingChatbotLauncher({
             iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
           } ${iconBgTransparent && !open ? '' : 'shadow-lg'}`}
         >
-          <span className="relative flex h-full w-full items-center justify-center">
+          <span
+            className="relative flex h-full w-full items-center justify-center"
+            style={{ borderRadius: 'inherit' }}
+          >
             <div
-              className={`m-0 flex h-full w-full items-center justify-center overflow-hidden bg-transparent z-[2147483646] ${
-                iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
-              }`}
+              className="m-0 flex h-full w-full items-center justify-center overflow-hidden bg-transparent z-[2147483646]"
+              style={{ borderRadius: 'inherit' }}
             >
               {open ? (
                 <ChevronDown
@@ -366,16 +365,17 @@ export function FloatingChatbotLauncher({
                   strokeWidth={2.3}
                   aria-hidden="true"
                 />
-              ) : bubbleIconSrc ? (
-                <img
-                  src={bubbleIconSrc}
-                  alt={agent.name}
-                  className={`h-full w-full object-cover ${
-                    iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-2xl'
-                  }`}
-                />
               ) : (
-                <BrandMark className="h-[52%] w-[52%]" />
+                <img
+                  src={defaultBubbleIconSrc}
+                  alt="Chatbase AI Agent"
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: 'inherit',
+                  }}
+                  className="block object-cover"
+                />
               )}
             </div>
           </span>

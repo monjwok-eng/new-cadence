@@ -10,19 +10,6 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     return fallback;
   }
 
-  function sanitizeImageSrc(raw) {
-    if (typeof raw !== 'string') return '';
-    var trimmed = raw.trim();
-    if (!trimmed) return '';
-    if (/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
-      return trimmed;
-    }
-    if (/^https?:\/\//i.test(trimmed)) {
-      return trimmed;
-    }
-    return '';
-  }
-
   function numOr(val, fallback) {
     return typeof val === 'number' && isFinite(val) ? val : fallback;
   }
@@ -41,17 +28,6 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     '4XL': 128,
     '5XL': 156,
   };
-
-  function buildCadenceLogoSvg() {
-    return (
-      '<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;z-index:2147483646;border-radius:9999px;background-color:transparent;margin:0px;">' +
-      '<svg width="52%" height="52%" viewBox="0 0 32 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;flex-shrink:0;">' +
-      '<path d="M5 12.5C5 6.5 11 3.5 19.5 3.5C24.5 3.5 27.5 6 27.5 9.2C27.5 12.1 24.2 13.8 19.5 13.8C14.2 13.8 10.2 12.2 6.2 14.2C5.4 14.6 5 13.8 5 12.5Z" fill="currentColor"></path>' +
-      '<path d="M27 15.5C27 21.5 21 24.5 12.5 24.5C7.5 24.5 4.5 22 4.5 18.8C4.5 15.9 7.8 14.2 12.5 14.2C17.8 14.2 21.8 15.8 25.8 13.8C26.6 13.4 27 14.2 27 15.5Z" fill="currentColor"></path>' +
-      '</svg>' +
-      '</div>'
-    );
-  }
 
   function buildCloseSvg() {
     return (
@@ -114,7 +90,8 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     var textColor = sanitizeColor(wc.brandTextColor, '#FFFFFF');
     var iconBgColor = sanitizeColor(wc.iconBackgroundColor, primaryColor);
     var iconBgTransparent = Boolean(wc.iconBackgroundTransparent);
-    var bubbleIconSrc = sanitizeImageSrc(wc.bubbleIconSrc || wc.customIconSrc);
+    var DEFAULT_BUBBLE_ICON_SRC =
+      'https://backend.chatbase.co/storage/v1/object/public/chat-icons/321eb88c-aefe-4a8d-b954-86a1e0e31f21/sOPP2YnPFq7HwIOoWV3qt.gif';
     var isDark = Boolean(wc.enableDarkMode || cfg.widgetTheme === 'dark');
 
     var isLeft = wc.iconPosition ? wc.iconPosition === 'LEFT' : cfg.widgetPosition === 'bottom-left';
@@ -338,24 +315,35 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
         ? '0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1)'
         : 'none';
 
-      var targetState = isOpen ? 'open' : (bubbleIconSrc ? 'custom' : 'logo');
+      var targetState = isOpen ? 'open' : 'bubble';
       if (lastRenderedState !== targetState) {
         lastRenderedState = targetState;
         if (isOpen) {
           button.innerHTML = buildCloseSvg();
-        } else if (bubbleIconSrc) {
+        } else {
           button.innerHTML = '';
+          var imgWrapper = document.createElement('div');
+          imgWrapper.style.display = 'flex';
+          imgWrapper.style.alignItems = 'center';
+          imgWrapper.style.justifyContent = 'center';
+          imgWrapper.style.width = '100%';
+          imgWrapper.style.height = '100%';
+          imgWrapper.style.zIndex = '2147483646';
+          imgWrapper.style.borderRadius = 'inherit';
+          imgWrapper.style.overflow = 'hidden';
+          imgWrapper.style.backgroundColor = 'transparent';
+          imgWrapper.style.margin = '0px';
+
           var img = document.createElement('img');
-          img.src = bubbleIconSrc;
-          img.alt = agentName;
+          img.src = DEFAULT_BUBBLE_ICON_SRC;
+          img.alt = 'Chatbase AI Agent';
           img.style.width = '100%';
           img.style.height = '100%';
+          img.style.borderRadius = 'inherit';
           img.style.objectFit = 'cover';
           img.style.display = 'block';
-          img.style.borderRadius = borderRadiusValue;
-          button.appendChild(img);
-        } else {
-          button.innerHTML = buildCadenceLogoSvg();
+          imgWrapper.appendChild(img);
+          button.appendChild(imgWrapper);
         }
       }
 

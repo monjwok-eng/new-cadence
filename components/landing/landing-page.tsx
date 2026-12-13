@@ -49,18 +49,10 @@ export function LandingPage() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (!(window as any).$cadence) {
-      (window as any).$cadence = [];
-    }
-    const scriptId = 'cadence-widget-script';
-    if (!document.getElementById(scriptId)) {
-      const s = document.createElement('script');
-      s.id = scriptId;
-      s.type = 'text/javascript';
-      s.src = 'https://new-cadence-gamma.vercel.app/widget/agent_1797118684405_ajab85qq.js';
-      s.async = true;
-      document.head.appendChild(s);
-    }
+    document.getElementById('cadence-widget-script')?.remove();
+    document
+      .querySelectorAll('[data-cadence-widget]')
+      .forEach((el) => el.remove());
   }, []);
 
   useEffect(() => {

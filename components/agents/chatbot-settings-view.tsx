@@ -538,9 +538,6 @@ export function ChatbotSettingsView({
   const [agentIconSrc, setAgentIconSrc] = useState(
     initialCfg?.agentIconSrc || ''
   );
-  const [bubbleIconSrc, setBubbleIconSrc] = useState(
-    initialCfg?.bubbleIconSrc || initialCfg?.customIconSrc || ''
-  );
 
   const handleFileChange = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -744,7 +741,7 @@ export function ChatbotSettingsView({
       iconBackgroundColor: iconBackgroundColor.trim() || undefined,
       iconBackgroundTransparent,
       customIconSrc: undefined,
-      bubbleIconSrc: bubbleIconSrc.trim() || undefined,
+      bubbleIconSrc: undefined,
       botIconSrc: botIconSrc.trim() || undefined,
       agentIconSrc: agentIconSrc.trim() || undefined,
       personIconSrc: personIconSrc.trim() || undefined,
@@ -790,7 +787,6 @@ export function ChatbotSettingsView({
     brandTextColor,
     iconBackgroundColor,
     iconBackgroundTransparent,
-    bubbleIconSrc,
     botIconSrc,
     agentIconSrc,
     personIconSrc,
@@ -988,7 +984,7 @@ export function ChatbotSettingsView({
       iconBackgroundColor: iconBackgroundColor.trim() || undefined,
       iconBackgroundTransparent,
       customIconSrc: undefined,
-      bubbleIconSrc: bubbleIconSrc.trim() || undefined,
+      bubbleIconSrc: undefined,
       botIconSrc: botIconSrc.trim() || undefined,
       agentIconSrc: agentIconSrc.trim() || undefined,
       personIconSrc: personIconSrc.trim() || undefined,
@@ -2089,32 +2085,24 @@ export function ChatbotSettingsView({
                       </div>
                     </div>
                     <div>
-                      <label htmlFor="bubbleIconSrc" className="block text-sm font-medium leading-6 text-gray-900">Select Chat Bubble Icon</label>
+                      <span className="block text-sm font-medium leading-6 text-gray-900">Chat Bubble Icon</span>
                       <div className="flex flex-wrap items-center gap-3 mt-2">
-                        {bubbleIconSrc ? (
+                        <div
+                          className={`h-12 w-12 overflow-hidden shadow-sm ${
+                            iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-xl'
+                          }`}
+                        >
                           <img
-                            src={bubbleIconSrc}
-                            alt="Bubble Icon"
-                            className={`h-12 w-12 object-cover shadow-sm ${
-                              iconShape === 'CIRCLE' ? 'rounded-full' : 'rounded-xl'
-                            }`}
+                            src="https://backend.chatbase.co/storage/v1/object/public/chat-icons/321eb88c-aefe-4a8d-b954-86a1e0e31f21/sOPP2YnPFq7HwIOoWV3qt.gif"
+                            alt="Chatbase AI Agent"
+                            style={{
+                              width: '100%',
+                              height: '100%',
+                              borderRadius: 'inherit',
+                            }}
+                            className="block object-cover"
                           />
-                        ) : (
-                          <svg className="h-12 w-12 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M18.685 19.097A9.723 9.723 0 0021.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 003.065 7.097A9.716 9.716 0 0012 21.75a9.716 9.716 0 006.685-2.653zm-12.54-1.285A7.486 7.486 0 0112 15a7.486 7.486 0 015.855 2.812A8.224 8.224 0 0112 20.25a8.224 8.224 0 01-5.855-2.438zM15.75 9a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" clipRule="evenodd"></path></svg>
-                        )}
-                        <div className="relative">
-                          <input id="bubbleIconSrc" type="file" onChange={(e) => { void handleFileChange(e, setBubbleIconSrc, 950); }} className="min-w-0 bg-white text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 rounded-md px-1.5 py-1 file:cursor-pointer file:font-semibold file:transition-all file:duration-200 file:mr-4 file:rounded-lg file:border-0 file:px-2 file:py-1 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50" accept="image/*" aria-label="Select Chat Bubble Icon" />
                         </div>
-                        {bubbleIconSrc && (
-                          <button
-                            type="button"
-                            onClick={() => setBubbleIconSrc('')}
-                            className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                            Remove
-                          </button>
-                        )}
                       </div>
                     </div>
                   </div>
@@ -2156,7 +2144,7 @@ export function ChatbotSettingsView({
                           iconBackgroundColor: iconBackgroundColor.trim() || undefined,
                           iconBackgroundTransparent,
                           customIconSrc: undefined,
-                          bubbleIconSrc: bubbleIconSrc.trim() || undefined,
+                          bubbleIconSrc: undefined,
                           botIconSrc: botIconSrc.trim() || undefined,
                           agentIconSrc: agentIconSrc.trim() || undefined,
                           personIconSrc: personIconSrc.trim() || undefined,

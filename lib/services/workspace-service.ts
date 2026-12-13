@@ -71,7 +71,7 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
       : undefined,
     iconBackgroundTransparent: Boolean(config.iconBackgroundTransparent),
     customIconSrc: undefined,
-    bubbleIconSrc: sanitizeIconSrc(config.bubbleIconSrc || config.customIconSrc),
+    bubbleIconSrc: undefined,
     botIconSrc: sanitizeIconSrc(config.botIconSrc),
     agentIconSrc: sanitizeIconSrc(config.agentIconSrc),
     personIconSrc: sanitizeIconSrc(config.personIconSrc),
