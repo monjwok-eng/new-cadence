@@ -28,31 +28,56 @@ interface GoogleChatMessageObj {
   space?: {
     name?: string;
     type?: string;
+    spaceType?: string;
   };
 }
 
 interface GoogleChatSpaceObj {
   name?: string;
   type?: string;
+  spaceType?: string;
   displayName?: string;
 }
 
-interface GoogleChatWebhookPayload {
+interface GoogleChatEventSlice {
+  messagePayload?: {
+    message?: GoogleChatMessageObj;
+    space?: GoogleChatSpaceObj;
+  };
+  addedToSpacePayload?: {
+    space?: GoogleChatSpaceObj;
+  };
+  removedFromSpacePayload?: {
+    space?: GoogleChatSpaceObj;
+  };
+  appCommandPayload?: {
+    message?: GoogleChatMessageObj;
+    space?: GoogleChatSpaceObj;
+    appCommandMetadata?: {
+      appCommandId?: number | string;
+      appCommandType?: string;
+    };
+  };
+  appHome?: Record<string, unknown>;
+  appHomePayload?: Record<string, unknown>;
+}
+
+interface GoogleChatWebhookPayload extends GoogleChatEventSlice {
   type?: string;
   message?: GoogleChatMessageObj;
   space?: GoogleChatSpaceObj;
-  chat?: {
-    messagePayload?: {
-      message?: GoogleChatMessageObj;
-      space?: GoogleChatSpaceObj;
-    };
-    addedToSpacePayload?: {
-      space?: GoogleChatSpaceObj;
-    };
-    removedFromSpacePayload?: {
-      space?: GoogleChatSpaceObj;
-    };
-    appHome?: Record<string, unknown>;
+  authorizationEventObject?: {
+    systemIdToken?: string;
+    userIdToken?: string;
+  };
+  commonEventObject?: {
+    hostApp?: string;
+    invokedFunction?: string;
+    [key: string]: unknown;
+  };
+  chat?: GoogleChatEventSlice & {
+    user?: Record<string, unknown>;
+    eventTime?: string;
   };
 }
 
@@ -85,59 +110,64 @@ function sanitizeFirestoreSessionId(raw: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const verification = await verifyGoogleChatBearerToken(
-      req.headers.get('authorization')
-    );
+    const queryAgentId = req.nextUrl.searchParams.get('agentId')?.trim() || '';
+    const body = (await req.json().catch(() => null)) as GoogleChatWebhookPayload | null;
+
+    const expectedHosts = [
+      req.headers.get('x-forwarded-host') || '',
+      req.headers.get('host') || '',
+      req.nextUrl.hostname || '',
+    ].filter(Boolean);
+
+    const verification = await verifyGoogleChatBearerToken({
+      authHeader: req.headers.get('authorization'),
+      systemIdToken: body?.authorizationEventObject?.systemIdToken || null,
+      expectedHosts,
+      expectedAgentId: queryAgentId || undefined,
+    });
+
     if (!verification.valid) {
+      console.warn('Google Chat webhook auth rejected:', verification.reason);
       return NextResponse.json(
         { error: verification.reason },
         { status: 401 }
       );
     }
 
-    const projectNumber = verification.aud;
-    if (!/^\d{6,20}$/.test(projectNumber)) {
-      return NextResponse.json(
-        {
-          error:
-            'Google Chat JWT audience must be your numeric Google Cloud project number.',
-        },
-        { status: 401 }
-      );
-    }
-
-    const queryAgentId = req.nextUrl.searchParams.get('agentId')?.trim() || '';
+    const projectNumber = verification.projectNumber || '';
     let mappedAgentId = '';
 
-    try {
-      const appSnap = await getDoc(
-        doc(db, 'public_google_chat_apps', projectNumber)
-      );
-      if (appSnap.exists()) {
-        const appData = appSnap.data();
-        if (appData.status !== 'connected') {
-          return NextResponse.json(
-            {
-              error:
-                'Google Chat integration is disconnected for this chatbot.',
-            },
-            { status: 403 }
-          );
+    if (projectNumber) {
+      try {
+        const appSnap = await getDoc(
+          doc(db, 'public_google_chat_apps', projectNumber)
+        );
+        if (appSnap.exists()) {
+          const appData = appSnap.data();
+          if (appData.status !== 'connected') {
+            return NextResponse.json(
+              {
+                error:
+                  'Google Chat integration is disconnected for this chatbot.',
+              },
+              { status: 403 }
+            );
+          }
+          mappedAgentId =
+            typeof appData.agentId === 'string' ? appData.agentId.trim() : '';
+          if (queryAgentId && queryAgentId !== mappedAgentId) {
+            return NextResponse.json(
+              {
+                error:
+                  'Chatbot ID does not match the linked Google Cloud project.',
+              },
+              { status: 403 }
+            );
+          }
         }
-        mappedAgentId =
-          typeof appData.agentId === 'string' ? appData.agentId.trim() : '';
-        if (queryAgentId && queryAgentId !== mappedAgentId) {
-          return NextResponse.json(
-            {
-              error:
-                'Chatbot ID does not match the linked Google Cloud project.',
-            },
-            { status: 403 }
-          );
-        }
+      } catch {
+        // Fallback to public_widgets verification below when ?agentId= is supplied
       }
-    } catch {
-      // Fallback to public_widgets verification below when ?agentId= is supplied
     }
 
     const targetAgentId = mappedAgentId || queryAgentId;
@@ -155,10 +185,17 @@ export async function POST(req: NextRequest) {
     if (!widget) {
       return NextResponse.json({ error: 'Chatbot not found.' }, { status: 404 });
     }
-    if (!mappedAgentId) {
-      const configuredProjectNumber =
-        widget.widgetConfig?.googleChatProjectNumber?.trim() || '';
-      if (configuredProjectNumber !== projectNumber) {
+
+    const configuredProjectNumber =
+      widget.widgetConfig?.googleChatProjectNumber?.trim() || '';
+
+    if (projectNumber) {
+      if (!mappedAgentId && configuredProjectNumber !== projectNumber) {
+        console.warn('Google Chat project number mismatch:', {
+          agentId: targetAgentId,
+          tokenProjectNumber: projectNumber,
+          configuredProjectNumber,
+        });
         return NextResponse.json(
           {
             error:
@@ -167,7 +204,16 @@ export async function POST(req: NextRequest) {
           { status: 403 }
         );
       }
+    } else if (!configuredProjectNumber) {
+      return NextResponse.json(
+        {
+          error:
+            'Google Chat is not connected for this chatbot yet.',
+        },
+        { status: 403 }
+      );
     }
+
     if (widget.status !== 'Active') {
       return NextResponse.json(
         { error: 'This chatbot is currently inactive.' },
@@ -175,7 +221,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = (await req.json().catch(() => null)) as GoogleChatWebhookPayload | null;
     if (!body || typeof body !== 'object') {
       return NextResponse.json(
         { error: 'Invalid Google Chat webhook payload.' },
@@ -184,18 +229,31 @@ export async function POST(req: NextRequest) {
     }
 
     const isAddonFormat =
-      !body.type && Boolean(body.chat && typeof body.chat === 'object');
+      !body.type &&
+      Boolean(
+        body.chat ||
+          body.commonEventObject ||
+          body.authorizationEventObject ||
+          body.messagePayload ||
+          body.addedToSpacePayload ||
+          body.removedFromSpacePayload ||
+          body.appCommandPayload ||
+          body.appHome ||
+          body.appHomePayload
+      );
+
+    const chatSlice: GoogleChatEventSlice = body.chat || body;
 
     if (
       body.type === 'REMOVED_FROM_SPACE' ||
-      Boolean(body.chat?.removedFromSpacePayload)
+      Boolean(chatSlice.removedFromSpacePayload)
     ) {
       return NextResponse.json({});
     }
 
     if (
       body.type === 'ADDED_TO_SPACE' ||
-      Boolean(body.chat?.addedToSpacePayload)
+      Boolean(chatSlice.addedToSpacePayload)
     ) {
       const greeting =
         widget.welcomeMessage?.trim() ||
@@ -203,11 +261,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(formatGoogleChatResponse(greeting, isAddonFormat));
     }
 
-    if (body.type === 'APP_HOME' || Boolean(body.chat?.appHome)) {
+    const isExplicitAppHome =
+      body.type === 'APP_HOME' ||
+      chatSlice.appHome !== undefined ||
+      chatSlice.appHomePayload !== undefined;
+
+    const isImplicitAddonAppHome =
+      isAddonFormat &&
+      !chatSlice.messagePayload &&
+      !chatSlice.addedToSpacePayload &&
+      !chatSlice.removedFromSpacePayload &&
+      !chatSlice.appCommandPayload &&
+      (body.commonEventObject?.hostApp === 'CHAT' || Boolean(body.chat));
+
+    if (isExplicitAppHome || isImplicitAddonAppHome) {
       const homeCard = {
         header: {
-          title: widget.name.slice(0, 80),
-          subtitle: widget.businessName.slice(0, 80),
+          title: (widget.name || 'Cadence').slice(0, 80),
+          subtitle: (widget.businessName || 'AI Assistant').slice(0, 80),
         },
         sections: [
           {
@@ -240,18 +311,25 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const isAppCommand =
+      body.type === 'APP_COMMAND' || Boolean(chatSlice.appCommandPayload);
     const isMessageEvent =
-      body.type === 'MESSAGE' || Boolean(body.chat?.messagePayload);
+      body.type === 'MESSAGE' || Boolean(chatSlice.messagePayload) || isAppCommand;
+
     if (!isMessageEvent) {
       return NextResponse.json({});
     }
 
-    const messageObj = isAddonFormat
-      ? body.chat?.messagePayload?.message
-      : body.message;
-    const spaceObj = isAddonFormat
-      ? body.chat?.messagePayload?.space
-      : body.space || messageObj?.space;
+    const messageObj = isAppCommand
+      ? chatSlice.appCommandPayload?.message || body.message
+      : isAddonFormat
+        ? chatSlice.messagePayload?.message
+        : body.message;
+    const spaceObj = isAppCommand
+      ? chatSlice.appCommandPayload?.space || body.space || messageObj?.space
+      : isAddonFormat
+        ? chatSlice.messagePayload?.space || messageObj?.space
+        : body.space || messageObj?.space;
 
     const rawText =
       (typeof messageObj?.argumentText === 'string' &&
@@ -265,7 +343,7 @@ export async function POST(req: NextRequest) {
     if (!rawText) {
       const prompt =
         widget.welcomeMessage?.trim() ||
-        `Hi! Mention me with your question about ${widget.businessName} and I'll be happy to help.`;
+        `Hi! Send me your question about ${widget.businessName} and I'll be happy to help.`;
       return NextResponse.json(formatGoogleChatResponse(prompt, isAddonFormat));
     }
 
