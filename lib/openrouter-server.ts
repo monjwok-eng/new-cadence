@@ -1,81 +1,8 @@
+import { DEFAULT_CHATBOT_MODEL_ID } from '@/lib/chatbot-models';
 import { InlineWidgetAttachment } from '@/lib/types';
 
-const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
-
-const DEFAULT_FREE_CONVERSATIONAL_MODELS = [
-  'openrouter/free',
-  'stealth/tinsel-alpha',
-  'nvidia/nemotron-3.5-lightning:free',
-  'baidu/ernie-5.5-flash-preview:free',
-  'google/gemma-4-26b-a4b-it:free',
-];
-
-let cachedFreeModels: { ids: string[]; fetchedAt: number } | null = null;
-const FREE_MODELS_CACHE_TTL_MS = 15 * 60 * 1000;
-
-export async function getLiveOpenRouterFreeModels(): Promise<string[]> {
-  if (
-    cachedFreeModels &&
-    Date.now() - cachedFreeModels.fetchedAt < FREE_MODELS_CACHE_TTL_MS &&
-    cachedFreeModels.ids.length > 0
-  ) {
-    return cachedFreeModels.ids;
-  }
-
-  try {
-    const res = await fetch(OPENROUTER_MODELS_URL, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) {
-      return DEFAULT_FREE_CONVERSATIONAL_MODELS;
-    }
-    const data = (await res.json()) as {
-      data?: Array<{
-        id?: string;
-        pricing?: { prompt?: string; completion?: string };
-        architecture?: { modality?: string; output_modalities?: string[] };
-      }>;
-    };
-    const discovered = (data.data || [])
-      .filter((m) => {
-        const id = m.id?.trim() || '';
-        if (!id || id.startsWith('~')) return false;
-        if (id.startsWith('scaledown/')) return false;
-        if (id.includes('lyria')) return false;
-        const outputMods = m.architecture?.output_modalities;
-        if (Array.isArray(outputMods) && !outputMods.includes('text')) {
-          return false;
-        }
-        const isFree =
-          id === 'openrouter/free' ||
-          id.endsWith(':free') ||
-          (m.pricing?.prompt === '0' && m.pricing?.completion === '0');
-        return isFree;
-      })
-      .map((m) => m.id!.trim());
-
-    const merged = Array.from(
-      new Set([
-        'openrouter/free',
-        ...DEFAULT_FREE_CONVERSATIONAL_MODELS.filter((id) =>
-          discovered.includes(id)
-        ),
-        ...discovered,
-      ])
-    );
-
-    if (merged.length > 0) {
-      cachedFreeModels = { ids: merged, fetchedAt: Date.now() };
-      return merged;
-    }
-  } catch {
-    // Fall back to curated live list if OpenRouter catalog fetch fails
-  }
-  return DEFAULT_FREE_CONVERSATIONAL_MODELS;
-}
+export const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
+export const OPENROUTER_MODEL_ID = DEFAULT_CHATBOT_MODEL_ID;
 
 export interface OpenRouterToolFunction {
   name: string;
@@ -154,6 +81,23 @@ function stripCodeFences(raw: string): string {
   return match ? match[1].trim() : trimmed;
 }
 
+function extractTextContent(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && typeof part === 'object') {
+          const maybeText = (part as { text?: unknown }).text;
+          if (typeof maybeText === 'string') return maybeText;
+        }
+        return '';
+      })
+      .join('');
+  }
+  return '';
+}
+
 function formatOpenRouterError(
   status: number,
   message?: string,
@@ -170,7 +114,7 @@ function formatOpenRouterError(
     case 403:
       return detail || 'OpenRouter spend limit reached or key disabled.';
     case 404:
-      return detail || 'The selected OpenRouter model is currently unavailable.';
+      return detail || `Model ${OPENROUTER_MODEL_ID} is currently unavailable on OpenRouter.`;
     case 429:
       return 'OpenRouter rate limit reached (429). Please retry in a moment.';
     case 502:
@@ -180,11 +124,43 @@ function formatOpenRouterError(
   }
 }
 
-function isScaleDownModel(modelSlug: string): boolean {
-  return (
-    modelSlug === 'scaledown/toolcall' ||
-    modelSlug === 'scaledown/toolcall:free'
-  );
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchOpenRouterWithBackoff(
+  headers: Record<string, string>,
+  body: Record<string, unknown>,
+  timeoutMs: number
+): Promise<Response> {
+  const maxRetries = 2;
+  let lastResponse: Response | null = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const res = await fetch(OPENROUTER_CHAT_URL, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if (res.status !== 429 && res.status !== 502) {
+      return res;
+    }
+
+    lastResponse = res;
+    if (attempt < maxRetries) {
+      const retryAfterHeader = res.headers.get('retry-after');
+      const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
+      const backoffMs =
+        Number.isFinite(retryAfterSec) && retryAfterSec > 0 && retryAfterSec <= 5
+          ? retryAfterSec * 1000
+          : 600 * Math.pow(2, attempt);
+      await sleep(backoffMs);
+    }
+  }
+
+  return lastResponse!;
 }
 
 function parseJsonReplyWithFollowUps(
@@ -299,8 +275,7 @@ function buildConversationMessages(params: {
 }
 
 export async function generateOpenRouterChatReply(params: {
-  openRouterModel: string;
-  turn2Model?: string;
+  openRouterModel?: string;
   systemInstruction: string;
   conversationHistory?: { speaker: string; content: string }[];
   userMessage: string;
@@ -322,10 +297,9 @@ export async function generateOpenRouterChatReply(params: {
     Math.min(5, Math.round(params.followUpCount ?? 0))
   );
   const hasTools = Array.isArray(params.tools) && params.tools.length > 0;
-  const isScaleDownToolcall = isScaleDownModel(params.openRouterModel);
 
   const systemContent =
-    targetFollowUps > 0 && !hasTools && !isScaleDownToolcall
+    targetFollowUps > 0 && !hasTools
       ? `${params.systemInstruction}\n\nRespond ONLY with valid JSON matching: {"responseText": "<concise plain-text answer>", "followUpQuestions": ["<question 1>", ...]} with up to ${targetFollowUps} short follow-up questions.`
       : params.systemInstruction;
 
@@ -347,26 +321,26 @@ export async function generateOpenRouterChatReply(params: {
     withSchema: boolean;
     withTools: boolean;
     withMaxTokens?: boolean;
+    withReasoning?: boolean;
     customMessages?: OpenRouterChatMessage[];
   }): Record<string, unknown> => {
-    const targetModel = opts.modelOverride || params.openRouterModel;
     const body: Record<string, unknown> = {
-      model: targetModel,
+      model: opts.modelOverride || OPENROUTER_MODEL_ID,
       messages: opts.customMessages || standardMessages,
     };
 
-    if (opts.withMaxTokens !== false && !isScaleDownModel(targetModel)) {
-      body.max_tokens = targetFollowUps > 0 ? 1024 : 768;
+    if (opts.withMaxTokens !== false) {
+      body.max_tokens = 8192;
+    }
+
+    if (opts.withReasoning !== false) {
+      body.reasoning = { effort: 'minimal', exclude: true };
     }
 
     if (opts.withTools && hasTools) {
       body.tools = params.tools;
       body.tool_choice = params.toolChoice ?? 'auto';
-    } else if (
-      opts.withSchema &&
-      targetFollowUps > 0 &&
-      !isScaleDownModel(targetModel)
-    ) {
+    } else if (opts.withSchema && targetFollowUps > 0) {
       body.response_format = buildFollowUpResponseFormat(targetFollowUps);
     }
 
@@ -381,54 +355,61 @@ export async function generateOpenRouterChatReply(params: {
   };
 
   try {
-    let activeModel = params.openRouterModel;
-    let res = await fetch(OPENROUTER_CHAT_URL, {
-      method: 'POST',
+    let activeModel: string = OPENROUTER_MODEL_ID;
+    let res = await fetchOpenRouterWithBackoff(
       headers,
-      body: JSON.stringify(
+      buildBody({
+        modelOverride: activeModel,
+        withSchema: !hasTools && targetFollowUps > 0,
+        withTools: hasTools,
+      }),
+      45000
+    );
+
+    if (res.status === 404) {
+      activeModel =
+        activeModel === 'meta/muse-ember-1.1:free'
+          ? 'meta/muse-ember-1.1'
+          : 'meta/muse-ember-1.1:free';
+      res = await fetchOpenRouterWithBackoff(
+        headers,
         buildBody({
           modelOverride: activeModel,
           withSchema: !hasTools && targetFollowUps > 0,
           withTools: hasTools,
-          withMaxTokens: !isScaleDownToolcall,
-        })
-      ),
-      signal: AbortSignal.timeout(25000),
-    });
-
-    if (res.status === 404 && activeModel === 'scaledown/toolcall') {
-      activeModel = 'scaledown/toolcall:free';
-      res = await fetch(OPENROUTER_CHAT_URL, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(
-          buildBody({
-            modelOverride: activeModel,
-            withSchema: false,
-            withTools: hasTools,
-            withMaxTokens: false,
-          })
-        ),
-        signal: AbortSignal.timeout(25000),
-      });
+        }),
+        45000
+      );
     }
 
-    // Retry without optional parameters / system role if provider rejected them with 400
+    // Retry without optional parameters / system role if rejected with 400
     if (res.status === 400) {
-      res = await fetch(OPENROUTER_CHAT_URL, {
-        method: 'POST',
+      res = await fetchOpenRouterWithBackoff(
         headers,
-        body: JSON.stringify(
+        buildBody({
+          modelOverride: activeModel,
+          withSchema: false,
+          withTools: false,
+          withMaxTokens: false,
+          withReasoning: true,
+          customMessages: mergedSystemMessages,
+        }),
+        45000
+      );
+      if (res.status === 400) {
+        res = await fetchOpenRouterWithBackoff(
+          headers,
           buildBody({
             modelOverride: activeModel,
             withSchema: false,
-            withTools: hasTools && isScaleDownToolcall,
+            withTools: false,
             withMaxTokens: false,
+            withReasoning: false,
             customMessages: mergedSystemMessages,
-          })
-        ),
-        signal: AbortSignal.timeout(25000),
-      });
+          }),
+          45000
+        );
+      }
     }
 
     if (!res.ok) {
@@ -441,7 +422,7 @@ export async function generateOpenRouterChatReply(params: {
         errJson?.error?.code
       );
       console.warn(
-        `OpenRouter chat request failed (${res.status}) for ${activeModel}:`,
+        `OpenRouter chat request failed (${res.status}) for ${OPENROUTER_MODEL_ID}:`,
         errMessage,
         errJson?.error?.metadata ?? ''
       );
@@ -493,39 +474,27 @@ export async function generateOpenRouterChatReply(params: {
           },
         ];
 
-        const turn2TargetModel =
-          params.turn2Model ||
-          (isScaleDownToolcall ? 'openrouter/free' : activeModel);
-
-        let res2 = await fetch(OPENROUTER_CHAT_URL, {
-          method: 'POST',
+        let res2 = await fetchOpenRouterWithBackoff(
           headers,
-          body: JSON.stringify(
-            buildBody({
-              modelOverride: turn2TargetModel,
-              withSchema: targetFollowUps > 0,
-              withTools: false,
-              customMessages: turn2Messages,
-            })
-          ),
-          signal: AbortSignal.timeout(25000),
-        });
+          buildBody({
+            withSchema: targetFollowUps > 0,
+            withTools: false,
+            customMessages: turn2Messages,
+          }),
+          25000
+        );
 
         if (res2.status === 400 && targetFollowUps > 0) {
-          res2 = await fetch(OPENROUTER_CHAT_URL, {
-            method: 'POST',
+          res2 = await fetchOpenRouterWithBackoff(
             headers,
-            body: JSON.stringify(
-              buildBody({
-                modelOverride: turn2TargetModel,
-                withSchema: false,
-                withTools: false,
-                withMaxTokens: false,
-                customMessages: turn2Messages,
-              })
-            ),
-            signal: AbortSignal.timeout(25000),
-          });
+            buildBody({
+              withSchema: false,
+              withTools: false,
+              withMaxTokens: false,
+              customMessages: turn2Messages,
+            }),
+            25000
+          );
         }
 
         if (res2.ok) {
@@ -570,12 +539,32 @@ export async function generateOpenRouterChatReply(params: {
       }
     }
 
-    const raw = assistantMsg?.content?.trim() || '';
-    if (!raw && !isScaleDownToolcall) {
+    let raw = extractTextContent(assistantMsg?.content).trim();
+    if (!raw && !hasTools) {
+      // Retry cleanly without response_format / max_tokens cap in case reasoning exhausted tokens
+      const retryRes = await fetchOpenRouterWithBackoff(
+        headers,
+        buildBody({
+          modelOverride: activeModel,
+          withSchema: false,
+          withTools: false,
+          withMaxTokens: false,
+          withReasoning: true,
+        }),
+        45000
+      );
+      if (retryRes.ok) {
+        const retryData = (await retryRes.json()) as {
+          choices?: Array<{ message?: { content?: unknown } }>;
+        };
+        raw = extractTextContent(retryData.choices?.[0]?.message?.content).trim();
+      }
+    }
+    if (!raw) {
       return {
         ok: false,
         status: 502,
-        error: `Model ${activeModel} returned an empty response.`,
+        error: `Model ${OPENROUTER_MODEL_ID} returned an empty response.`,
       };
     }
 
@@ -621,8 +610,7 @@ function parseFollowUpsTail(rawTail: string, maxCount: number): string[] {
 }
 
 export async function streamOpenRouterChatReply(params: {
-  openRouterModel: string;
-  turn2Model?: string;
+  openRouterModel?: string;
   systemInstruction: string;
   conversationHistory?: { speaker: string; content: string }[];
   userMessage: string;
@@ -665,27 +653,23 @@ export async function streamOpenRouterChatReply(params: {
     userMessage: params.userMessage,
   });
 
+  const headers = {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+    'HTTP-Referer': getAppReferer(),
+    'X-Title': 'Cadence',
+  };
+
   try {
     const requestPayload: Record<string, unknown> = {
-      model: params.openRouterModel,
+      model: OPENROUTER_MODEL_ID,
       messages,
       stream: true,
+      max_tokens: 8192,
+      reasoning: { effort: 'minimal', exclude: true },
     };
-    if (!isScaleDownModel(params.openRouterModel)) {
-      requestPayload.max_tokens = targetFollowUps > 0 ? 1024 : 768;
-    }
 
-    const res = await fetch(OPENROUTER_CHAT_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': getAppReferer(),
-        'X-Title': 'Cadence',
-      },
-      body: JSON.stringify(requestPayload),
-      signal: AbortSignal.timeout(30000),
-    });
+    const res = await fetchOpenRouterWithBackoff(headers, requestPayload, 45000);
 
     if (!res.ok) {
       const errJson = (await res.json().catch(() => null)) as {
@@ -697,12 +681,12 @@ export async function streamOpenRouterChatReply(params: {
         errJson?.error?.code
       );
       console.warn(
-        `OpenRouter stream request failed (${res.status}) for ${params.openRouterModel}:`,
+        `OpenRouter stream request failed (${res.status}) for ${OPENROUTER_MODEL_ID}:`,
         errMessage,
         errJson?.error?.metadata ?? ''
       );
 
-      // Retry non-streaming (handles system-role-restricted or stream-incompatible providers).
+      // Retry non-streaming if stream request returned 400/502 etc.
       if (res.status !== 401 && res.status !== 403) {
         const nonStreamFallback = await generateOpenRouterChatReply(params);
         if (nonStreamFallback?.ok) {
@@ -736,6 +720,7 @@ export async function streamOpenRouterChatReply(params: {
     let markerFound = false;
     let followUpRaw = '';
     let latestUsage: OpenRouterUsage | undefined;
+    let streamErrorOutcome: OpenRouterCallOutcome | null = null;
 
     const pushToken = (token: string) => {
       if (!token) return;
@@ -771,6 +756,61 @@ export async function streamOpenRouterChatReply(params: {
       }
     };
 
+    const processSseLine = async (rawLine: string): Promise<boolean> => {
+      const line = rawLine.trim();
+      if (!line || line.startsWith(':') || !line.startsWith('data:')) return true;
+      const payload = line.slice(5).trim();
+      if (payload === '[DONE]') return true;
+      try {
+        const parsed = JSON.parse(payload) as {
+          choices?: Array<{
+            delta?: { content?: unknown };
+            message?: { content?: unknown };
+          }>;
+          usage?: OpenRouterUsage;
+          error?: { code?: number | string; message?: string };
+        };
+        if (parsed.error && !emittedReply.trim()) {
+          const statusNum =
+            typeof parsed.error.code === 'number' ? parsed.error.code : 502;
+          const errMessage = formatOpenRouterError(
+            statusNum,
+            parsed.error.message,
+            parsed.error.code
+          );
+          const nonStreamFallback = await generateOpenRouterChatReply(params);
+          if (nonStreamFallback?.ok) {
+            if (nonStreamFallback.result.responseText) {
+              params.onDelta(nonStreamFallback.result.responseText);
+            }
+            streamErrorOutcome = nonStreamFallback;
+            return false;
+          }
+          streamErrorOutcome = {
+            ok: false,
+            status: statusNum,
+            error: errMessage,
+          };
+          return false;
+        }
+        if (parsed.usage) {
+          latestUsage = parsed.usage;
+        }
+        const deltaText = extractTextContent(parsed.choices?.[0]?.delta?.content);
+        if (deltaText.length > 0) {
+          pushToken(deltaText);
+        } else if (!emittedReply && !pendingVisible) {
+          const msgText = extractTextContent(parsed.choices?.[0]?.message?.content);
+          if (msgText.length > 0) {
+            pushToken(msgText);
+          }
+        }
+      } catch {
+        // Ignore partial SSE comment/metadata frames
+      }
+      return true;
+    };
+
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
@@ -779,46 +819,19 @@ export async function streamOpenRouterChatReply(params: {
       sseBuffer = lines.pop() ?? '';
 
       for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line || line.startsWith(':') || !line.startsWith('data:')) continue;
-        const payload = line.slice(5).trim();
-        if (payload === '[DONE]') continue;
-        try {
-          const parsed = JSON.parse(payload) as {
-            choices?: Array<{ delta?: { content?: string | null } }>;
-            usage?: OpenRouterUsage;
-            error?: { code?: number | string; message?: string };
-          };
-          if (parsed.error && !emittedReply.trim()) {
-            const statusNum =
-              typeof parsed.error.code === 'number' ? parsed.error.code : 502;
-            const errMessage = formatOpenRouterError(
-              statusNum,
-              parsed.error.message,
-              parsed.error.code
-            );
-            const nonStreamFallback = await generateOpenRouterChatReply(params);
-            if (nonStreamFallback?.ok) {
-              if (nonStreamFallback.result.responseText) {
-                params.onDelta(nonStreamFallback.result.responseText);
-              }
-              return nonStreamFallback;
-            }
-            return {
-              ok: false,
-              status: statusNum,
-              error: errMessage,
-            };
-          }
-          if (parsed.usage) {
-            latestUsage = parsed.usage;
-          }
-          const delta = parsed.choices?.[0]?.delta?.content;
-          if (typeof delta === 'string' && delta.length > 0) {
-            pushToken(delta);
-          }
-        } catch {
-          // Ignore partial SSE comment/metadata frames
+        const shouldContinue = await processSseLine(rawLine);
+        if (!shouldContinue && streamErrorOutcome) {
+          return streamErrorOutcome;
+        }
+      }
+    }
+
+    sseBuffer += decoder.decode();
+    if (sseBuffer.trim()) {
+      for (const rawLine of sseBuffer.split(/\r?\n/)) {
+        const shouldContinue = await processSseLine(rawLine);
+        if (!shouldContinue && streamErrorOutcome) {
+          return streamErrorOutcome;
         }
       }
     }
@@ -830,11 +843,20 @@ export async function streamOpenRouterChatReply(params: {
     }
 
     if (!emittedReply.trim()) {
-      return {
-        ok: false,
-        status: 502,
-        error: `Model ${params.openRouterModel} returned an empty stream response.`,
-      };
+      const nonStreamFallback = await generateOpenRouterChatReply(params);
+      if (nonStreamFallback?.ok) {
+        if (nonStreamFallback.result.responseText) {
+          params.onDelta(nonStreamFallback.result.responseText);
+        }
+        return nonStreamFallback;
+      }
+      return (
+        nonStreamFallback || {
+          ok: false,
+          status: 502,
+          error: `Model ${OPENROUTER_MODEL_ID} returned an empty stream response.`,
+        }
+      );
     }
 
     const followUpQuestions =

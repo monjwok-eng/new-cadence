@@ -111,41 +111,47 @@ export async function POST(
           Math.min(5, widget.widgetConfig?.smartFollowUpPromptsCount ?? 3)
         );
 
-    const { responseText, sourcesUsed, followUpQuestions, widgetAttachment } =
-      await generateGroundedVoiceReply({
-        agent: {
-          name: widget.name,
-          businessName: widget.businessName,
-          personality: widget.personality,
-          customInstructions: widget.customInstructions,
-          personaId: widget.widgetConfig?.personaId,
-          customPersona: widget.widgetConfig?.customPersona,
-          language: widget.language,
-          websiteUrl: widget.websiteUrl,
-          fallbackMessage: widget.widgetConfig?.fallbackMessage,
-          promptId: widget.widgetConfig?.promptId,
-          humanSupportEnabled: Boolean(
-            widget.widgetConfig?.humanSupportEnabled ||
-              widget.widgetConfig?.humanSupport?.showEscalationButtons
-          ),
-          escalationPolicy: widget.widgetConfig?.humanSupport?.escalationPolicy,
-          leadCaptureEnabled: widget.leadCaptureEnabled,
-          bookingEnabled,
-          bookingLink:
-            calendlyCtx.bookingUrl ||
-            widget.widgetConfig?.leadCollection?.bookingLink,
-          calendlyPromptAddendum: calendlyCtx.promptAddendum || undefined,
-        },
-        model: widget.widgetConfig?.gptModel,
-        snippets: topSnippets,
-        customMatch,
-        totalKnowledgeCount: knowledgeItems.length,
-        userMessage,
-        conversationHistory,
-        followUpCount,
-        actions: toolsBundle.actions,
-        widgets: toolsBundle.widgets,
-      });
+    const {
+      responseText,
+      sourcesUsed,
+      followUpQuestions,
+      widgetAttachment,
+      productImages,
+    } = await generateGroundedVoiceReply({
+      agent: {
+        name: widget.name,
+        businessName: widget.businessName,
+        personality: widget.personality,
+        customInstructions: widget.customInstructions,
+        personaId: widget.widgetConfig?.personaId,
+        customPersona: widget.widgetConfig?.customPersona,
+        language: widget.language,
+        websiteUrl: widget.websiteUrl,
+        fallbackMessage: widget.widgetConfig?.fallbackMessage,
+        promptId: widget.widgetConfig?.promptId,
+        humanSupportEnabled: Boolean(
+          widget.widgetConfig?.humanSupportEnabled ||
+            widget.widgetConfig?.humanSupport?.showEscalationButtons
+        ),
+        escalationPolicy: widget.widgetConfig?.humanSupport?.escalationPolicy,
+        leadCaptureEnabled: widget.leadCaptureEnabled,
+        bookingEnabled,
+        bookingLink:
+          calendlyCtx.bookingUrl ||
+          widget.widgetConfig?.leadCollection?.bookingLink,
+        calendlyPromptAddendum: calendlyCtx.promptAddendum || undefined,
+      },
+      model: widget.widgetConfig?.gptModel,
+      items: knowledgeItems,
+      snippets: topSnippets,
+      customMatch,
+      totalKnowledgeCount: knowledgeItems.length,
+      userMessage,
+      conversationHistory,
+      followUpCount,
+      actions: toolsBundle.actions,
+      widgets: toolsBundle.widgets,
+    });
 
     const turnId = `turn_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -247,6 +253,7 @@ export async function POST(
           ? { bookingConfirmation: calendlyCtx.bookingConfirmation }
           : {}),
         ...(widgetAttachment ? { widgetAttachment } : {}),
+        ...(productImages?.length ? { productImages } : {}),
       },
       { headers: widgetCorsHeaders() }
     );

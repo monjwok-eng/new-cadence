@@ -27,6 +27,11 @@ import {
 import { BrandMark } from '@/components/ui/brand-loader';
 import { pickBrowserVoice } from '@/lib/voice-speech';
 import {
+  isSafeHttpUrl,
+  isSafeProductImageSrc,
+  ProductKnowledgeMeta,
+} from '@/lib/product-knowledge';
+import {
   AgentAction,
   AgentPersonality,
   AgentStatus,
@@ -35,6 +40,7 @@ import {
   ChatBookingConfirmation,
   CustomPersonaConfig,
   InlineWidgetAttachment,
+  ProductImageAttachment,
   PromptButtonItem,
   WidgetTheme,
 } from '@/lib/types';
@@ -96,14 +102,52 @@ function normalizeBookingUrl(raw?: string): string {
   }
 }
 
+function parseProductImageAttachments(
+  raw: unknown
+): ProductImageAttachment[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const parsed: ProductImageAttachment[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const item = entry as Record<string, unknown>;
+    const name = typeof item.name === 'string' ? item.name.trim() : '';
+    const imageUrl = typeof item.imageUrl === 'string' ? item.imageUrl.trim() : '';
+    if (!name || !isSafeProductImageSrc(imageUrl)) continue;
+    parsed.push({
+      ...(typeof item.productId === 'string' && item.productId
+        ? { productId: item.productId }
+        : {}),
+      name,
+      ...(typeof item.sku === 'string' && item.sku ? { sku: item.sku } : {}),
+      ...(typeof item.priceText === 'string' && item.priceText
+        ? { priceText: item.priceText }
+        : {}),
+      ...(typeof item.inStock === 'boolean' ? { inStock: item.inStock } : {}),
+      ...(typeof item.category === 'string' && item.category
+        ? { category: item.category }
+        : {}),
+      imageUrl,
+      ...(typeof item.description === 'string' && item.description
+        ? { description: item.description }
+        : {}),
+    });
+    if (parsed.length >= 4) break;
+  }
+  return parsed.length > 0 ? parsed : undefined;
+}
+
 function renderMessageTextWithLinks(
   text: string,
   linkColor: string,
   isUser: boolean
 ): React.ReactNode {
+  const normalizedText = text.replace(
+    /!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/gi,
+    (_m, alt: string, url: string) => (alt && alt.trim() ? `${alt.trim()}: ${url}` : url)
+  );
   const urlRe = /(https?:\/\/[^\s<>()]+)/gi;
-  const parts = text.split(urlRe);
-  if (parts.length <= 1) return text;
+  const parts = normalizedText.split(urlRe);
+  if (parts.length <= 1) return normalizedText;
   return parts.map((part, idx) => {
     if (!/^https?:\/\//i.test(part)) {
       return <React.Fragment key={idx}>{part}</React.Fragment>;
@@ -244,6 +288,7 @@ interface ChatTurn {
   followUps?: string[];
   feedback?: 'up' | 'down' | null;
   widget?: InlineWidgetAttachment;
+  productImages?: ProductImageAttachment[];
   bookingUrl?: string;
   bookingConfirmation?: ChatBookingConfirmation | null;
   supportNotice?: {
@@ -298,6 +343,7 @@ export interface ChatbotFallbackContext {
     sourceType: string;
     sourceUrl?: string;
     content: string;
+    productMeta?: ProductKnowledgeMeta;
   }[];
   actions?: AgentAction[];
   widgets?: AgentWidget[];
@@ -643,6 +689,8 @@ export function ChatbotPanel({
     url: string;
     slotLabel?: string;
   }>({ open: false, url: '' });
+  const [previewProductImage, setPreviewProductImage] =
+    useState<ProductImageAttachment | null>(null);
 
   useEffect(() => {
     const handleCalendlyPostMessage = (event: MessageEvent) => {
@@ -1365,6 +1413,7 @@ export function ChatbotPanel({
         sourcesUsed?: string[];
         followUpQuestions?: unknown[];
         widgetAttachment?: unknown;
+        productImages?: unknown;
         bookingUrl?: string;
         bookingConfirmation?: ChatBookingConfirmation | null;
         supportNotice?: ChatSupportNoticeSummary;
@@ -1462,6 +1511,10 @@ export function ChatbotPanel({
                 ? resolvedBookingUrl
                 : '');
 
+          const payloadProductImages = parseProductImageAttachments(
+            payload.productImages
+          );
+
           setMessages((prev) => {
             const exists = prev.some((m) => m.id === agentMsgId);
             const nextTurn: ChatTurn = {
@@ -1475,6 +1528,7 @@ export function ChatbotPanel({
               followUps: nextFollowUps,
               feedback: null,
               widget: widgetAttachment,
+              ...(payloadProductImages ? { productImages: payloadProductImages } : {}),
               ...(turnBookingUrl ? { bookingUrl: turnBookingUrl } : {}),
               ...(payloadBookingConf ? { bookingConfirmation: payloadBookingConf } : {}),
               supportNotice: supportSummary,
@@ -2173,6 +2227,10 @@ export function ChatbotPanel({
           ? (data.bookingConfirmation as ChatBookingConfirmation)
           : null;
 
+      const voiceProductImages = parseProductImageAttachments(
+        data.productImages
+      );
+
       turnCounterRef.current += 1;
       setMessages((prev) => [
         ...prev,
@@ -2183,6 +2241,7 @@ export function ChatbotPanel({
           sources: Array.isArray(data.sourcesUsed) ? data.sourcesUsed : undefined,
           followUps: nextFollowUps,
           feedback: null,
+          ...(voiceProductImages ? { productImages: voiceProductImages } : {}),
           ...(safeBookingUrl ? { bookingUrl: safeBookingUrl } : {}),
           ...(voiceBookingConf ? { bookingConfirmation: voiceBookingConf } : {}),
         },
@@ -3230,6 +3289,103 @@ export function ChatbotPanel({
                         )}
                       </div>
 
+                      {!isUser &&
+                        msg.productImages &&
+                        msg.productImages.length > 0 &&
+                        msg.id !== streamingMessageId && (
+                          <div
+                            className={`mt-2 grid gap-2 max-w-[min(92%,380px)] ${
+                              msg.productImages.length > 1 ? 'grid-cols-2' : 'grid-cols-1'
+                            }`}
+                          >
+                            {msg.productImages.map((item, imgIdx) => (
+                              <div
+                                key={`${msg.id}_pimg_${item.productId || imgIdx}`}
+                                className={`group overflow-hidden rounded-xl border transition-colors ${
+                                  isDark
+                                    ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
+                                    : 'border-zinc-200 bg-white text-zinc-900'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewProductImage(item)}
+                                  className={`relative block w-full overflow-hidden text-left focus:outline-none ${
+                                    isDark ? 'bg-zinc-950' : 'bg-zinc-100'
+                                  }`}
+                                  aria-label={`View image of ${item.name}`}
+                                >
+                                  <img
+                                    src={item.imageUrl}
+                                    alt={item.name}
+                                    className={`w-full object-cover transition-transform duration-200 group-hover:scale-[1.02] ${
+                                      msg.productImages && msg.productImages.length > 1
+                                        ? 'h-32'
+                                        : 'max-h-56'
+                                    }`}
+                                  />
+                                  <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-md bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                                    <Maximize2 className="size-3.5" />
+                                  </span>
+                                </button>
+                                <div className="p-2.5">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <p className="text-xs font-semibold leading-snug line-clamp-2">
+                                      {item.name}
+                                    </p>
+                                    {isSafeHttpUrl(item.imageUrl) && (
+                                      <a
+                                        href={item.imageUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        aria-label={`Open full image for ${item.name}`}
+                                        className={`shrink-0 rounded p-0.5 transition-colors ${
+                                          isDark
+                                            ? 'text-zinc-400 hover:text-zinc-200'
+                                            : 'text-zinc-400 hover:text-zinc-700'
+                                        }`}
+                                      >
+                                        <ExternalLink className="size-3.5" />
+                                      </a>
+                                    )}
+                                  </div>
+                                  {(item.priceText || typeof item.inStock === 'boolean') && (
+                                    <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                                      {item.priceText ? (
+                                        <span className="font-semibold tabular-nums">
+                                          {item.priceText}
+                                        </span>
+                                      ) : (
+                                        <span />
+                                      )}
+                                      {typeof item.inStock === 'boolean' && (
+                                        <span
+                                          className={
+                                            item.inStock
+                                              ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                                              : 'font-medium text-rose-500'
+                                          }
+                                        >
+                                          {item.inStock ? 'In Stock' : 'Out of Stock'}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+                                  {item.sku && (
+                                    <p
+                                      className={`mt-0.5 text-[10px] font-mono ${
+                                        isDark ? 'text-zinc-400' : 'text-zinc-500'
+                                      }`}
+                                    >
+                                      SKU: {item.sku}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
                       {!isUser && msg.bookingConfirmation && msg.id !== streamingMessageId && (
                         <div
                           className={`mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
@@ -4124,6 +4280,94 @@ export function ChatbotPanel({
               className="absolute inset-0 h-full w-full border-0"
               allow="payment"
             />
+          </div>
+        </div>
+      )}
+
+      {previewProductImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewProductImage.name}
+          onClick={() => setPreviewProductImage(null)}
+          className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`relative flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-2xl border shadow-2xl ${
+              isDark
+                ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
+                : 'border-zinc-200 bg-white text-zinc-900'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-black/10 px-4 py-3 dark:border-white/10">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">
+                  {previewProductImage.name}
+                </p>
+                {previewProductImage.priceText && (
+                  <p
+                    className={`text-xs font-medium ${
+                      isDark ? 'text-zinc-400' : 'text-zinc-500'
+                    }`}
+                  >
+                    {previewProductImage.priceText}
+                    {typeof previewProductImage.inStock === 'boolean'
+                      ? ` · ${previewProductImage.inStock ? 'In Stock' : 'Out of Stock'}`
+                      : ''}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {isSafeHttpUrl(previewProductImage.imageUrl) && (
+                  <a
+                    href={previewProductImage.imageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                      isDark
+                        ? 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
+                        : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                    }`}
+                  >
+                    <span>Open</span>
+                    <ExternalLink className="size-3" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewProductImage(null)}
+                  aria-label="Close product image preview"
+                  className={`grid size-7 place-items-center rounded-full transition-colors ${
+                    isDark
+                      ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                      : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                  }`}
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            </div>
+            <div
+              className={`flex max-h-[65vh] items-center justify-center overflow-auto p-3 ${
+                isDark ? 'bg-zinc-950' : 'bg-zinc-50'
+              }`}
+            >
+              <img
+                src={previewProductImage.imageUrl}
+                alt={previewProductImage.name}
+                className="max-h-[58vh] w-auto max-w-full rounded-lg object-contain"
+              />
+            </div>
+            {previewProductImage.description && (
+              <p
+                className={`border-t border-black/10 px-4 py-2.5 text-xs leading-relaxed dark:border-white/10 ${
+                  isDark ? 'text-zinc-300' : 'text-zinc-600'
+                }`}
+              >
+                {previewProductImage.description}
+              </p>
+            )}
           </div>
         </div>
       )}

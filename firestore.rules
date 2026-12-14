@@ -470,6 +470,27 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidProduct(data, workspaceId, productId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'createdBy', 'agentId', 'name', 'inStock', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'workspaceOwnerId', 'memberUids', 'createdBy', 'agentId', 'name', 'sku', 'price', 'currency', 'description', 'imageUrl', 'category', 'inStock', 'createdAt', 'updatedAt'])
+        && data.id == productId
+        && data.workspaceId == workspaceId
+        && isValidId(data.workspaceOwnerId)
+        && isValidMemberList(data.memberUids)
+        && isValidId(data.createdBy)
+        && isValidId(data.agentId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && (!('sku' in data) || (data.sku is string && data.sku.size() <= 80))
+        && (!('price' in data) || (data.price is number))
+        && (!('currency' in data) || (data.currency is string && data.currency.size() <= 10))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 80))
+        && data.inStock is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidPublicWidgetFeedback(data, feedbackId) {
       return data.keys().hasAll(['id', 'sessionId', 'workspaceId', 'workspaceOwnerId', 'agentId', 'agentName', 'turnKey', 'vote', 'userQuestion', 'assistantReply', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['id', 'sessionId', 'workspaceId', 'workspaceOwnerId', 'agentId', 'agentName', 'hostDomain', 'turnKey', 'vote', 'userQuestion', 'assistantReply', 'reason', 'status', 'linkedQnaId', 'createdAt', 'updatedAt'])
@@ -867,6 +888,31 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time;
         allow delete: if isVerified() && isValidId(workspaceId) && isValidId(integrationId) && isWorkspaceMember(workspaceId);
+      }
+
+      match /products/{productId} {
+        allow list: if isVerified() && (
+          existing().workspaceOwnerId == request.auth.uid ||
+          request.auth.uid in existing().memberUids
+        );
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(productId) && isWorkspaceMember(workspaceId);
+        allow create: if isVerified() && isValidId(workspaceId) && isValidId(productId)
+          && isValidProduct(incoming(), workspaceId, productId)
+          && isWorkspaceMember(workspaceId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().workspaceOwnerId == getWorkspace(workspaceId).ownerId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(workspaceId) && isValidId(productId)
+          && isValidProduct(incoming(), workspaceId, productId)
+          && isWorkspaceMember(workspaceId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().workspaceOwnerId == existing().workspaceOwnerId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(productId) && isWorkspaceMember(workspaceId);
       }
     }
 

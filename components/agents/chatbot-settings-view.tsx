@@ -27,6 +27,7 @@ import {
   parseCustomResponseContent,
 } from '@/lib/custom-responses';
 import { VOICE_OPTIONS } from '@/lib/demo-data';
+import { buildAgentKnowledgeItems } from '@/lib/product-knowledge';
 import { normalizeWorkingHours } from '@/lib/working-hours';
 import {
   AgentPersonality,
@@ -388,6 +389,7 @@ export function ChatbotSettingsView({
     updateAgent,
     addLead,
     knowledgeSources,
+    products,
     addWebsiteOrTextKnowledge,
     actions,
     widgets,
@@ -433,7 +435,7 @@ export function ChatbotSettingsView({
     Boolean(initialCfg?.emailConversationToVisitor)
   );
   const [gptModel, setGptModel] = useState(
-    initialCfg?.gptModel || 'openrouter/free'
+    getModelOption(initialCfg?.gptModel).id
   );
   const [rateLimitThreadEnabled, setRateLimitThreadEnabled] = useState(
     Boolean(initialCfg?.rateLimitThreadEnabled)
@@ -2228,19 +2230,11 @@ export function ChatbotSettingsView({
                               }
                             : {}),
                         },
-                        knowledgeItems: knowledgeSources
-                          .filter(
-                            (k) =>
-                              k.agentId === agent.id &&
-                              k.processingStatus === 'ready' &&
-                              Boolean(k.content?.trim())
-                          )
-                          .map((k) => ({
-                            sourceName: k.sourceName,
-                            sourceType: k.sourceType,
-                            sourceUrl: k.sourceUrl,
-                            content: k.content || '',
-                          })),
+                        knowledgeItems: buildAgentKnowledgeItems(
+                          knowledgeSources,
+                          products,
+                          agent.id
+                        ),
                         actions: actions.filter((a) => a.agentId === agent.id),
                         widgets: widgets.filter((w) => w.agentId === agent.id),
                         preferLiveActions: true,

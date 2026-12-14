@@ -2123,6 +2123,27 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
               <li>
                 <button
                   type="button"
+                  onClick={() => {
+                    if (agent?.id) {
+                      router.push(`/agents/${agent.id}?tab=files&subtab=products`);
+                    }
+                  }}
+                  className="group flex w-full items-center gap-x-2.5 rounded-md py-1.5 pl-8 pr-2 text-xs font-medium text-gray-600 hover:bg-gray-100 hover:text-blue-600 transition"
+                >
+                  <img
+                    src="https://cdn-icons-png.flaticon.com/512/10951/10951869.png"
+                    alt="Products"
+                    width={256}
+                    height={256}
+                    className="h-4 w-4 object-contain shrink-0"
+                  />
+                  <span>Products &amp; Inventory</span>
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
                   onClick={() => handleSelectTab('auto-sync')}
                   className={navBtnClass(activeTab === 'auto-sync')}
                 >

@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Bot, CheckCircle2, FileText, MessageSquare, Send, Sparkles } from 'lucide-react';
+import { Bot, CheckCircle2, ExternalLink, FileText, MessageSquare, Send, Sparkles } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
+import { buildAgentKnowledgeItems, isSafeHttpUrl } from '@/lib/product-knowledge';
+import { ProductImageAttachment } from '@/lib/types';
 
 export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string } = {}) {
-  const { agents, knowledgeSources, activeWorkspace, pushToast } = useApp();
+  const { agents, knowledgeSources, products, activeWorkspace, pushToast } = useApp();
   const [selectedAgentId, setSelectedAgentId] = useState<string>(
     scopedAgentId || agents[0]?.id || ''
   );
@@ -14,6 +16,7 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
   const [result, setResult] = useState<{
     answer: string;
     usedSources: string[];
+    productImages?: ProductImageAttachment[];
     customResponseMatched?: {
       question: string;
       mode: 'exact' | 'ai';
@@ -28,22 +31,11 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
     if (!question.trim() || !activeWorkspace) return;
 
     const targetAgent = agents.find((a) => a.id === selectedAgentId);
-    const items = knowledgeSources
-      .filter(
-        (s) =>
-          (!selectedAgentId ||
-            selectedAgentId === 'all' ||
-            s.agentId === selectedAgentId) &&
-          s.processingStatus === 'ready' &&
-          typeof s.content === 'string' &&
-          s.content.trim().length > 0
-      )
-      .map((s) => ({
-        sourceName: s.sourceName,
-        sourceType: s.sourceType,
-        sourceUrl: s.sourceUrl,
-        content: s.content || '',
-      }));
+    const items = buildAgentKnowledgeItems(
+      knowledgeSources,
+      products,
+      selectedAgentId || 'all'
+    );
 
     setLoading(true);
     setResult(null);
@@ -224,6 +216,59 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
                 <p className="mt-2.5 text-sm leading-relaxed text-neutral-900 dark:text-neutral-100 whitespace-pre-line">
                   {result.answer}
                 </p>
+
+                {Array.isArray(result.productImages) && result.productImages.length > 0 && (
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {result.productImages.map((item, idx) => (
+                      <div
+                        key={item.productId || `${item.name}_${idx}`}
+                        className="overflow-hidden rounded-lg border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+                      >
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          className="h-40 w-full bg-neutral-100 object-cover dark:bg-neutral-950"
+                        />
+                        <div className="p-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                              {item.name}
+                            </p>
+                            {isSafeHttpUrl(item.imageUrl) && (
+                              <a
+                                href={item.imageUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Open full image for ${item.name}`}
+                                className="shrink-0 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                            )}
+                          </div>
+                          {(item.priceText || typeof item.inStock === 'boolean') && (
+                            <div className="mt-1 flex items-center justify-between text-[11px]">
+                              <span className="font-semibold text-neutral-700 dark:text-neutral-300">
+                                {item.priceText || ''}
+                              </span>
+                              {typeof item.inStock === 'boolean' && (
+                                <span
+                                  className={
+                                    item.inStock
+                                      ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                                      : 'font-medium text-rose-500'
+                                  }
+                                >
+                                  {item.inStock ? 'In Stock' : 'Out of Stock'}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {result.usedSources.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-indigo-200/60 pt-3 text-xs text-neutral-600 dark:border-indigo-900/60 dark:text-neutral-400">

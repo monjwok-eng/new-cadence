@@ -304,6 +304,9 @@ export async function POST(req: NextRequest) {
         ...(result.widgetAttachment
           ? { widgetAttachment: result.widgetAttachment }
           : {}),
+        ...(result.productImages?.length
+          ? { productImages: result.productImages }
+          : {}),
         ...(supportNotice.triggered ? { supportNotice } : {}),
       };
     };
@@ -311,6 +314,7 @@ export async function POST(req: NextRequest) {
     const replyParams = {
       agent,
       model: configuredModel,
+      items,
       snippets: topSnippets,
       customMatch,
       totalKnowledgeCount: items.length,

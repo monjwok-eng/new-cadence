@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { X } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { KnowledgeSource, KnowledgeSourceType } from '@/lib/types';
 import { AddFilesModal } from './add-files-modal';
 import { KnowledgePlayground } from './knowledge-playground';
+import { ProductsInventoryView } from './products-inventory-view';
 
-type MainTab = 'sources' | 'playground';
+type MainTab = 'sources' | 'products' | 'playground';
 type StatusFilter = 'all' | 'trained' | 'pending' | 'failed';
 
 function formatKbSize(src: KnowledgeSource): string {
@@ -44,13 +46,25 @@ export function KnowledgeBaseView({
     activeWorkspace,
     agents,
     knowledgeSources,
+    products,
     updateKnowledgeSource,
     uploadKnowledgeFile,
     deleteKnowledgeSource,
     pushToast,
   } = useApp();
 
-  const [mainTab] = useState<MainTab>('sources');
+  const searchParams = useSearchParams();
+  const subtabParam = searchParams.get('subtab') || searchParams.get('section');
+  const [mainTab, setMainTab] = useState<MainTab>(
+    subtabParam === 'products' ? 'products' : 'sources'
+  );
+  const [prevSubtabParam, setPrevSubtabParam] = useState(subtabParam);
+  if (subtabParam !== prevSubtabParam) {
+    setPrevSubtabParam(subtabParam);
+    if (subtabParam === 'products') {
+      setMainTab('products');
+    }
+  }
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter] = useState<'all' | KnowledgeSourceType>(
     initialSourceType || 'all'
@@ -340,77 +354,186 @@ export function KnowledgeBaseView({
   return (
     <div className="px-4 py-6 sm:px-6 sm:py-8">
       <div className="space-y-6">
-        {/* Top Header & Actions */}
-        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-          <div>
-            <div className="inline-flex items-center gap-3">
+        {/* Navigation Tabs Bar */}
+        <div className="flex flex-col gap-4 border-b border-gray-200 pb-4">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
               <h1 className="text-3xl font-bold text-gray-900">Files &amp; Data Sources</h1>
-            </div>
-          </div>
-          <div className="flex flex-row items-center space-x-4">
-            <div className="group relative z-10 flex items-center">
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                className="inline-flex items-center justify-center text-gray-500 transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600"
-              >
-                <span className="sr-only">Export to CSV</span>
-                <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M224,152v56a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v56H208V152a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,132.69V40a8,8,0,0,0-16,0v92.69L93.66,106.34a8,8,0,0,0-11.32,11.32Z"></path></svg>
-              </button>
-              <span className="absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 -bottom-10 left-1/2 rounded-md px-3 py-2 group-hover:scale-100">Export to CSV</span>
-            </div>
-            <div className="relative flex-1">
-              <form onSubmit={(e) => e.preventDefault()}>
-                <div className="relative">
-                  <label htmlFor="search-input" className="sr-only">Search files</label>
-                  <input
-                    id="search-input"
-                    type="text"
-                    name="search"
-                    aria-label="Search files"
-                    placeholder="Search files..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="block w-full bg-white text-sm shadow-sm rounded-md border border-gray-300 px-3 py-2 pl-10 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:w-64"
-                  />
-                  <div className="pointer-events-none absolute flex items-center inset-y-0 left-0 pl-3">
-                    <svg className="h-4 w-4 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                  </div>
-                </div>
-              </form>
+              <p className="mt-1 text-sm text-gray-500">
+                Train your AI assistant with files, web URLs, and full product inventory catalog.
+              </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowUploadModal(true)}
-              className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 max-sm:hidden sm:w-auto"
-            >
-              <svg aria-hidden="true" className="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"></path></svg>
-              <span className="max-md:hidden">Add Files</span>
-              <span className="md:hidden">Add</span>
-            </button>
+            {/* Sub-tab Navigation Switcher */}
+            <div className="inline-flex rounded-xl bg-gray-100 p-1 text-sm font-semibold shadow-inner">
+              <button
+                type="button"
+                onClick={() => setMainTab('sources')}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 transition ${
+                  mainTab === 'sources'
+                    ? 'bg-white text-gray-900 shadow-sm font-bold'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                <svg className="h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span>Files &amp; Documents</span>
+                <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">
+                  {scopedKnowledgeSources.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMainTab('products')}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 transition ${
+                  mainTab === 'products'
+                    ? 'bg-white text-blue-700 shadow-sm font-bold ring-1 ring-blue-100'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                <img
+                  src="https://cdn-icons-png.flaticon.com/512/10951/10951869.png"
+                  alt="Products"
+                  width={256}
+                  height={256}
+                  className="h-5 w-5 object-contain shrink-0"
+                />
+                <span>Products &amp; Inventory</span>
+                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-700">
+                  {products.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMainTab('playground')}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 transition ${
+                  mainTab === 'playground'
+                    ? 'bg-white text-indigo-700 shadow-sm font-bold ring-1 ring-indigo-100'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                <svg className="h-4 w-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                <span>Playground</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Mobile Add Files Link */}
-        <a
-          href="#add-files"
-          onClick={(e) => {
-            e.preventDefault();
-            setShowUploadModal(true);
-          }}
-          className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:hidden"
-        >
-          <svg aria-hidden="true" className="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"></path></svg>
-          Add Files
-        </a>
+        {mainTab === 'products' ? (
+          /* PRODUCTS SECTION */
+          <ProductsInventoryView scopedAgentId={scopedAgentId} />
+        ) : mainTab === 'playground' ? (
+          <KnowledgePlayground scopedAgentId={scopedAgentId} />
+        ) : (
+          <>
+            {/* Products Quick-Access Banner inside Files View */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50/90 via-indigo-50/40 to-white p-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-2 shadow-sm ring-1 ring-blue-100">
+                  <img
+                    src="https://cdn-icons-png.flaticon.com/512/10951/10951869.png"
+                    alt="Products"
+                    width={256}
+                    height={256}
+                    className="h-7 w-7 object-contain"
+                  />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-bold text-gray-900">
+                      Product Catalog &amp; Inventory Management
+                    </p>
+                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-800">
+                      {products.length} Products
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-600 mt-0.5">
+                    Add products with prices, SKU, and photos. AI chatbots use this to quote prices and share product images in chat.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMainTab('products')}
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 transition sm:shrink-0"
+              >
+                <span>Open Products Section</span>
+                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
 
-          {mainTab === 'playground' ? (
-            <KnowledgePlayground scopedAgentId={scopedAgentId} />
-          ) : (
-            <>
-              {/* Stat Cards Grid */}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {/* Files Top Actions (Search & Add Files) */}
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Knowledge Files &amp; Links</h2>
+              </div>
+              <div className="flex flex-row items-center space-x-4">
+                <div className="group relative z-10 flex items-center">
+                  <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    className="inline-flex items-center justify-center text-gray-500 transition-all duration-150 -m-1.5 rounded-lg p-1.5 hover:bg-gray-100 hover:text-blue-600 focus:bg-gray-100 focus:text-blue-600"
+                  >
+                    <span className="sr-only">Export to CSV</span>
+                    <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M224,152v56a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v56H208V152a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,132.69V40a8,8,0,0,0-16,0v92.69L93.66,106.34a8,8,0,0,0-11.32,11.32Z"></path></svg>
+                  </button>
+                  <span className="absolute -translate-x-1/2 scale-0 whitespace-nowrap bg-gray-900 text-xs font-semibold text-white transition-all duration-200 -bottom-10 left-1/2 rounded-md px-3 py-2 group-hover:scale-100">Export to CSV</span>
+                </div>
+                <div className="relative flex-1">
+                  <form onSubmit={(e) => e.preventDefault()}>
+                    <div className="relative">
+                      <label htmlFor="search-input" className="sr-only">Search files</label>
+                      <input
+                        id="search-input"
+                        type="text"
+                        name="search"
+                        aria-label="Search files"
+                        placeholder="Search files..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="block w-full bg-white text-sm shadow-sm rounded-md border border-gray-300 px-3 py-2 pl-10 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:w-64"
+                      />
+                      <div className="pointer-events-none absolute flex items-center inset-y-0 left-0 pl-3">
+                        <svg className="h-4 w-4 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowUploadModal(true)}
+                  className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 max-sm:hidden sm:w-auto"
+                >
+                  <svg aria-hidden="true" className="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"></path></svg>
+                  <span className="max-md:hidden">Add Files</span>
+                  <span className="md:hidden">Add</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile Add Files Link */}
+            <a
+              href="#add-files"
+              onClick={(e) => {
+                e.preventDefault();
+                setShowUploadModal(true);
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:hidden"
+            >
+              <svg aria-hidden="true" className="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"></path></svg>
+              Add Files
+            </a>
+
+            {/* Stat Cards Grid */}
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 {/* Total Card */}
                 <div
                   className={`relative transition-all duration-200 rounded-lg hover:bg-gray-50 hover:shadow-md ${

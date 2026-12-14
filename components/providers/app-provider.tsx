@@ -67,6 +67,10 @@ import {
   subscribePublicWidgetFeedback,
   subscribePublicWidgetLeads,
   subscribePublicWidgetTurns,
+  createProductInDb,
+  deleteProductInDb,
+  subscribeWorkspaceProducts,
+  updateProductInDb,
   subscribeWorkspaceAgents,
   subscribeWorkspaceApiKeys,
   subscribeWorkspaceIntegrations,
@@ -104,6 +108,7 @@ import {
   LeadStatus,
   OnboardingData,
   PlanTier,
+  Product,
   PublicWidgetFeedback,
   TeamMember,
   UserProfile,
@@ -226,6 +231,33 @@ interface AppContextValue {
     }
   ) => Promise<string | undefined>;
   deleteKnowledgeSource: (source: KnowledgeSource) => Promise<void>;
+  products: Product[];
+  addProduct: (input: {
+    name: string;
+    sku?: string;
+    price?: number;
+    currency?: string;
+    description?: string;
+    imageUrl?: string;
+    category?: string;
+    inStock: boolean;
+    agentId?: string;
+  }) => Promise<Product>;
+  updateProduct: (productId: string, updates: Partial<Product>) => Promise<void>;
+  deleteProduct: (productId: string) => Promise<void>;
+  importProducts: (
+    items: Array<{
+      name: string;
+      sku?: string;
+      price?: number;
+      currency?: string;
+      description?: string;
+      imageUrl?: string;
+      category?: string;
+      inStock?: boolean;
+      agentId?: string;
+    }>
+  ) => Promise<number>;
   syncPublicWidgets: () => Promise<void>;
   widgets: AgentWidget[];
   addWidget: (input: {
@@ -364,6 +396,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeWorkspaceId, setActiveWorkspaceIdState] = useState<string>('');
   const [rawAgents, setRawAgents] = useState<VoiceAgent[]>([]);
   const [knowledgeSources, setKnowledgeSources] = useState<KnowledgeSource[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [widgetCalls, setWidgetCalls] = useState<CallRecord[]>([]);
   const [widgetEscalations, setWidgetEscalations] = useState<EscalationSession[]>([]);
   const [publicWidgetFeedback, setPublicWidgetFeedback] = useState<PublicWidgetFeedback[]>([]);
@@ -383,6 +416,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     workspaceName?: string;
   }>({});
   const cookieConsentRef = useRef<CookieConsentValue | null>(null);
+  const productsRef = useRef<Product[]>([]);
+  const syncedKnowledgeBundleKeyRef = useRef<Map<string, string>>(new Map());
+  const syncedWidgetDocKeyRef = useRef<Map<string, string>>(new Map());
+
+  useEffect(() => {
+    productsRef.current = products;
+  }, [products]);
 
   const applyThemeClass = useCallback(() => {
     if (typeof document === 'undefined') return;
@@ -694,6 +734,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLoadedAgentsWorkspaceId(wsId);
       }),
       subscribeWorkspaceKnowledge(wsId, uid, setKnowledgeSources),
+      subscribeWorkspaceProducts(wsId, uid, (items) => {
+        productsRef.current = items;
+        setProducts(items);
+      }),
       subscribePublicWidgetTurns(wsId, ownerId, uid, setWidgetCalls),
       subscribePublicWidgetEscalations(wsId, ownerId, uid, setWidgetEscalations),
       subscribePublicWidgetFeedback(wsId, ownerId, uid, setPublicWidgetFeedback),
@@ -711,6 +755,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const syncedCalendlyKeysRef = useRef<Map<string, string>>(new Map());
 
+  const computeBundleSyncKey = useCallback(
+    (wsId: string, agentId: string, sources: KnowledgeSource[], prods: Product[]) => {
+      const srcSig = sources
+        .filter((s) => s.agentId === agentId && s.processingStatus === 'ready')
+        .map((s) => `${s.id}:${s.sourceName}:${(s.content || '').length}:${s.updatedAt || ''}`)
+        .join('|');
+      const prodSig = prods
+        .filter((p) => !p.agentId || p.agentId === 'all' || p.agentId === agentId)
+        .map(
+          (p) =>
+            `${p.id}:${p.name}:${p.sku || ''}:${p.price ?? ''}:${p.currency || ''}:${p.inStock}:${p.category || ''}:${(p.description || '').length}:${p.updatedAt || ''}`
+        )
+        .join('|');
+      return `${wsId}::${agentId}::${srcSig}::${prodSig}`;
+    },
+    []
+  );
+
   useEffect(() => {
     if (!authReady || !firebaseUser || !isEmailVerified || !activeWorkspace || rawAgents.length === 0) {
       return;
@@ -718,10 +780,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const wsId = activeWorkspace.id;
     const ownerId = activeWorkspace.ownerId;
     rawAgents.forEach((agent) => {
-      syncPublicWidgetDoc(agent.id, wsId, ownerId, agent).catch(() => {});
-      syncPublicWidgetKnowledgeBundle(wsId, agent.id, knowledgeSources).catch(() => {});
+      const docKey = `${wsId}:${ownerId}:${agent.id}:${agent.updatedAt || ''}:${agent.status}:${agent.name}:${agent.businessName}:${agent.welcomeMessage || ''}:${JSON.stringify(agent.widgetConfig || {})}`;
+      if (syncedWidgetDocKeyRef.current.get(agent.id) !== docKey) {
+        syncedWidgetDocKeyRef.current.set(agent.id, docKey);
+        syncPublicWidgetDoc(agent.id, wsId, ownerId, agent).catch(() => {
+          syncedWidgetDocKeyRef.current.delete(agent.id);
+        });
+      }
     });
-  }, [authReady, firebaseUser, isEmailVerified, activeWorkspace, rawAgents, knowledgeSources]);
+  }, [authReady, firebaseUser, isEmailVerified, activeWorkspace, rawAgents]);
+
+  useEffect(() => {
+    if (!authReady || !firebaseUser || !isEmailVerified || !activeWorkspace || rawAgents.length === 0) {
+      return;
+    }
+    const wsId = activeWorkspace.id;
+    rawAgents.forEach((agent) => {
+      const bundleKey = computeBundleSyncKey(wsId, agent.id, knowledgeSources, products);
+      if (syncedKnowledgeBundleKeyRef.current.get(agent.id) !== bundleKey) {
+        syncedKnowledgeBundleKeyRef.current.set(agent.id, bundleKey);
+        syncPublicWidgetKnowledgeBundle(wsId, agent.id, knowledgeSources, products).catch(() => {
+          syncedKnowledgeBundleKeyRef.current.delete(agent.id);
+        });
+      }
+    });
+  }, [
+    authReady,
+    firebaseUser,
+    isEmailVerified,
+    activeWorkspace,
+    rawAgents,
+    knowledgeSources,
+    products,
+    computeBundleSyncKey,
+  ]);
 
   useEffect(() => {
     if (!authReady || !firebaseUser || !isEmailVerified || integrations.length === 0) {
@@ -1190,6 +1282,147 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [activeWorkspace]
   );
 
+  const syncAffectedAgentBundles = useCallback(
+    async (wsId: string, nextProducts: Product[], scopedAgentId?: string) => {
+      const targetAgents = rawAgents.filter(
+        (agent) => !scopedAgentId || scopedAgentId === 'all' || scopedAgentId === agent.id
+      );
+      await Promise.all(
+        targetAgents.map(async (agent) => {
+          const bundleKey = computeBundleSyncKey(
+            wsId,
+            agent.id,
+            knowledgeSources,
+            nextProducts
+          );
+          syncedKnowledgeBundleKeyRef.current.set(agent.id, bundleKey);
+          await syncPublicWidgetKnowledgeBundle(
+            wsId,
+            agent.id,
+            knowledgeSources,
+            nextProducts
+          ).catch(() => {
+            syncedKnowledgeBundleKeyRef.current.delete(agent.id);
+          });
+        })
+      );
+    },
+    [rawAgents, knowledgeSources, computeBundleSyncKey]
+  );
+
+  const addProduct = useCallback(
+    async (input: {
+      name: string;
+      sku?: string;
+      price?: number;
+      currency?: string;
+      description?: string;
+      imageUrl?: string;
+      category?: string;
+      inStock: boolean;
+      agentId?: string;
+    }): Promise<Product> => {
+      if (!firebaseUser || !activeWorkspace) throw new Error('Workspace not ready.');
+      const res = await createProductInDb(
+        activeWorkspace.id,
+        activeWorkspace.ownerId,
+        firebaseUser.uid,
+        input.agentId || 'all',
+        input
+      );
+      const nextProducts = [res, ...productsRef.current.filter((p) => p.id !== res.id)];
+      productsRef.current = nextProducts;
+      setProducts(nextProducts);
+      await syncAffectedAgentBundles(activeWorkspace.id, nextProducts, res.agentId);
+      return res;
+    },
+    [firebaseUser, activeWorkspace, syncAffectedAgentBundles]
+  );
+
+  const updateProduct = useCallback(
+    async (productId: string, updates: Partial<Product>) => {
+      if (!activeWorkspace) throw new Error('Workspace not ready.');
+      await updateProductInDb(activeWorkspace.id, productId, updates);
+      const existing = productsRef.current.find((p) => p.id === productId);
+      const nextProducts = productsRef.current.map((p) =>
+        p.id === productId ? { ...p, ...updates } : p
+      );
+      productsRef.current = nextProducts;
+      setProducts(nextProducts);
+      await syncAffectedAgentBundles(
+        activeWorkspace.id,
+        nextProducts,
+        updates.agentId || existing?.agentId
+      );
+    },
+    [activeWorkspace, syncAffectedAgentBundles]
+  );
+
+  const deleteProduct = useCallback(
+    async (productId: string) => {
+      if (!activeWorkspace) throw new Error('Workspace not ready.');
+      const existing = productsRef.current.find((p) => p.id === productId);
+      await deleteProductInDb(activeWorkspace.id, productId);
+      const nextProducts = productsRef.current.filter((p) => p.id !== productId);
+      productsRef.current = nextProducts;
+      setProducts(nextProducts);
+      await syncAffectedAgentBundles(
+        activeWorkspace.id,
+        nextProducts,
+        existing?.agentId
+      );
+    },
+    [activeWorkspace, syncAffectedAgentBundles]
+  );
+
+  const importProducts = useCallback(
+    async (
+      items: Array<{
+        name: string;
+        sku?: string;
+        price?: number;
+        currency?: string;
+        description?: string;
+        imageUrl?: string;
+        category?: string;
+        inStock?: boolean;
+        agentId?: string;
+      }>
+    ): Promise<number> => {
+      if (!firebaseUser || !activeWorkspace) throw new Error('Workspace not ready.');
+      let count = 0;
+      let nextProducts = [...productsRef.current];
+      for (const item of items) {
+        if (!item.name?.trim()) continue;
+        const created = await createProductInDb(
+          activeWorkspace.id,
+          activeWorkspace.ownerId,
+          firebaseUser.uid,
+          item.agentId || 'all',
+          {
+            name: item.name.trim(),
+            sku: item.sku,
+            price: typeof item.price === 'number' ? item.price : 0,
+            currency: item.currency || 'USD',
+            description: item.description,
+            imageUrl: item.imageUrl,
+            category: item.category || 'General',
+            inStock: item.inStock !== false,
+          }
+        );
+        nextProducts = [created, ...nextProducts.filter((p) => p.id !== created.id)];
+        count++;
+      }
+      if (count > 0) {
+        productsRef.current = nextProducts;
+        setProducts(nextProducts);
+        await syncAffectedAgentBundles(activeWorkspace.id, nextProducts);
+      }
+      return count;
+    },
+    [firebaseUser, activeWorkspace, syncAffectedAgentBundles]
+  );
+
   const syncPublicWidgets = useCallback(async () => {
     if (!activeWorkspace) return;
     await Promise.all(
@@ -1203,7 +1436,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await syncPublicWidgetKnowledgeBundle(
           activeWorkspace.id,
           agent.id,
-          knowledgeSources
+          knowledgeSources,
+          productsRef.current
         );
       })
     );
@@ -1578,6 +1812,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateKnowledgeSource,
         uploadKnowledgeFile,
         deleteKnowledgeSource,
+        products,
+        addProduct,
+        updateProduct,
+        deleteProduct,
+        importProducts,
         syncPublicWidgets,
         widgets,
         addWidget,

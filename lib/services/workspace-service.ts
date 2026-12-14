@@ -16,7 +16,12 @@ import {
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { User } from 'firebase/auth';
+import { DEFAULT_CHATBOT_MODEL_ID } from '@/lib/chatbot-models';
 import { isCustomResponseItem } from '@/lib/custom-responses';
+import {
+  filterProductsForAgent,
+  formatProductKnowledgeItem,
+} from '@/lib/product-knowledge';
 import { db, storage } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firestore-errors';
 import {
@@ -41,6 +46,7 @@ import {
   LeadStatus,
   OnboardingData,
   PlanTier,
+  Product,
   PromptButtonItem,
   PublicWidgetFeedback,
   TeamMember,
@@ -452,9 +458,7 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
       : undefined,
     enablePageContextAwareness: Boolean(config.enablePageContextAwareness),
     emailConversationToVisitor: Boolean(config.emailConversationToVisitor),
-    gptModel: config.gptModel
-      ? sanitizeText(config.gptModel, 60)
-      : 'openrouter/free',
+    gptModel: DEFAULT_CHATBOT_MODEL_ID,
     rateLimitThreadEnabled: Boolean(config.rateLimitThreadEnabled),
     rateLimitThreadMaxMessages:
       typeof config.rateLimitThreadMaxMessages === 'number' &&
@@ -1761,7 +1765,8 @@ export async function syncPublicWidgetDoc(
 export async function syncPublicWidgetKnowledgeBundle(
   workspaceId: string,
   agentId: string,
-  sources: KnowledgeSource[]
+  sources: KnowledgeSource[],
+  productsArg?: Product[]
 ) {
   const relevant = sources
     .filter(
@@ -1777,6 +1782,10 @@ export async function syncPublicWidgetKnowledgeBundle(
       return aCustom - bCustom;
     });
 
+  const allProducts =
+    productsArg !== undefined ? productsArg : readLocalProducts(workspaceId);
+  const matchingProducts = filterProductsForAgent(allProducts, agentId);
+
   const compactItems: {
     sourceName: string;
     sourceType: string;
@@ -1784,6 +1793,7 @@ export async function syncPublicWidgetKnowledgeBundle(
     content: string;
   }[] = [];
   let totalChars = 2; // '[]'
+  const maxSourcesChars = matchingProducts.length > 0 ? 54000 : 76000;
 
   for (const src of relevant.slice(0, 60)) {
     const snippet = sanitizeText(src.content || '', 3500);
@@ -1799,6 +1809,16 @@ export async function syncPublicWidgetKnowledgeBundle(
       ...(src.sourceUrl ? { sourceUrl: sanitizeText(src.sourceUrl, 200) } : {}),
       content: snippet,
     };
+    const serialized = JSON.stringify(item);
+    if (totalChars + serialized.length + 2 > maxSourcesChars) break;
+    compactItems.push(item);
+    totalChars += serialized.length + 2;
+  }
+
+  // Include product catalog items for live chatbot retrieval
+  for (const prod of matchingProducts.slice(0, 100)) {
+    const item = formatProductKnowledgeItem(prod);
+    if (!item) continue;
     const serialized = JSON.stringify(item);
     if (totalChars + serialized.length + 2 > 76000) break;
     compactItems.push(item);
@@ -3737,6 +3757,230 @@ export async function deleteAgentIntegrationInDb(
       return;
     }
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// -------------------------------------------------------------
+// Products Catalog Management
+// -------------------------------------------------------------
+
+const LOCAL_PRODUCTS_PREFIX = 'cadence_products_';
+
+export function readLocalProducts(workspaceId: string): Product[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(`${LOCAL_PRODUCTS_PREFIX}${workspaceId}`);
+    return raw ? (JSON.parse(raw) as Product[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeLocalProducts(workspaceId: string, items: Product[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(`${LOCAL_PRODUCTS_PREFIX}${workspaceId}`, JSON.stringify(items));
+  } catch {
+    // ignore
+  }
+}
+
+export function subscribeWorkspaceProducts(
+  workspaceId: string,
+  uid: string,
+  onData: (items: Product[]) => void
+) {
+  const localInitial = readLocalProducts(workspaceId);
+  if (localInitial.length > 0) {
+    onData(localInitial);
+  }
+
+  const path = `workspaces/${workspaceId}/products`;
+  const q = query(
+    collection(db, path),
+    where('workspaceId', '==', workspaceId),
+    where('memberUids', 'array-contains', uid)
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: Product[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: data.id || d.id,
+          workspaceId: data.workspaceId,
+          workspaceOwnerId: data.workspaceOwnerId,
+          memberUids: data.memberUids || [uid],
+          createdBy: data.createdBy,
+          agentId: data.agentId || 'all',
+          name: data.name,
+          sku: data.sku || '',
+          price: typeof data.price === 'number' ? data.price : undefined,
+          currency: data.currency || 'USD',
+          description: data.description || '',
+          imageUrl: data.imageUrl || '',
+          category: data.category || '',
+          inStock: data.inStock !== false,
+          createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : data.createdAt,
+          updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate().toISOString() : data.updatedAt,
+        };
+      });
+
+      const currentLocal = readLocalProducts(workspaceId);
+      const firestoreIds = new Set(items.map((i) => i.id));
+      const unsynced = currentLocal.filter((l) => !firestoreIds.has(l.id));
+      const combined = [...items, ...unsynced];
+
+      writeLocalProducts(workspaceId, combined);
+      onData(combined);
+    },
+    (err) => {
+      const cached = readLocalProducts(workspaceId);
+      onData(cached);
+      if (!isPermissionDeniedError(err)) {
+        console.warn('Products subscription fallback to local cache:', err);
+      }
+    }
+  );
+}
+
+export async function createProductInDb(
+  workspaceId: string,
+  ownerId: string,
+  uid: string,
+  agentId: string,
+  input: {
+    name: string;
+    sku?: string;
+    price?: number;
+    currency?: string;
+    description?: string;
+    imageUrl?: string;
+    category?: string;
+    inStock: boolean;
+  }
+): Promise<Product> {
+  const productId = `prod_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const now = new Date().toISOString();
+  const cleanImageUrl = input.imageUrl?.trim() || '';
+  const firestoreSafeImageUrl =
+    cleanImageUrl.length <= 1000 ? cleanImageUrl : '';
+
+  const product: Product = {
+    id: productId,
+    workspaceId,
+    workspaceOwnerId: ownerId,
+    memberUids: [uid],
+    createdBy: uid,
+    agentId: sanitizeText(agentId || 'all', 128) || 'all',
+    name: sanitizeText(input.name, 160) || 'Product',
+    sku: sanitizeText(input.sku || '', 80),
+    price:
+      typeof input.price === 'number' && Number.isFinite(input.price)
+        ? input.price
+        : 0,
+    currency: sanitizeText(input.currency || 'USD', 10) || 'USD',
+    description: sanitizeText(input.description || '', 1000),
+    imageUrl: cleanImageUrl,
+    category: sanitizeText(input.category || 'General', 80) || 'General',
+    inStock: input.inStock !== false,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const current = readLocalProducts(workspaceId);
+  writeLocalProducts(workspaceId, [product, ...current]);
+
+  const path = `workspaces/${workspaceId}/products/${productId}`;
+  const docRef = doc(db, path);
+  try {
+    await setDoc(docRef, {
+      ...product,
+      imageUrl: firestoreSafeImageUrl,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    if (!isPermissionDeniedError(error)) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+
+  return product;
+}
+
+export async function updateProductInDb(
+  workspaceId: string,
+  productId: string,
+  updates: Partial<Product>
+): Promise<void> {
+  const current = readLocalProducts(workspaceId);
+  const updatedList = current.map((p) =>
+    p.id === productId ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p
+  );
+  writeLocalProducts(workspaceId, updatedList);
+
+  const path = `workspaces/${workspaceId}/products/${productId}`;
+  const docRef = doc(db, path);
+  try {
+    const payload: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+    if (typeof updates.agentId === 'string' && updates.agentId.trim()) {
+      payload.agentId = sanitizeText(updates.agentId, 128);
+    }
+    if (typeof updates.name === 'string' && updates.name.trim()) {
+      payload.name = sanitizeText(updates.name, 160);
+    }
+    if (typeof updates.sku === 'string') {
+      payload.sku = sanitizeText(updates.sku, 80);
+    }
+    if (typeof updates.price === 'number' && Number.isFinite(updates.price)) {
+      payload.price = updates.price;
+    }
+    if (typeof updates.currency === 'string') {
+      payload.currency = sanitizeText(updates.currency, 10) || 'USD';
+    }
+    if (typeof updates.description === 'string') {
+      payload.description = sanitizeText(updates.description, 1000);
+    }
+    if (typeof updates.imageUrl === 'string') {
+      const trimmedImg = updates.imageUrl.trim();
+      payload.imageUrl = trimmedImg.length <= 1000 ? trimmedImg : '';
+    }
+    if (typeof updates.category === 'string') {
+      payload.category = sanitizeText(updates.category, 80) || 'General';
+    }
+    if (typeof updates.inStock === 'boolean') {
+      payload.inStock = updates.inStock;
+    }
+    await updateDoc(docRef, payload);
+  } catch (error) {
+    if (!isPermissionDeniedError(error)) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  }
+}
+
+export async function deleteProductInDb(
+  workspaceId: string,
+  productId: string
+): Promise<void> {
+  const current = readLocalProducts(workspaceId);
+  writeLocalProducts(
+    workspaceId,
+    current.filter((p) => p.id !== productId)
+  );
+
+  const path = `workspaces/${workspaceId}/products/${productId}`;
+  const docRef = doc(db, path);
+  try {
+    await deleteDoc(docRef);
+  } catch (error) {
+    if (!isPermissionDeniedError(error)) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
   }
 }
 

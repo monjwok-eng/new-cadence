@@ -595,6 +595,36 @@ export type CustomResponseDeliveryMode = 'exact' | 'ai';
 export type FeedbackVoteValue = 'up' | 'down' | 'cleared';
 export type FeedbackQueueStatus = 'open' | 'resolved' | 'dismissed';
 
+export interface Product {
+  id: string;
+  workspaceId: string;
+  workspaceOwnerId: string;
+  memberUids: string[];
+  createdBy: string;
+  agentId: string;
+  name: string;
+  sku?: string;
+  price?: number;
+  currency?: string;
+  description?: string;
+  imageUrl?: string;
+  category?: string;
+  inStock: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ProductImageAttachment {
+  productId?: string;
+  name: string;
+  sku?: string;
+  priceText?: string;
+  inStock?: boolean;
+  category?: string;
+  imageUrl: string;
+  description?: string;
+}
+
 export interface PublicWidgetFeedback {
   id: string;
   sessionId: string;
@@ -613,4 +643,6 @@ export interface PublicWidgetFeedback {
   createdAtMs: number;
   updatedAtMs: number;
 }
+
+
 

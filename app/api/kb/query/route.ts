@@ -118,18 +118,21 @@ export async function POST(req: NextRequest) {
       typeof agentConfig?.gptModel === 'string' && agentConfig.gptModel.trim()
         ? agentConfig.gptModel
         : publicWidget?.widgetConfig?.gptModel;
-    const { responseText, sourcesUsed } = await generateGroundedVoiceReply({
-      agent,
-      model: configuredModel,
-      snippets: retrievedChunks,
-      customMatch,
-      totalKnowledgeCount: items.length,
-      userMessage: cleanQuestion,
-    });
+    const { responseText, sourcesUsed, productImages } =
+      await generateGroundedVoiceReply({
+        agent,
+        model: configuredModel,
+        items,
+        snippets: retrievedChunks,
+        customMatch,
+        totalKnowledgeCount: items.length,
+        userMessage: cleanQuestion,
+      });
 
     return NextResponse.json({
       answer: responseText,
       usedSources: sourcesUsed,
+      ...(productImages?.length ? { productImages } : {}),
       ...(customMatch
         ? {
             customResponseMatched: {

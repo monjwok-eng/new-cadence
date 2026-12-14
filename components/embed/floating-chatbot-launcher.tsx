@@ -10,6 +10,7 @@ import {
   normalizeQuestionForMatch,
   parseCustomResponseContent,
 } from '@/lib/custom-responses';
+import { buildAgentKnowledgeItems } from '@/lib/product-knowledge';
 import { IconSizeOption, VoiceAgent } from '@/lib/types';
 
 const ICON_SIZE_PIXELS: Record<IconSizeOption, number> = {
@@ -35,6 +36,7 @@ export function FloatingChatbotLauncher({
     addLead,
     addWebsiteOrTextKnowledge,
     knowledgeSources,
+    products,
     actions,
     widgets,
     integrations,
@@ -121,22 +123,8 @@ export function FloatingChatbotLauncher({
   ]);
 
   const relevantKnowledgeItems = useMemo(
-    () =>
-      knowledgeSources
-        .filter(
-          (s) =>
-            s.agentId === agent.id &&
-            s.processingStatus === 'ready' &&
-            typeof s.content === 'string' &&
-            s.content.trim().length > 0
-        )
-        .map((s) => ({
-          sourceName: s.sourceName,
-          sourceType: s.sourceType,
-          sourceUrl: s.sourceUrl,
-          content: s.content || '',
-        })),
-    [knowledgeSources, agent.id]
+    () => buildAgentKnowledgeItems(knowledgeSources, products, agent.id),
+    [knowledgeSources, products, agent.id]
   );
 
   const bottomOffset = Math.max(8, isMobileViewport ? mobileBottom : desktopBottom);

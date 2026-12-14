@@ -11,6 +11,7 @@ import {
   normalizeQuestionForMatch,
   parseCustomResponseContent,
 } from '@/lib/custom-responses';
+import { buildAgentKnowledgeItems } from '@/lib/product-knowledge';
 
 export default function StandaloneAgentChatPage() {
   const params = useParams();
@@ -19,6 +20,7 @@ export default function StandaloneAgentChatPage() {
     isLoading,
     agents,
     knowledgeSources,
+    products,
     actions,
     widgets,
     integrations,
@@ -43,22 +45,8 @@ export default function StandaloneAgentChatPage() {
   );
 
   const knowledgeItems = useMemo(
-    () =>
-      knowledgeSources
-        .filter(
-          (s) =>
-            s.agentId === agentId &&
-            s.processingStatus === 'ready' &&
-            typeof s.content === 'string' &&
-            s.content.trim().length > 0
-        )
-        .map((s) => ({
-          sourceName: s.sourceName,
-          sourceType: s.sourceType,
-          sourceUrl: s.sourceUrl,
-          content: s.content || '',
-        })),
-    [knowledgeSources, agentId]
+    () => buildAgentKnowledgeItems(knowledgeSources, products, agentId),
+    [knowledgeSources, products, agentId]
   );
 
   if (isLoading) {

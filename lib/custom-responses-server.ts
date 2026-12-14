@@ -1,35 +1,13 @@
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
   ActiveCustomResponseEntry,
   findDeterministicCustomResponseMatch,
 } from '@/lib/custom-responses';
+import { OPENROUTER_CHAT_URL, OPENROUTER_MODEL_ID } from '@/lib/openrouter-server';
 
 export interface MatchedCustomResponseResult {
   entry: ActiveCustomResponseEntry;
   matchType: 'deterministic' | 'semantic';
   confidence: number;
-}
-
-function getConfiguredGeminiApiKey(): string {
-  return (
-    process.env.GEMINI_API_KEY?.trim() ||
-    process.env.GOOGLE_API_KEY?.trim() ||
-    process.env.GOOGLE_GENAI_API_KEY?.trim() ||
-    ''
-  );
-}
-
-function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = getConfiguredGeminiApiKey();
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
 }
 
 function buildSemanticMatchPrompt(
@@ -76,89 +54,68 @@ Predefined Custom Responses:
 ${catalog}`;
 }
 
-async function classifyWithGemini(
+async function classifyWithOpenRouter(
   prompt: string
 ): Promise<{ matchedId: string; confidence: number } | null> {
-  const ai = getGeminiClient();
-  if (!ai) return null;
-
-  try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: prompt,
-      config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            matchedId: {
-              type: Type.STRING,
-              description:
-                'The exact id (e.g. cr_0) of the matching Custom Response, or empty string if none match.',
-            },
-            confidence: {
-              type: Type.NUMBER,
-              description: 'Confidence score between 0 and 1.',
-            },
-          },
-          required: ['matchedId', 'confidence'],
-        },
-      },
-    });
-
-    const raw = (response.text || '').trim();
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as {
-      matchedId?: unknown;
-      confidence?: unknown;
-    };
-    return {
-      matchedId: typeof parsed.matchedId === 'string' ? parsed.matchedId.trim() : '',
-      confidence:
-        typeof parsed.confidence === 'number' && Number.isFinite(parsed.confidence)
-          ? parsed.confidence
-          : 0,
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function classifyWithOpenAiOrOpenRouter(
-  prompt: string
-): Promise<{ matchedId: string; confidence: number } | null> {
-  const openAiKey = process.env.OPENAI_API_KEY?.trim();
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
-  const useOpenRouter = Boolean(openRouterKey);
+  if (!openRouterKey) return null;
 
-  const url = useOpenRouter
-    ? 'https://openrouter.ai/api/v1/chat/completions'
-    : 'https://api.openai.com/v1/chat/completions';
-  const apiKey = useOpenRouter ? openRouterKey : openAiKey;
-  if (!apiKey) return null;
+  const headers = {
+    Authorization: `Bearer ${openRouterKey}`,
+    'Content-Type': 'application/json',
+  };
+
+  const messages = [
+    {
+      role: 'system',
+      content:
+        'Return strictly JSON: {"matchedId": "<id or empty string>", "confidence": <number 0..1>}. No extra prose.',
+    },
+    { role: 'user', content: prompt },
+  ];
 
   try {
-    const res = await fetch(url, {
+    let res = await fetch(OPENROUTER_CHAT_URL, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({
-        model: useOpenRouter ? 'openrouter/free' : 'gpt-4.1-mini',
-        messages: [
-          {
-            role: 'system',
-            content:
-              'Return strictly JSON: {"matchedId": "<id or empty string>", "confidence": <number 0..1>}. No extra prose.',
+        model: OPENROUTER_MODEL_ID,
+        messages,
+        max_tokens: 512,
+        reasoning: { effort: 'minimal', exclude: true },
+        response_format: {
+          type: 'json_schema',
+          json_schema: {
+            name: 'custom_response_match',
+            strict: true,
+            schema: {
+              type: 'object',
+              properties: {
+                matchedId: { type: 'string' },
+                confidence: { type: 'number' },
+              },
+              required: ['matchedId', 'confidence'],
+              additionalProperties: false,
+            },
           },
-          { role: 'user', content: prompt },
-        ],
-        max_tokens: 120,
+        },
       }),
       signal: AbortSignal.timeout(8000),
     });
+
+    if (res.status === 400) {
+      res = await fetch(OPENROUTER_CHAT_URL, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model: OPENROUTER_MODEL_ID,
+          messages,
+          max_tokens: 512,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+    }
+
     if (!res.ok) return null;
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
@@ -211,8 +168,7 @@ export async function matchCustomResponseServer(params: {
     conversationHistory
   );
 
-  const geminiResult = await classifyWithGemini(prompt);
-  const verdict = geminiResult ?? (await classifyWithOpenAiOrOpenRouter(prompt));
+  const verdict = await classifyWithOpenRouter(prompt);
 
   if (!verdict || !verdict.matchedId || verdict.confidence < 0.78) {
     return null;
