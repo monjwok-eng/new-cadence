@@ -139,12 +139,40 @@ function parseProductImageAttachments(
 function renderMessageTextWithLinks(
   text: string,
   linkColor: string,
-  isUser: boolean
+  isUser: boolean,
+  productImages?: ProductImageAttachment[]
 ): React.ReactNode {
-  const normalizedText = text.replace(
-    /!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/gi,
-    (_m, alt: string, url: string) => (alt && alt.trim() ? `${alt.trim()}: ${url}` : url)
+  const attachedUrls = new Set(
+    (productImages || [])
+      .map((item) => item.imageUrl?.trim())
+      .filter((u): u is string => Boolean(u && /^https?:\/\//i.test(u)))
   );
+
+  let normalizedText = text
+    .replace(
+      /!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/gi,
+      (_m, alt: string, url: string) => {
+        if (attachedUrls.has(url.trim())) {
+          return alt && alt.trim() ? alt.trim() : '';
+        }
+        return alt && alt.trim() ? `${alt.trim()}: ${url}` : url;
+      }
+    )
+    .replace(
+      /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi,
+      (full, label: string, url: string) =>
+        attachedUrls.has(url.trim()) ? label.trim() : full
+    );
+
+  for (const imgUrl of attachedUrls) {
+    const escaped = imgUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    normalizedText = normalizedText.replace(
+      new RegExp(`(?:Image(?:\\s+URL)?:\\s*)?${escaped}[.,!?;:]*`, 'gi'),
+      ''
+    );
+  }
+  normalizedText = normalizedText.replace(/[ \t]{2,}/g, ' ').trim() || text;
+
   const urlRe = /(https?:\/\/[^\s<>()]+)/gi;
   const parts = normalizedText.split(urlRe);
   if (parts.length <= 1) return normalizedText;
@@ -3278,7 +3306,14 @@ export function ChatbotPanel({
                                 : 'bg-zinc-100 text-zinc-900'
                           }`}
                         >
-                          {renderMessageTextWithLinks(msg.content, resolvedLinkColor, isUser)}
+                          {renderMessageTextWithLinks(
+                            msg.content,
+                            resolvedLinkColor,
+                            isUser,
+                            !isUser && msg.id !== streamingMessageId
+                              ? msg.productImages
+                              : undefined
+                          )}
                         </div>
                         {isUser && avatarSrc && (
                           <img

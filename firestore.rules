@@ -993,7 +993,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow update: if isVerified() && isValidId(leadId)
         && isValidPublicWidgetLead(incoming(), leadId)
-        && isWorkspaceMember(existing().workspaceId)
+        && (existing().workspaceOwnerId == request.auth.uid || isWorkspaceMember(existing().workspaceId))
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'starred', 'archived', 'inquirySummary', 'visitorPhone', 'company', 'updatedAt'])
         && incoming().id == existing().id
         && incoming().workspaceId == existing().workspaceId
@@ -1001,13 +1001,13 @@ service cloud.firestore {
         && incoming().agentId == existing().agentId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isVerified() && isValidId(leadId) && isWorkspaceMember(existing().workspaceId);
+      allow delete: if isVerified() && isValidId(leadId) && (existing().workspaceOwnerId == request.auth.uid || isWorkspaceMember(existing().workspaceId));
     }
 
     // --- Public Widget Conversation Turns (Owner Read/Delete Only) ---
     match /public_widget_turns/{turnId} {
       allow list: if isVerified() && existing().workspaceOwnerId == request.auth.uid;
-      allow get: if isVerified() && isValidId(turnId) && isWorkspaceMember(existing().workspaceId);
+      allow get: if isVerified() && isValidId(turnId) && (existing().workspaceOwnerId == request.auth.uid || isWorkspaceMember(existing().workspaceId));
       allow create: if isValidId(turnId)
         && isValidPublicWidgetTurn(incoming(), turnId)
         && publicWidgetExists(incoming().agentId)
@@ -1016,14 +1016,14 @@ service cloud.firestore {
         && getPublicWidget(incoming().agentId).workspaceOwnerId == incoming().workspaceOwnerId
         && incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isVerified() && isValidId(turnId) && isWorkspaceMember(existing().workspaceId);
+      allow delete: if isVerified() && isValidId(turnId) && (existing().workspaceOwnerId == request.auth.uid || isWorkspaceMember(existing().workspaceId));
     }
 
     // --- Public Widget Human Support Escalations (Capability-Token Session + Owner Inbox) ---
     match /public_widget_escalations/{sessionId} {
       allow list: if isVerified() && existing().workspaceOwnerId == request.auth.uid;
       allow get: if isValidId(sessionId) && (
-        (isVerified() && isWorkspaceMember(existing().workspaceId)) ||
+        (isVerified() && (existing().workspaceOwnerId == request.auth.uid || isWorkspaceMember(existing().workspaceId))) ||
         sessionId.size() >= 16
       );
       allow create: if isValidId(sessionId)
@@ -1048,17 +1048,17 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (isVerified() && isWorkspaceMember(existing().workspaceId)) ||
+          (isVerified() && (existing().workspaceOwnerId == request.auth.uid || isWorkspaceMember(existing().workspaceId))) ||
           (sessionId.size() >= 16 && publicWidgetExists(existing().agentId))
         );
-      allow delete: if isVerified() && isWorkspaceMember(existing().workspaceId);
+      allow delete: if isVerified() && (existing().workspaceOwnerId == request.auth.uid || isWorkspaceMember(existing().workspaceId));
     }
 
     // --- Public Widget Visitor Feedback (Thumbs Up/Down -> Custom Responses Queue) ---
     match /public_widget_feedback/{feedbackId} {
       allow list: if isVerified() && existing().workspaceOwnerId == request.auth.uid;
       allow get: if isValidId(feedbackId) && (
-        (isVerified() && isWorkspaceMember(existing().workspaceId)) ||
+        (isVerified() && (existing().workspaceOwnerId == request.auth.uid || isWorkspaceMember(existing().workspaceId))) ||
         (feedbackId.size() >= 24 && existing().sessionId.size() >= 16)
       );
       allow create: if isValidId(feedbackId)
@@ -1086,7 +1086,7 @@ service cloud.firestore {
         && (
           (
             isVerified()
-            && isWorkspaceMember(existing().workspaceId)
+            && (existing().workspaceOwnerId == request.auth.uid || isWorkspaceMember(existing().workspaceId))
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'linkedQnaId', 'updatedAt'])
           ) || (
             existing().status == 'open'
@@ -1095,7 +1095,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['vote', 'reason', 'updatedAt'])
           )
         );
-      allow delete: if isVerified() && isValidId(feedbackId) && isWorkspaceMember(existing().workspaceId);
+      allow delete: if isVerified() && isValidId(feedbackId) && (existing().workspaceOwnerId == request.auth.uid || isWorkspaceMember(existing().workspaceId));
     }
 
     // --- Public Google Chat Project Number -> Chatbot Routing Projection (Zero PII) ---

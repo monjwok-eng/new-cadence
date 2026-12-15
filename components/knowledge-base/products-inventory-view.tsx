@@ -24,6 +24,8 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
+import { uploadProductImageToStorage } from '@/lib/services/workspace-service';
+import { publishProductDataUrlToHostedHttps } from '@/lib/product-image-client';
 import { Product } from '@/lib/types';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
@@ -90,7 +92,7 @@ interface ProductsInventoryViewProps {
 }
 
 export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewProps) {
-  const { products, addProduct, updateProduct, deleteProduct, importProducts, pushToast } = useApp();
+  const { activeWorkspace, products, addProduct, updateProduct, deleteProduct, importProducts, pushToast } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'out_of_stock'>('all');
@@ -116,6 +118,7 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
   const [formImageUrl, setFormImageUrl] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // CSV Import State
@@ -292,57 +295,68 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
     }
   };
 
-  // Image Upload Handler (compresses to lightweight JPEG data url)
-  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Image Upload Handler (uploads to Firebase Storage or HTTPS hosted store)
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      pushToast({ title: 'Please select an image file', variant: 'error' });
+      pushToast({ title: 'Please select an image file', variant: 'error' }, );
       return;
     }
 
-    if (file.size > 4 * 1024 * 1024) {
-      pushToast({ title: 'Image must be under 4MB', variant: 'error' });
+    if (file.size > 5 * 1024 * 1024) {
+      pushToast({ title: 'Image must be under 5MB', variant: 'error' });
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      const rawDataUrl = uploadEvent.target?.result as string;
-      if (!rawDataUrl) return;
-
-      const img = new window.Image();
-      img.onload = () => {
+    setIsUploadingImage(true);
+    try {
+      let downloadUrl = '';
+      if (activeWorkspace?.id) {
         try {
-          const maxDim = 640;
-          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-          const targetW = Math.max(1, Math.round((img.width || maxDim) * scale));
-          const targetH = Math.max(1, Math.round((img.height || maxDim) * scale));
-          const canvas = document.createElement('canvas');
-          canvas.width = targetW;
-          canvas.height = targetH;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, targetW, targetH);
-            const compressed = canvas.toDataURL('image/jpeg', 0.8);
-            setFormImageUrl(compressed);
-            pushToast({ title: 'Image uploaded', variant: 'success' });
-            return;
-          }
+          const tempId = editingProduct?.id || `prod_${Date.now()}`;
+          downloadUrl = await uploadProductImageToStorage(
+            activeWorkspace.id,
+            tempId,
+            file
+          );
         } catch {
-          // Fall back to raw data URL if canvas fails
+          // Fall back to canvas compression & HTTPS publishing
         }
-        setFormImageUrl(rawDataUrl);
-        pushToast({ title: 'Image uploaded', variant: 'success' });
-      };
-      img.onerror = () => {
-        setFormImageUrl(rawDataUrl);
-        pushToast({ title: 'Image uploaded', variant: 'success' });
-      };
-      img.src = rawDataUrl;
-    };
-    reader.readAsDataURL(file);
+      }
+
+      if (!downloadUrl) {
+        const reader = new FileReader();
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          reader.onload = (ev) => resolve((ev.target?.result as string) || '');
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        if (dataUrl) {
+          const hostedUrl = await publishProductDataUrlToHostedHttps(
+            dataUrl,
+            activeWorkspace?.id
+          );
+          downloadUrl = hostedUrl || dataUrl;
+        }
+      }
+
+      if (downloadUrl) {
+        setFormImageUrl(downloadUrl);
+        pushToast({ title: 'Product image uploaded successfully', variant: 'success' });
+      } else {
+        throw new Error('Failed to upload image.');
+      }
+    } catch (err) {
+      pushToast({
+        title: 'Image upload failed',
+        description: err instanceof Error ? err.message : 'Try again.',
+        variant: 'error',
+      });
+    } finally {
+      setIsUploadingImage(false);
+    }
   };
 
   // CSV Export
@@ -1270,13 +1284,17 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
                   />
                   <button
                     type="button"
+                    disabled={isUploadingImage}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:opacity-60"
                   >
                     <Upload className="h-4 w-4" />
-                    <span>Upload</span>
+                    <span>{isUploadingImage ? 'Uploading...' : 'Upload'}</span>
                   </button>
                 </div>
+                <p className="mt-1 text-[11px] text-gray-500">
+                  Uploaded photos and public https:// URLs can be sent in both the web widget and Google Chat.
+                </p>
 
                 {/* Image Preview */}
                 {formImageUrl && (

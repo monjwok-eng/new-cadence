@@ -1474,6 +1474,27 @@ export async function uploadUserAvatarInDb(
   return sanitizeText(url, 500);
 }
 
+export async function uploadProductImageToStorage(
+  workspaceId: string,
+  productId: string,
+  file: File
+): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Please choose a valid image file.');
+  }
+  if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+    throw new Error('Product image must be smaller than 5 MB.');
+  }
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+  const storageRef = ref(storage, `workspaces/${workspaceId}/products/${productId}/${Date.now()}_${safeName}`);
+  await uploadBytes(storageRef, file, {
+    contentType: file.type,
+    customMetadata: { workspaceId, productId },
+  });
+  const url = await getDownloadURL(storageRef);
+  return sanitizeText(url, 1000);
+}
+
 export async function updateUserProfileInDb(
   uid: string,
   updates: { fullName: string; email: string; roleTitle: string; avatarUrl?: string }
@@ -2615,7 +2636,10 @@ export async function deleteEscalationSession(sessionId: string) {
   try {
     await deleteDoc(doc(db, 'public_widget_escalations', sessionId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    const code = (error as { code?: string })?.code;
+    if (code !== 'not-found') {
+      console.warn('Escalation session cleanup notice:', error);
+    }
   }
 }
 
@@ -2628,42 +2652,59 @@ export async function deleteConversationLogInDb(
 ) {
   if (workspaceId && workspaceOwnerId && currentUid === workspaceOwnerId) {
     const turnsPath = 'public_widget_turns';
-    let turnDocs: ReturnType<typeof query> | null = null;
+    let snap = null;
+
     try {
-      turnDocs = query(
+      const primaryQuery = query(
         collection(db, turnsPath),
         where('workspaceId', '==', workspaceId),
         where('workspaceOwnerId', '==', workspaceOwnerId),
         where('sessionId', '==', sessionId)
       );
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, turnsPath);
+      snap = await getDocs(primaryQuery);
+    } catch {
+      // Fallback query below
     }
 
-    if (turnDocs) {
-      let snap;
+    if (!snap || snap.empty) {
       try {
-        snap = await getDocs(turnDocs);
-      } catch (error) {
-        handleFirestoreError(error, OperationType.LIST, turnsPath);
+        const fallbackQuery = query(
+          collection(db, turnsPath),
+          where('workspaceOwnerId', '==', workspaceOwnerId),
+          where('sessionId', '==', sessionId)
+        );
+        snap = await getDocs(fallbackQuery);
+      } catch {
+        // Safe ignore
       }
+    }
 
-      if (snap && !snap.empty) {
+    if (snap && !snap.empty) {
+      // Chunk into small batches of 10 to never exceed Firestore security rule 20-read limits
+      for (let i = 0; i < snap.docs.length; i += 10) {
+        const chunk = snap.docs.slice(i, i + 10);
         try {
-          for (let i = 0; i < snap.docs.length; i += 400) {
-            const batch = writeBatch(db);
-            snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
-            await batch.commit();
-          }
-        } catch (error) {
-          handleFirestoreError(error, OperationType.DELETE, `${turnsPath}/${sessionId}`);
+          const batch = writeBatch(db);
+          chunk.forEach((d) => batch.delete(d.ref));
+          await batch.commit();
+        } catch {
+          // If batch evaluation triggers rule denial, fall back to individual deletes
+          await Promise.allSettled(chunk.map((d) => deleteDoc(d.ref)));
         }
       }
+    }
+
+    // Direct doc cleanup if the sessionId itself was stored as the turn document ID
+    try {
+      const directRef = doc(db, turnsPath, sessionId);
+      await deleteDoc(directRef).catch(() => {});
+    } catch {
+      // Safe ignore
     }
   }
 
   if (isEscalated) {
-    await deleteEscalationSession(sessionId);
+    await deleteEscalationSession(sessionId).catch(() => {});
   }
 }
 

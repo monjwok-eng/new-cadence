@@ -7,10 +7,7 @@ import { useApp } from '@/components/providers/app-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { KnowledgeSource, KnowledgeSourceType } from '@/lib/types';
 import { AddFilesModal } from './add-files-modal';
-import { KnowledgePlayground } from './knowledge-playground';
-import { ProductsInventoryView } from './products-inventory-view';
 
-type MainTab = 'sources' | 'products' | 'playground';
 type StatusFilter = 'all' | 'trained' | 'pending' | 'failed';
 
 function formatKbSize(src: KnowledgeSource): string {
@@ -46,25 +43,12 @@ export function KnowledgeBaseView({
     activeWorkspace,
     agents,
     knowledgeSources,
-    products,
     updateKnowledgeSource,
     uploadKnowledgeFile,
     deleteKnowledgeSource,
     pushToast,
   } = useApp();
 
-  const searchParams = useSearchParams();
-  const subtabParam = searchParams.get('subtab') || searchParams.get('section');
-  const [mainTab, setMainTab] = useState<MainTab>(
-    subtabParam === 'products' ? 'products' : 'sources'
-  );
-  const [prevSubtabParam, setPrevSubtabParam] = useState(subtabParam);
-  if (subtabParam !== prevSubtabParam) {
-    setPrevSubtabParam(subtabParam);
-    if (subtabParam === 'products') {
-      setMainTab('products');
-    }
-  }
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter] = useState<'all' | KnowledgeSourceType>(
     initialSourceType || 'all'
@@ -354,123 +338,20 @@ export function KnowledgeBaseView({
   return (
     <div className="px-4 py-6 sm:px-6 sm:py-8">
       <div className="space-y-6">
-        {/* Navigation Tabs Bar */}
+        {/* Navigation Header */}
         <div className="flex flex-col gap-4 border-b border-gray-200 pb-4">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Files &amp; Data Sources</h1>
               <p className="mt-1 text-sm text-gray-500">
-                Train your AI assistant with files, web URLs, and full product inventory catalog.
+                Train your AI assistant with files, web URLs, and custom documents.
               </p>
-            </div>
-
-            {/* Sub-tab Navigation Switcher */}
-            <div className="inline-flex rounded-xl bg-gray-100 p-1 text-sm font-semibold shadow-inner">
-              <button
-                type="button"
-                onClick={() => setMainTab('sources')}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 transition ${
-                  mainTab === 'sources'
-                    ? 'bg-white text-gray-900 shadow-sm font-bold'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                <svg className="h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span>Files &amp; Documents</span>
-                <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">
-                  {scopedKnowledgeSources.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMainTab('products')}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 transition ${
-                  mainTab === 'products'
-                    ? 'bg-white text-blue-700 shadow-sm font-bold ring-1 ring-blue-100'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                <img
-                  src="https://cdn-icons-png.flaticon.com/512/10951/10951869.png"
-                  alt="Products"
-                  width={256}
-                  height={256}
-                  className="h-5 w-5 object-contain shrink-0"
-                />
-                <span>Products &amp; Inventory</span>
-                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-700">
-                  {products.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMainTab('playground')}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 transition ${
-                  mainTab === 'playground'
-                    ? 'bg-white text-indigo-700 shadow-sm font-bold ring-1 ring-indigo-100'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                <svg className="h-4 w-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-                <span>Playground</span>
-              </button>
             </div>
           </div>
         </div>
 
-        {mainTab === 'products' ? (
-          /* PRODUCTS SECTION */
-          <ProductsInventoryView scopedAgentId={scopedAgentId} />
-        ) : mainTab === 'playground' ? (
-          <KnowledgePlayground scopedAgentId={scopedAgentId} />
-        ) : (
-          <>
-            {/* Products Quick-Access Banner inside Files View */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50/90 via-indigo-50/40 to-white p-4 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-2 shadow-sm ring-1 ring-blue-100">
-                  <img
-                    src="https://cdn-icons-png.flaticon.com/512/10951/10951869.png"
-                    alt="Products"
-                    width={256}
-                    height={256}
-                    className="h-7 w-7 object-contain"
-                  />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-bold text-gray-900">
-                      Product Catalog &amp; Inventory Management
-                    </p>
-                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-800">
-                      {products.length} Products
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-600 mt-0.5">
-                    Add products with prices, SKU, and photos. AI chatbots use this to quote prices and share product images in chat.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMainTab('products')}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 transition sm:shrink-0"
-              >
-                <span>Open Products Section</span>
-                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Files Top Actions (Search & Add Files) */}
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        {/* Files Top Actions (Search & Add Files) */}
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <h2 className="text-lg font-semibold text-gray-900">Knowledge Files &amp; Links</h2>
               </div>
@@ -1184,8 +1065,6 @@ export function KnowledgeBaseView({
                     </div>
                   </div>
               </div>
-            </>
-          )}
         </div>
 
         <AddFilesModal

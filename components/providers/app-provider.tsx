@@ -93,6 +93,10 @@ import {
   upsertAgentIntegrationInDb,
 } from '@/lib/services/workspace-service';
 import {
+  ensureHostedProductImageCached,
+  publishProductDataUrlToHostedHttps,
+} from '@/lib/product-image-client';
+import {
   ActionHeaderEntry,
   AgentAction,
   AgentActionType,
@@ -419,6 +423,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const productsRef = useRef<Product[]>([]);
   const syncedKnowledgeBundleKeyRef = useRef<Map<string, string>>(new Map());
   const syncedWidgetDocKeyRef = useRef<Map<string, string>>(new Map());
+  const publishedProductImgRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     productsRef.current = products;
@@ -765,7 +770,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         .filter((p) => !p.agentId || p.agentId === 'all' || p.agentId === agentId)
         .map(
           (p) =>
-            `${p.id}:${p.name}:${p.sku || ''}:${p.price ?? ''}:${p.currency || ''}:${p.inStock}:${p.category || ''}:${(p.description || '').length}:${p.updatedAt || ''}`
+            `${p.id}:${p.name}:${p.sku || ''}:${p.price ?? ''}:${p.currency || ''}:${p.inStock}:${p.category || ''}:${(p.imageUrl || '').slice(0, 120)}:${(p.description || '').length}:${p.updatedAt || ''}`
         )
         .join('|');
       return `${wsId}::${agentId}::${srcSig}::${prodSig}`;
@@ -814,6 +819,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     products,
     computeBundleSyncKey,
   ]);
+
+  useEffect(() => {
+    if (!authReady || !firebaseUser || !isEmailVerified || !activeWorkspace || products.length === 0) {
+      return;
+    }
+    const wsId = activeWorkspace.id;
+    let cancelled = false;
+
+    (async () => {
+      let updatedAny = false;
+      let nextProducts = [...productsRef.current];
+
+      for (const prod of products) {
+        if (cancelled) return;
+        const img = (prod.imageUrl || '').trim();
+        if (!img) continue;
+
+        if (img.startsWith('data:image/')) {
+          const attemptKey = `pub:${wsId}:${prod.id}:${img.length}:${img.slice(-24)}`;
+          if (publishedProductImgRef.current.has(attemptKey)) continue;
+          publishedProductImgRef.current.add(attemptKey);
+
+          const hostedUrl = await publishProductDataUrlToHostedHttps(img, wsId);
+          if (hostedUrl && !cancelled) {
+            await updateProductInDb(wsId, prod.id, { imageUrl: hostedUrl }).catch(() => {});
+            nextProducts = nextProducts.map((p) =>
+              p.id === prod.id ? { ...p, imageUrl: hostedUrl } : p
+            );
+            updatedAny = true;
+          }
+        } else if (img.includes('/api/products/image/pimg_')) {
+          const cacheKey = `warm:${wsId}:${img}`;
+          if (publishedProductImgRef.current.has(cacheKey)) continue;
+          publishedProductImgRef.current.add(cacheKey);
+          void ensureHostedProductImageCached(wsId, img);
+        }
+      }
+
+      if (updatedAny && !cancelled) {
+        productsRef.current = nextProducts;
+        setProducts(nextProducts);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, firebaseUser, isEmailVerified, activeWorkspace, products]);
 
   useEffect(() => {
     if (!authReady || !firebaseUser || !isEmailVerified || integrations.length === 0) {
@@ -1323,12 +1376,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       agentId?: string;
     }): Promise<Product> => {
       if (!firebaseUser || !activeWorkspace) throw new Error('Workspace not ready.');
+      let resolvedImageUrl = input.imageUrl?.trim() || '';
+      if (resolvedImageUrl.startsWith('data:image/')) {
+        const hosted = await publishProductDataUrlToHostedHttps(
+          resolvedImageUrl,
+          activeWorkspace.id
+        );
+        if (hosted) resolvedImageUrl = hosted;
+      }
       const res = await createProductInDb(
         activeWorkspace.id,
         activeWorkspace.ownerId,
         firebaseUser.uid,
         input.agentId || 'all',
-        input
+        { ...input, imageUrl: resolvedImageUrl }
       );
       const nextProducts = [res, ...productsRef.current.filter((p) => p.id !== res.id)];
       productsRef.current = nextProducts;
@@ -1342,17 +1403,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const updateProduct = useCallback(
     async (productId: string, updates: Partial<Product>) => {
       if (!activeWorkspace) throw new Error('Workspace not ready.');
-      await updateProductInDb(activeWorkspace.id, productId, updates);
+      const nextUpdates = { ...updates };
+      if (
+        typeof nextUpdates.imageUrl === 'string' &&
+        nextUpdates.imageUrl.trim().startsWith('data:image/')
+      ) {
+        const hosted = await publishProductDataUrlToHostedHttps(
+          nextUpdates.imageUrl.trim(),
+          activeWorkspace.id
+        );
+        if (hosted) nextUpdates.imageUrl = hosted;
+      }
+      await updateProductInDb(activeWorkspace.id, productId, nextUpdates);
       const existing = productsRef.current.find((p) => p.id === productId);
       const nextProducts = productsRef.current.map((p) =>
-        p.id === productId ? { ...p, ...updates } : p
+        p.id === productId ? { ...p, ...nextUpdates } : p
       );
       productsRef.current = nextProducts;
       setProducts(nextProducts);
       await syncAffectedAgentBundles(
         activeWorkspace.id,
         nextProducts,
-        updates.agentId || existing?.agentId
+        nextUpdates.agentId || existing?.agentId
       );
     },
     [activeWorkspace, syncAffectedAgentBundles]

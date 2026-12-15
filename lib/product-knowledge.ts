@@ -29,6 +29,17 @@ export function isSafeHttpUrl(rawUrl?: string): boolean {
   return Boolean(clean && /^https?:\/\//i.test(clean));
 }
 
+export function isSafeHttpsUrl(rawUrl?: string): boolean {
+  const clean = (rawUrl || '').trim();
+  if (!clean || clean.length > 2000) return false;
+  try {
+    const parsed = new URL(clean);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function isSafeProductImageSrc(rawUrl?: string): boolean {
   const clean = (rawUrl || '').trim();
   if (!clean) return false;
@@ -68,11 +79,11 @@ export function formatProductKnowledgeItem(
   const description = cleanField(product.description, 1000);
   const safeHttpImageUrl = getSafeHttpImageUrl(product.imageUrl);
   const includeDataUrl = Boolean(options?.includeDataUrl);
+  const hasLocalDataUpload =
+    !safeHttpImageUrl && isSafeProductImageSrc(product.imageUrl);
   const resolvedImageUrl =
     safeHttpImageUrl ||
-    (includeDataUrl && isSafeProductImageSrc(product.imageUrl)
-      ? product.imageUrl!.trim()
-      : '');
+    (includeDataUrl && hasLocalDataUpload ? product.imageUrl!.trim() : '');
   const hasAnyImage = Boolean(resolvedImageUrl);
 
   const parts = [
@@ -85,7 +96,9 @@ export function formatProductKnowledgeItem(
       ? `Image URL: ${safeHttpImageUrl}`
       : hasAnyImage
         ? 'Photo: Available (can be displayed as product image card)'
-        : 'Photo: None uploaded',
+        : hasLocalDataUpload
+          ? 'Photo: Local upload only (a public https:// image URL is needed for external channels like Google Chat)'
+          : 'Photo: None uploaded',
     description ? `Description: ${description}` : '',
   ].filter(Boolean);
 

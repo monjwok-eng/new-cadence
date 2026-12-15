@@ -3,6 +3,8 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { verifyGoogleChatBearerToken } from '@/lib/google-chat-auth';
 import { prepareCalendlyChatContext } from '@/lib/calendly-chat';
+import { isSafeHttpsUrl } from '@/lib/product-knowledge';
+import { ProductImageAttachment } from '@/lib/types';
 import {
   fetchPublicWidgetConfig,
   fetchPublicWidgetKnowledge,
@@ -81,22 +83,174 @@ interface GoogleChatWebhookPayload extends GoogleChatEventSlice {
   };
 }
 
-function formatGoogleChatResponse(text: string, isAddonFormat: boolean) {
-  const safeText = text.trim().slice(0, 4000);
-  if (isAddonFormat) {
-    return {
-      hostAppDataAction: {
-        chatDataAction: {
-          createMessageAction: {
-            message: {
-              text: safeText,
+interface GoogleChatCardWidget {
+  image?: {
+    imageUrl: string;
+    altText?: string;
+    onClick?: {
+      openLink: {
+        url: string;
+      };
+    };
+  };
+  textParagraph?: {
+    text: string;
+  };
+}
+
+interface GoogleChatCardV2 {
+  cardId: string;
+  card: {
+    header?: {
+      title: string;
+      subtitle?: string;
+    };
+    sections: {
+      widgets: GoogleChatCardWidget[];
+    }[];
+  };
+}
+
+const MAX_RECENT_CHAT_SESSIONS = 400;
+const recentGoogleChatHistory = new Map<
+  string,
+  { speaker: 'user' | 'agent'; content: string }[]
+>();
+
+function getRecentGoogleChatHistory(
+  key: string
+): { speaker: 'user' | 'agent'; content: string }[] {
+  return recentGoogleChatHistory.get(key) || [];
+}
+
+function appendGoogleChatHistory(
+  key: string,
+  userMessage: string,
+  assistantReply: string
+) {
+  if (!recentGoogleChatHistory.has(key) && recentGoogleChatHistory.size >= MAX_RECENT_CHAT_SESSIONS) {
+    const oldestKey = recentGoogleChatHistory.keys().next().value;
+    if (oldestKey) recentGoogleChatHistory.delete(oldestKey);
+  }
+  const prev = recentGoogleChatHistory.get(key) || [];
+  const next = [
+    ...prev,
+    { speaker: 'user' as const, content: userMessage.slice(0, 600) },
+    { speaker: 'agent' as const, content: assistantReply.slice(0, 600) },
+  ].slice(-6);
+  recentGoogleChatHistory.set(key, next);
+}
+
+function buildGoogleChatProductImageCards(
+  productImages?: ProductImageAttachment[]
+): GoogleChatCardV2[] {
+  if (!Array.isArray(productImages) || productImages.length === 0) return [];
+  const cards: GoogleChatCardV2[] = [];
+
+  for (let idx = 0; idx < productImages.length && cards.length < 4; idx++) {
+    const img = productImages[idx];
+    const url = (img?.imageUrl || '').trim();
+    if (!img?.name || !isSafeHttpsUrl(url)) continue;
+
+    const subtitleParts = [
+      img.priceText?.trim() || '',
+      typeof img.inStock === 'boolean'
+        ? img.inStock
+          ? 'In Stock'
+          : 'Out of Stock'
+        : '',
+    ].filter(Boolean);
+    const subtitle = subtitleParts.join(' · ').slice(0, 80);
+
+    const detailParts = [
+      img.sku?.trim() ? `SKU: ${img.sku.trim()}` : '',
+      img.description?.trim() ? img.description.trim().slice(0, 180) : '',
+    ].filter(Boolean);
+
+    const widgets: GoogleChatCardWidget[] = [
+      {
+        image: {
+          imageUrl: url,
+          altText: img.name.slice(0, 120),
+          onClick: {
+            openLink: {
+              url,
             },
           },
         },
       },
-    };
+    ];
+
+    if (detailParts.length > 0) {
+      widgets.push({
+        textParagraph: {
+          text: detailParts.join(' — ').slice(0, 260),
+        },
+      });
+    }
+
+    cards.push({
+      cardId: `cadence_product_img_${cards.length}`,
+      card: {
+        header: {
+          title: img.name.slice(0, 80),
+          ...(subtitle ? { subtitle } : {}),
+        },
+        sections: [{ widgets }],
+      },
+    });
   }
-  return { text: safeText };
+
+  return cards;
+}
+
+function cleanGoogleChatReplyText(
+  text: string,
+  cardImageUrls: Set<string>
+): string {
+  let cleaned = text
+    .replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/gi, (_m, alt: string, url: string) => {
+      const cleanAlt = (alt || '').trim();
+      if (cardImageUrls.has(url.trim())) {
+        return cleanAlt;
+      }
+      return cleanAlt ? `${cleanAlt}: ${url}` : url;
+    })
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi, (full, label: string, url: string) => {
+      if (cardImageUrls.has(url.trim())) {
+        return label.trim();
+      }
+      return full;
+    });
+
+  for (const imgUrl of cardImageUrls) {
+    const escaped = imgUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    cleaned = cleaned.replace(
+      new RegExp(`(?:Image(?:\\s+URL)?:\\s*)?${escaped}[.,!?;:]*`, 'gi'),
+      ''
+    );
+  }
+
+  return cleaned
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function formatGoogleChatResponse(
+  text: string,
+  _isAddonFormat: boolean,
+  cardsV2?: GoogleChatCardV2[]
+) {
+  const safeText = text.trim().slice(0, 4000);
+  const validCards =
+    Array.isArray(cardsV2) && cardsV2.length > 0 ? cardsV2 : undefined;
+
+  return {
+    text: safeText,
+    ...(validCards ? { cardsV2: validCards } : {}),
+  };
 }
 
 function sanitizeFirestoreSessionId(raw: string): string {
@@ -372,13 +526,16 @@ export async function POST(req: NextRequest) {
       widget.widgetConfig?.leadCollection?.bookingEnabled
     );
 
+    const historyKey = `${widget.id}::${sessionId}`;
+    const recentHistory = getRecentGoogleChatHistory(historyKey);
+
     const [knowledgeItems, toolsBundle, calendlyCtx] = await Promise.all([
       fetchPublicWidgetKnowledge(widget.id),
       fetchPublicWidgetTools(widget.id),
       prepareCalendlyChatContext({
         agentId: widget.id,
         userMessage,
-        conversationHistory: [],
+        conversationHistory: recentHistory,
         bookingEnabled,
         bookingLink: widget.widgetConfig?.leadCollection?.bookingLink,
         visitorHost: 'chat.google.com',
@@ -389,11 +546,11 @@ export async function POST(req: NextRequest) {
       await resolveCustomResponseAndSnippets({
         items: knowledgeItems,
         userMessage,
-        conversationHistory: [],
+        conversationHistory: recentHistory,
         topK: 5,
       });
 
-    const { responseText } = await generateGroundedVoiceReply({
+    const { responseText, productImages } = await generateGroundedVoiceReply({
       agent: {
         name: widget.name,
         businessName: widget.businessName,
@@ -418,20 +575,32 @@ export async function POST(req: NextRequest) {
         calendlyPromptAddendum: calendlyCtx.promptAddendum || undefined,
       },
       model: widget.widgetConfig?.gptModel,
+      items: knowledgeItems,
       snippets: topSnippets,
       customMatch,
       totalKnowledgeCount: knowledgeItems.length,
       userMessage,
-      conversationHistory: [],
+      conversationHistory: recentHistory,
       followUpCount: 0,
       actions: toolsBundle.actions,
       widgets: toolsBundle.widgets,
     });
 
+    const imageCards = buildGoogleChatProductImageCards(productImages);
+    const cardImageUrls = new Set(
+      imageCards
+        .map((c) => c.card.sections[0]?.widgets[0]?.image?.imageUrl || '')
+        .filter(Boolean)
+    );
+    const cleanedReply = cleanGoogleChatReplyText(responseText, cardImageUrls);
     const safeReply =
-      responseText.trim().slice(0, 4000) ||
-      widget.widgetConfig?.fallbackMessage?.trim() ||
-      "I'm sorry, I couldn't generate a response right now.";
+      cleanedReply.slice(0, 4000) ||
+      (imageCards.length > 0
+        ? `Here is the product image${imageCards.length > 1 ? 's' : ''} you requested.`
+        : widget.widgetConfig?.fallbackMessage?.trim() ||
+          "I'm sorry, I couldn't generate a response right now.");
+
+    appendGoogleChatHistory(historyKey, userMessage, safeReply);
 
     const turnId = `gchat_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     try {
@@ -451,7 +620,9 @@ export async function POST(req: NextRequest) {
       console.warn('Google Chat turn logging notice:', logErr);
     }
 
-    return NextResponse.json(formatGoogleChatResponse(safeReply, isAddonFormat));
+    return NextResponse.json(
+      formatGoogleChatResponse(safeReply, isAddonFormat, imageCards)
+    );
   } catch (err) {
     console.error('Google Chat webhook error:', err);
     return NextResponse.json(

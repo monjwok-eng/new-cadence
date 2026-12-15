@@ -203,7 +203,25 @@ const PRODUCT_CATALOG_QUERY_RE =
   /\b(products?|items?|catalog|catalogue|inventory|merchandise|goods|shop|store|sell|selling|sold|offer|offering|available|availability|stock|in\s+stock|out\s+of\s+stock|price|prices|pricing|cost|costs|how\s+much|buy|purchase|order|sku|category|categories|photo|photos|image|images|picture|pictures|pic|pics|menu|list|lineup|selection|collection|cheapest|expensive|affordable|recommend|recommendation|suggestions?)\b/i;
 
 const PRODUCT_IMAGE_QUERY_RE =
-  /\b(images?|photos?|pictures?|pics?|screenshots?|visuals?|look\s+like|looks\s+like|looking\s+like|what\s+does\s+.*\s+look|show\s+me|see\s+(?:the|a|an|it|them|this|that|your|photo|image|pic|picture)|send\s+(?:me\s+)?(?:the\s+|an?\s+)?(?:image|photo|picture|pic|visual))\b/i;
+  /\b(images?|photos?|pictures?|pics?|imgs?|screenshots?|visuals?|look\s+like|looks\s+like|looking\s+like|what\s+(?:do|does)\s+.*\s+look|show\s+(?:me|us|the|a|an|your|its)?|can\s+i\s+see|let\s+me\s+see|see\s+(?:the|a|an|it|them|this|that|your|photo|image|pic|picture)|(?:send|share|display|post|attach)\s+(?:me\s+|us\s+)?(?:the\s+|an?\s+|its\s+|some\s+|your\s+)?(?:image|images|photo|photos|picture|pictures|pic|pics|img|visual|visuals))\b/i;
+
+export const ASSISTANT_REFERS_TO_IMAGE_BELOW_RE =
+  /\b(?:(?:image|images|photo|photos|picture|pictures|pic|pics|visual|visuals)\s+(?:is|are)?\s*(?:shown|displayed|shared|included|attached|provided|posted)?\s*(?:below|here|underneath)|(?:below|here|underneath)\s+(?:is|are)\s+(?:the\s+)?(?:product\s+)?(?:image|images|photo|photos|picture|pictures|pic|pics)|(?:shared|attached|included|displayed|posted|provided)\s+(?:the\s+|some\s+|an?\s+|our\s+)?(?:product\s+)?(?:image|images|photo|photos|picture|pictures|pic|pics)\s*(?:below|here|underneath)?|(?:take\s+a\s+(?:look|peek)|check\s+(?:out|it\s+out))\s+(?:below|now\s+(?:at\s+)?(?:the\s+)?(?:product\s+)?(?:image|images|photo|photos|picture|pictures)|at\s+the\s+(?:image|images|photo|photos|picture|pictures))|(?:image|images|photo|photos|picture|pictures)\s+(?:for|of)\s+.*\s+(?:below|here|underneath)|(?:here\s+(?:is|are|'s)|I've\s+shared|I\s+have\s+shared|I've\s+attached|I\s+have\s+attached|I've\s+included|I\s+have\s+included|shared\s+the)\s+.*(?:image|images|photo|photos|picture|pictures))\b/i;
+
+const PRODUCT_BOILERPLATE_TERMS = new Set([
+  'send', 'show', 'share', 'give', 'get', 'want', 'need', 'see', 'view',
+  'look', 'looking', 'looks', 'display', 'post', 'attach', 'pull', 'fetch',
+  'product', 'products', 'item', 'items', 'catalog', 'catalogue', 'inventory',
+  'image', 'images', 'photo', 'photos', 'picture', 'pictures', 'pic', 'pics',
+  'img', 'imgs', 'visual', 'visuals', 'screenshot', 'screenshots',
+  'price', 'prices', 'pricing', 'cost', 'costs', 'stock', 'available',
+  'availability', 'buy', 'purchase', 'order', 'tell', 'about', 'info',
+  'information', 'details', 'detail', 'here', 'one', 'ones', 'sell',
+  'selling', 'sold', 'offer', 'offering', 'have', 'got', 'there', 'any',
+  'both', 'all', 'every', 'everything', 'please', 'thanks', 'thank',
+  'below', 'underneath', 'shared', 'attached', 'included', 'shown', 'peek',
+  'check', 'take', 'now',
+]);
 
 function expandSearchTermVariants(term: string): string[] {
   const variants = new Set<string>([term]);
@@ -475,61 +493,187 @@ function toProductImageAttachment(source: {
   };
 }
 
+function extractSpecificProductTerms(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(
+      (t) =>
+        t.length >= 2 &&
+        !QUERY_STOP_WORDS.has(t) &&
+        !PRODUCT_BOILERPLATE_TERMS.has(t)
+    );
+}
+
+function scoreProductAttachmentAgainstTerms(
+  att: ProductImageAttachment,
+  terms: string[],
+  rawQueryLower: string
+): number {
+  if (terms.length === 0) return 0;
+  const nameLower = att.name.toLowerCase();
+  const skuLower = (att.sku || '').toLowerCase();
+  const categoryLower = (att.category || '').toLowerCase();
+  const descLower = (att.description || '').toLowerCase();
+
+  let score = 0;
+  if (nameLower.length >= 3 && rawQueryLower.includes(nameLower)) {
+    score += 6;
+  }
+
+  for (const term of terms) {
+    const variants = expandSearchTermVariants(term);
+    if (variants.some((v) => nameLower.includes(v))) {
+      score += 4;
+    } else if (skuLower && variants.some((v) => skuLower.includes(v))) {
+      score += 4;
+    } else if (categoryLower && variants.some((v) => categoryLower.includes(v))) {
+      score += 2;
+    } else if (descLower && variants.some((v) => descLower.includes(v))) {
+      score += 1;
+    }
+  }
+
+  return score;
+}
+
 export function extractProductImageAttachments(params: {
   items?: KnowledgeSnippetItem[];
   snippets: ScoredSnippet[];
   userMessage: string;
+  conversationHistory?: { speaker: string; content: string }[];
   responseText?: string;
 }): ProductImageAttachment[] {
-  const { items = [], snippets, userMessage, responseText = '' } = params;
-  const wantsImage = PRODUCT_IMAGE_QUERY_RE.test(userMessage);
+  const {
+    items = [],
+    snippets,
+    userMessage,
+    conversationHistory = [],
+    responseText = '',
+  } = params;
 
   const productSnippets = snippets.filter((s) => s.sourceType === 'product');
   const allProductItems = items.filter((item) => item.sourceType === 'product');
 
-  const candidates: ProductImageAttachment[] = [];
+  const uniqueAttachments: ProductImageAttachment[] = [];
   const seenKeys = new Set<string>();
-
-  const pushIfValid = (att: ProductImageAttachment | null) => {
-    if (!att || !att.imageUrl) return;
+  for (const entry of [...productSnippets, ...allProductItems]) {
+    const att = toProductImageAttachment(entry);
+    if (!att || !att.imageUrl) continue;
     const key = `${att.name.toLowerCase()}::${att.imageUrl}`;
-    if (seenKeys.has(key)) return;
+    if (seenKeys.has(key)) continue;
     seenKeys.add(key);
-    candidates.push(att);
-  };
-
-  if (wantsImage) {
-    const strongMatches = productSnippets.filter((s) => s.score >= 0.4);
-    const pool =
-      strongMatches.length > 0
-        ? strongMatches
-        : productSnippets.length > 0
-          ? productSnippets
-          : allProductItems;
-    for (const entry of pool) {
-      pushIfValid(toProductImageAttachment(entry));
-      if (candidates.length >= 4) break;
-    }
-    return candidates;
+    uniqueAttachments.push(att);
   }
 
-  // Even without an explicit "image" keyword, attach if the assistant reply itself
-  // explicitly outputs a product's image URL so it renders cleanly as a visual card.
-  if (responseText) {
-    for (const entry of [...productSnippets, ...allProductItems]) {
-      const att = toProductImageAttachment(entry);
-      if (!att) continue;
-      if (
-        /^https?:\/\//i.test(att.imageUrl) &&
-        responseText.includes(att.imageUrl)
-      ) {
-        pushIfValid(att);
-        if (candidates.length >= 4) break;
-      }
+  if (uniqueAttachments.length === 0) return [];
+
+  // Check Condition 1: Did the user ask for an image/photo/look?
+  const userAskedForImage = PRODUCT_IMAGE_QUERY_RE.test(userMessage);
+
+  // Check Condition 2: Did the chatbot explicitly say the image is below / stuff or output image URLs?
+  const assistantExplicitImageUrl =
+    /https?:\/\/[^\s)]+\.(?:jpg|jpeg|png|webp|gif|svg)/i.test(responseText) ||
+    /\/api\/products\/image\//i.test(responseText) ||
+    uniqueAttachments.some(
+      (att) => att.imageUrl && responseText.includes(att.imageUrl)
+    );
+
+  const assistantSaysImageIsBelow =
+    ASSISTANT_REFERS_TO_IMAGE_BELOW_RE.test(responseText) ||
+    assistantExplicitImageUrl;
+
+  // STRICT REQUIREMENT:
+  // Only show product images when someone asked for images,
+  // or the chatbot says the image is below / attached / take a look below.
+  if (!userAskedForImage && !assistantSaysImageIsBelow) {
+    return [];
+  }
+
+  // If assistant explicitly included a direct image link in the response, prioritize that
+  const explicitlyLinked = uniqueAttachments.filter(
+    (att) =>
+      att.imageUrl &&
+      /^https?:\/\//i.test(att.imageUrl) &&
+      responseText.includes(att.imageUrl)
+  );
+  if (explicitlyLinked.length > 0) {
+    return explicitlyLinked.slice(0, 4);
+  }
+
+  // If visitor asked for a specific product image (e.g. "show me the Jordan" or "send a picture of the coffee")
+  let userTerms = extractSpecificProductTerms(userMessage);
+  let queryForPhrase = userMessage.toLowerCase();
+
+  // If visitor asked using a follow-up pronoun ("show me a photo of it", "send picture of that"),
+  // look at recent conversation turns to resolve the product they are referring to
+  if (userTerms.length === 0 && conversationHistory.length > 0) {
+    const lastTurnText = conversationHistory
+      .slice(-2)
+      .map((m) => (typeof m?.content === 'string' ? m.content : ''))
+      .filter(Boolean)
+      .join(' ');
+    const historyTerms = extractSpecificProductTerms(lastTurnText);
+    if (historyTerms.length > 0) {
+      userTerms = historyTerms;
+      queryForPhrase = lastTurnText.toLowerCase();
     }
   }
 
-  return candidates;
+  if (userTerms.length > 0) {
+    const scoredByUser = uniqueAttachments
+      .map((att) => ({
+        att,
+        score: scoreProductAttachmentAgainstTerms(att, userTerms, queryForPhrase),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score);
+
+    if (scoredByUser.length > 0) {
+      const topScore = scoredByUser[0].score;
+      // Only keep the top matching products (>= 70% of top score)
+      // so asking for one product pulls ONLY that product
+      return scoredByUser
+        .filter((x) => x.score >= topScore * 0.7)
+        .slice(0, 4)
+        .map((x) => x.att);
+    }
+  }
+
+  // If visitor didn't name a product (e.g. "show me what you've got" or "can I see photos?"),
+  // but the assistant explicitly named products in its reply (e.g. "I've shared the product images below for our coffee and smartwatch")
+  const respTerms = extractSpecificProductTerms(responseText);
+  if (respTerms.length > 0) {
+    const scoredByResp = uniqueAttachments
+      .map((att) => ({
+        att,
+        score: scoreProductAttachmentAgainstTerms(
+          att,
+          respTerms,
+          responseText.toLowerCase()
+        ),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score);
+
+    if (scoredByResp.length > 0) {
+      const topScore = scoredByResp[0].score;
+      return scoredByResp
+        .filter((x) => x.score >= topScore * 0.6)
+        .slice(0, 4)
+        .map((x) => x.att);
+    }
+  }
+
+  // Generic request with no specific product singled out (e.g. "show me your product photos")
+  if (productSnippets.length > 0) {
+    return productSnippets
+      .map((s) => toProductImageAttachment(s))
+      .filter((att): att is ProductImageAttachment => Boolean(att && att.imageUrl))
+      .slice(0, 4);
+  }
+
+  return uniqueAttachments.slice(0, 4);
 }
 
 
@@ -914,7 +1058,7 @@ function buildGroundedSystemInstruction(params: {
 
   const hasProductSnippets = snippets.some((s) => s.sourceType === 'product');
   const productRule = hasProductSnippets
-    ? `\n- PRODUCT CATALOG RULES: Sources labeled "(product)" are live products in the store's catalog. Use them to quote accurate product names, SKUs, prices, currency, availability/stock status, categories, descriptions, and image URLs. If the visitor asks what products you have or sell, list the matching products clearly from the sources.\n- PRODUCT IMAGES CAPABILITY: This chat interface automatically sends visual product image cards below your reply whenever a customer asks for a photo, picture, or image of a product that has an Image URL or "Photo: Available". NEVER tell the customer you cannot send or display images when the product has an Image URL or "Photo: Available". Confirm the product naturally and let them know you've shared the image below (if the source says "Photo: None uploaded", tell them honestly that no image is uploaded for that product yet).`
+    ? `\n- PRODUCT CATALOG RULES: Sources labeled "(product)" are live products in the store's catalog. Use them to quote accurate product names, SKUs, prices, currency, availability/stock status, categories, and descriptions. If the visitor asks what products you have or sell, list the matching products clearly from the sources.\n- PRODUCT IMAGES CAPABILITY: This chat interface automatically sends visual product image cards directly below your reply whenever a customer asks for a photo, picture, or image of a product, or whenever you share the product image for them to look at. NEVER tell the customer you cannot send or display images when the product has an Image URL or "Photo: Available", and do NOT paste raw image URLs or markdown image links into your text reply—just confirm the product naturally and let them know you've shared the image below so they can take a look (if the source says "Photo: None uploaded" or "Local upload only", tell them honestly that a public image URL is not available to display on this channel yet). Only state that the image is below when an image is being shared for the customer to see.`
     : '';
 
   const toolRules =
@@ -1162,6 +1306,7 @@ An interactive UI widget ("${matchedTool.widget.name}") has just been attached d
     items,
     snippets,
     userMessage,
+    conversationHistory,
     responseText: outcome.result.responseText,
   });
 
@@ -1339,6 +1484,7 @@ An interactive UI widget ("${matchedTool.widget.name}") has just been attached d
     items,
     snippets,
     userMessage,
+    conversationHistory,
     responseText: outcome.result.responseText,
   });
 

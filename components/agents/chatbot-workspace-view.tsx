@@ -67,6 +67,7 @@ import {
   ChatbotPromptsView,
 } from '@/components/agents/chatbot-prompts-and-members';
 import { KnowledgeBaseView } from '@/components/knowledge-base/knowledge-base-view';
+import { ProductsInventoryView } from '@/components/knowledge-base/products-inventory-view';
 import { EmbedView } from '@/components/embed/embed-view';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -103,6 +104,7 @@ type WorkspaceTab =
   | 'text-snippets'
   | 'links'
   | 'files'
+  | 'products'
   | 'auto-sync'
   | 'appearance'
   | 'integrations'
@@ -125,6 +127,7 @@ const VALID_TABS: WorkspaceTab[] = [
   'text-snippets',
   'links',
   'files',
+  'products',
   'auto-sync',
   'appearance',
   'integrations',
@@ -2123,19 +2126,15 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
               <li>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (agent?.id) {
-                      router.push(`/agents/${agent.id}?tab=files&subtab=products`);
-                    }
-                  }}
-                  className="group flex w-full items-center gap-x-2.5 rounded-md py-1.5 pl-8 pr-2 text-xs font-medium text-gray-600 hover:bg-gray-100 hover:text-blue-600 transition"
+                  onClick={() => handleSelectTab('products')}
+                  className={navBtnClass(activeTab === 'products')}
                 >
                   <img
                     src="https://cdn-icons-png.flaticon.com/512/10951/10951869.png"
                     alt="Products"
                     width={256}
                     height={256}
-                    className="h-4 w-4 object-contain shrink-0"
+                    className={navIconClass(activeTab === 'products')}
                   />
                   <span>Products &amp; Inventory</span>
                 </button>
@@ -3039,6 +3038,10 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     initialSourceType="document"
                     embedded
                   />
+                )}
+
+                {activeTab === 'products' && (
+                  <ProductsInventoryView scopedAgentId={agent.id} />
                 )}
 
                 {activeTab === 'auto-sync' && (
