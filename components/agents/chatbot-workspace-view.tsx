@@ -347,6 +347,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const [sendingHumanReply, setSendingHumanReply] = useState(false);
   const [updatingEscalationStatus, setUpdatingEscalationStatus] = useState(false);
   const [deletingConversation, setDeletingConversation] = useState(false);
+  const [conversationDeleteIds, setConversationDeleteIds] = useState<string[]>([]);
   const [copiedDashKey, setCopiedDashKey] = useState<'id' | 'embed' | null>(null);
   const appOrigin = INSTALL_ORIGIN;
   const [pagesInfoOpen, setPagesInfoOpen] = useState(false);
@@ -4348,44 +4349,10 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               <button
                                 type="button"
                                 disabled={deletingConversation}
-                                onClick={async () => {
+                                onClick={() => {
                                   const idsToDelete = [...selectedChatIds];
                                   if (idsToDelete.length === 0 || deletingConversation) return;
-                                  setDeletingConversation(true);
-                                  try {
-                                    await Promise.all(
-                                      idsToDelete.map((id) => deleteConversationLog(id))
-                                    );
-                                    setChatDeletedIds((prev) => [
-                                      ...prev,
-                                      ...idsToDelete,
-                                    ]);
-                                    setSelectedChatIds([]);
-                                    if (
-                                      activeSelectedCall &&
-                                      idsToDelete.includes(activeSelectedCall.id)
-                                    ) {
-                                      setSelectedCall(null);
-                                    }
-                                    pushToast({
-                                      title:
-                                        idsToDelete.length === 1
-                                          ? 'Conversation deleted'
-                                          : `${idsToDelete.length} conversations deleted`,
-                                      variant: 'success',
-                                    });
-                                  } catch (err) {
-                                    pushToast({
-                                      title: 'Delete failed',
-                                      description:
-                                        err instanceof Error
-                                          ? err.message
-                                          : 'Unable to delete selected conversations.',
-                                      variant: 'error',
-                                    });
-                                  } finally {
-                                    setDeletingConversation(false);
-                                  }
+                                  setConversationDeleteIds(idsToDelete);
                                 }}
                                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                               >
@@ -4926,34 +4893,11 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                             }
                           };
 
-                          const handleDeleteActiveConversation = async () => {
+                          const handleDeleteActiveConversation = () => {
                             if (deletingConversation) return;
                             setChatMoreMenuOpen(false);
                             const targetId = activeSelectedCall.id;
-                            setDeletingConversation(true);
-                            try {
-                              await deleteConversationLog(targetId);
-                              setChatDeletedIds((prev) => [...prev, targetId]);
-                              setSelectedChatIds((prev) =>
-                                prev.filter((id) => id !== targetId)
-                              );
-                              setSelectedCall(null);
-                              pushToast({
-                                title: 'Conversation deleted',
-                                variant: 'success',
-                              });
-                            } catch (err) {
-                              pushToast({
-                                title: 'Delete failed',
-                                description:
-                                  err instanceof Error
-                                    ? err.message
-                                    : 'Unable to delete conversation.',
-                                variant: 'error',
-                              });
-                            } finally {
-                              setDeletingConversation(false);
-                            }
+                            setConversationDeleteIds([targetId]);
                           };
 
                           return (
@@ -9807,6 +9751,66 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
       {launcherAgent && activeTab !== 'logs' && (
         <FloatingChatbotLauncher key={launcherAgent.id} agent={launcherAgent} />
       )}
+
+      <ConfirmDialog
+        open={conversationDeleteIds.length > 0}
+        title={
+          conversationDeleteIds.length === 1
+            ? 'Delete conversation?'
+            : `Delete ${conversationDeleteIds.length} conversations?`
+        }
+        description="This permanently removes the conversation and transcript. This action cannot be undone."
+        confirmLabel={
+          conversationDeleteIds.length === 1
+            ? 'Delete Conversation'
+            : `Delete ${conversationDeleteIds.length} Conversations`
+        }
+        destructive
+        loading={deletingConversation}
+        onCancel={() => {
+          if (!deletingConversation) setConversationDeleteIds([]);
+        }}
+        onConfirm={() => {
+          if (conversationDeleteIds.length === 0 || deletingConversation) return;
+          const idsToDelete = [...conversationDeleteIds];
+          setDeletingConversation(true);
+          void Promise.all(idsToDelete.map((id) => deleteConversationLog(id)))
+            .then(() => {
+              setChatDeletedIds((prev) => [
+                ...prev,
+                ...idsToDelete,
+              ]);
+              setSelectedChatIds((prev) =>
+                prev.filter((id) => !idsToDelete.includes(id))
+              );
+              if (
+                selectedCall &&
+                idsToDelete.includes(selectedCall.id)
+              ) {
+                setSelectedCall(null);
+              }
+              setConversationDeleteIds([]);
+              pushToast({
+                title:
+                  idsToDelete.length === 1
+                    ? 'Conversation deleted'
+                    : `${idsToDelete.length} conversations deleted`,
+                variant: 'success',
+              });
+            })
+            .catch((err) => {
+              pushToast({
+                title: 'Delete failed',
+                description:
+                  err instanceof Error
+                    ? err.message
+                    : 'Unable to delete the selected conversations.',
+                variant: 'error',
+              });
+            })
+            .finally(() => setDeletingConversation(false));
+        }}
+      />
 
       <ConfirmDialog
         open={confirmDeleteOpen}

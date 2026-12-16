@@ -68,6 +68,8 @@ export default function nextConfig(phase: string): NextConfig {
     output: 'standalone',
     experimental: {
       devtoolSegmentExplorer: false,
+      // Avoid multiple build workers exhausting the app container's memory.
+      cpus: 1,
       webpackMemoryOptimizations: true,
       optimizePackageImports: ['lucide-react', 'motion', 'react-icons', 'firebase'],
     },

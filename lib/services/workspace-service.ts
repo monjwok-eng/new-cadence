@@ -2638,7 +2638,7 @@ export async function deleteEscalationSession(sessionId: string) {
   } catch (error) {
     const code = (error as { code?: string })?.code;
     if (code !== 'not-found') {
-      console.warn('Escalation session cleanup notice:', error);
+      throw error;
     }
   }
 }
@@ -2650,61 +2650,67 @@ export async function deleteConversationLogInDb(
   sessionId: string,
   isEscalated?: boolean
 ) {
-  if (workspaceId && workspaceOwnerId && currentUid === workspaceOwnerId) {
-    const turnsPath = 'public_widget_turns';
-    let snap = null;
+  if (!workspaceId || !workspaceOwnerId || !currentUid) {
+    throw new Error('Workspace not ready.');
+  }
 
+  const turnsPath = 'public_widget_turns';
+  let snap = null;
+
+  try {
+    const primaryQuery = query(
+      collection(db, turnsPath),
+      where('workspaceId', '==', workspaceId),
+      where('workspaceOwnerId', '==', workspaceOwnerId),
+      where('sessionId', '==', sessionId)
+    );
+    snap = await getDocs(primaryQuery);
+  } catch {
+    // The fallback query can find older turn records that only contain the owner ID.
+  }
+
+  if (!snap || snap.empty) {
     try {
-      const primaryQuery = query(
+      const fallbackQuery = query(
         collection(db, turnsPath),
-        where('workspaceId', '==', workspaceId),
         where('workspaceOwnerId', '==', workspaceOwnerId),
         where('sessionId', '==', sessionId)
       );
-      snap = await getDocs(primaryQuery);
-    } catch {
-      // Fallback query below
-    }
-
-    if (!snap || snap.empty) {
-      try {
-        const fallbackQuery = query(
-          collection(db, turnsPath),
-          where('workspaceOwnerId', '==', workspaceOwnerId),
-          where('sessionId', '==', sessionId)
-        );
-        snap = await getDocs(fallbackQuery);
-      } catch {
-        // Safe ignore
-      }
-    }
-
-    if (snap && !snap.empty) {
-      // Chunk into small batches of 10 to never exceed Firestore security rule 20-read limits
-      for (let i = 0; i < snap.docs.length; i += 10) {
-        const chunk = snap.docs.slice(i, i + 10);
-        try {
-          const batch = writeBatch(db);
-          chunk.forEach((d) => batch.delete(d.ref));
-          await batch.commit();
-        } catch {
-          // If batch evaluation triggers rule denial, fall back to individual deletes
-          await Promise.allSettled(chunk.map((d) => deleteDoc(d.ref)));
-        }
-      }
-    }
-
-    // Direct doc cleanup if the sessionId itself was stored as the turn document ID
-    try {
-      const directRef = doc(db, turnsPath, sessionId);
-      await deleteDoc(directRef).catch(() => {});
-    } catch {
-      // Safe ignore
+      snap = await getDocs(fallbackQuery);
+    } catch (error) {
+      throw error;
     }
   }
 
+  if (snap && !snap.empty) {
+    for (let i = 0; i < snap.docs.length; i += 10) {
+      const chunk = snap.docs.slice(i, i + 10);
+      try {
+        const batch = writeBatch(db);
+        chunk.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      } catch {
+        const results = await Promise.allSettled(
+          chunk.map((d) => deleteDoc(d.ref))
+        );
+        const failed = results.find(
+          (result): result is PromiseRejectedResult => result.status === 'rejected'
+        );
+        if (failed) throw failed.reason;
+      }
+    }
+  }
+
+  // Older records may use the session ID as the document ID.
+  try {
+    await deleteDoc(doc(db, turnsPath, sessionId));
+  } catch (error) {
+    const code = (error as { code?: string })?.code;
+    if (code !== 'not-found') throw error;
+  }
+
   if (isEscalated) {
-    await deleteEscalationSession(sessionId).catch(() => {});
+    await deleteEscalationSession(sessionId);
   }
 }
 
