@@ -31,7 +31,7 @@ import {
   Menu,
   MessageSquare,
   MoreHorizontal,
-  Package,
+  Boxes,
   Paperclip,
   PenLine,
   Phone,
@@ -2131,7 +2131,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                   onClick={() => handleSelectTab('products')}
                   className={navBtnClass(activeTab === 'products')}
                 >
-                  <Package
+                  <Boxes
                     aria-hidden="true"
                     className="h-5 w-5 shrink-0 text-gray-500"
                   />
