@@ -2135,7 +2135,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     alt="Products"
                     width={256}
                     height={256}
-                    className={navIconClass(activeTab === 'products')}
+                    className={`${navIconClass(activeTab === 'products')} grayscale opacity-50`}
                   />
                   <span>Products &amp; Inventory</span>
                 </button>

@@ -151,6 +151,7 @@ export function OnboardingCrawlProgress({
         }
   );
   const [setupStepIndex, setSetupStepIndex] = useState(0);
+  const [crawlStepIndex, setCrawlStepIndex] = useState(0);
 
   const effectiveStage: 'crawling' | 'links' | 'setup' = setupPayload
     ? 'setup'
@@ -196,17 +197,17 @@ export function OnboardingCrawlProgress({
 
     const t1 = window.setTimeout(() => {
       setSetupStepIndex(1);
-    }, 1750);
+    }, 1000);
 
     const t2 = window.setTimeout(() => {
       setSetupStepIndex(2);
-    }, 3550);
+    }, 2100);
 
     const t3 = window.setTimeout(() => {
       if (completedPayloadSentRef.current) return;
       completedPayloadSentRef.current = true;
       void onCompleteRef.current(setupPayload);
-    }, 5300);
+    }, 3000);
 
     return () => {
       window.clearTimeout(t1);
@@ -215,29 +216,48 @@ export function OnboardingCrawlProgress({
     };
   }, [setupPayload]);
 
-  const setupSteps = useMemo(() => {
-    const selectedCount = setupPayload?.selectedUrls.length ?? 0;
-    return [
-      {
-        key: 'setting-chatbot',
-        title: 'Setting up your chatbot',
-        status: 'Creating your AI agent...',
-      },
-      {
-        key: 'updating-kb',
-        title: 'Updating your knowledge base',
-        status:
-          selectedCount > 0
-            ? `Indexing ${selectedCount} selected ${selectedCount === 1 ? 'page' : 'pages'}...`
-            : 'Preparing knowledge sources...',
-      },
-      {
-        key: 'configuring-settings',
-        title: 'Configuring your agent settings',
-        status: 'Configuring...',
-      },
-    ];
-  }, [setupPayload]);
+  useEffect(() => {
+    if (effectiveStage !== 'crawling') return;
+
+    const intervalId = window.setInterval(() => {
+      setCrawlStepIndex((current) => (current + 1) % 3);
+    }, 1800);
+
+    return () => window.clearInterval(intervalId);
+  }, [effectiveStage]);
+
+  const crawlSteps = [
+    {
+      title: 'Crawling your website',
+      status: 'Connecting to your site and discovering pages...',
+    },
+    {
+      title: 'Finding pages for your knowledge base',
+      status: 'Following links on your site...',
+    },
+    {
+      title: 'Preparing your pages',
+      status: 'Reading page content so you can choose what to include...',
+    },
+  ];
+
+  const setupSteps = [
+    {
+      key: 'saving-selection',
+      title: 'Saving your website selection',
+      status: 'Getting your setup ready...',
+    },
+    {
+      key: 'preparing-chatbot',
+      title: 'Preparing your chatbot setup',
+      status: 'Your selected pages will be added to its knowledge base.',
+    },
+    {
+      key: 'ready-for-plan',
+      title: 'Your pages are ready',
+      status: 'Choose a plan next and we’ll create your chatbot.',
+    },
+  ];
 
   const currentSetupStep = setupSteps[Math.min(setupStepIndex, setupSteps.length - 1)];
 
@@ -469,7 +489,7 @@ export function OnboardingCrawlProgress({
           <motion.div
             key="stage-crawling"
             initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.25 }}
             className="flex w-full max-w-[540px] flex-col items-center rounded-2xl border border-neutral-200/90 bg-white px-8 py-12 text-center shadow-[0_4px_24px_rgba(0,0,0,0.03)]"
@@ -477,15 +497,25 @@ export function OnboardingCrawlProgress({
             <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-900">
               <Globe className="h-5 w-5 animate-pulse" />
             </div>
-            <h1 className="text-xl font-medium tracking-tight text-neutral-950 sm:text-2xl">
-              Crawling your website
-            </h1>
+            <AnimatePresence mode="wait">
+              <AnimatedSetupTitle text={crawlSteps[crawlStepIndex].title} />
+            </AnimatePresence>
             <p className="mt-2 text-sm text-neutral-500">
-              Scanning <span className="font-medium text-neutral-800">https://{cleanDomain}</span> and discovering pages to index...
+              Scanning <span className="font-medium text-neutral-800">https://{cleanDomain}</span>
             </p>
             <div className="mt-6 inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-xs font-medium text-neutral-600">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-500" />
-              <span>Fetching links and page content...</span>
+              <AnimatePresence mode="wait">
+                <motion.span
+                  key={crawlStepIndex}
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  {crawlSteps[crawlStepIndex].status}
+                </motion.span>
+              </AnimatePresence>
             </div>
           </motion.div>
         )}
@@ -688,7 +718,7 @@ export function OnboardingCrawlProgress({
                 onClick={handleConfirmAndCreate}
                 className="inline-flex h-11 cursor-pointer items-center justify-center rounded-lg bg-[#141416] px-8 text-sm font-medium text-white shadow-sm transition-all hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:cursor-not-allowed disabled:opacity-45"
               >
-                Confirm and create your agent
+                Continue to choose a plan
               </button>
             </div>
           </motion.div>

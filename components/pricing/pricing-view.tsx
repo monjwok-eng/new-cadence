@@ -285,14 +285,10 @@ export function PricingView() {
     }
   };
 
-  const provisionChatbotAfterPlanSelection = async (): Promise<string | null> => {
-    if (!user?.id) return null;
+  const provisionChatbotAfterPlanSelection = async (): Promise<string> => {
+    if (!user?.id) throw new Error('Sign in again to finish creating your chatbot.');
 
     const draft = loadOnboardingDraft(user.id);
-    if (draft?.agentCreatedId) {
-      return draft.agentCreatedId;
-    }
-
     // Avoid duplicating chatbots if workspace already has agents and no pending draft exists
     if (!draft && agents.length > 0) {
       return agents[0].id;
@@ -354,30 +350,32 @@ export function PricingView() {
     const defaultVoice = VOICE_OPTIONS[0];
     const personality = agentRole === 'Customer support' ? 'Friendly' : 'Professional';
 
-    const agentId = await addAgent({
-      name: agentName,
-      businessName,
-      description: `${agentRole} voice and chat agent configured during onboarding.`,
-      personality,
-      customInstructions: fullInstructions,
-      voiceId: defaultVoice.id,
-      voiceLabel: `${defaultVoice.name} · ${defaultVoice.gender} · ${defaultVoice.language}`,
-      language: defaultVoice.language,
-      status: 'Active',
-      websiteUrl,
-      welcomeMessage: `Hi! Ask me anything about ${businessName}.`,
-      accentColor: '#2563eb',
-      widgetPosition: 'bottom-right',
-      widgetTheme: 'light',
-      launcherLabel: 'Talk with us',
-      leadCaptureEnabled: true,
-      allowedDomains,
-      ...(excludedPaths.length > 0
-        ? { widgetConfig: { excludedPaths: excludedPaths.slice(0, 12) } }
-        : {}),
-    });
+    const agentId =
+      draft?.agentCreatedId ||
+      (await addAgent({
+        name: agentName,
+        businessName,
+        description: `${agentRole} voice and chat agent configured during onboarding.`,
+        personality,
+        customInstructions: fullInstructions,
+        voiceId: defaultVoice.id,
+        voiceLabel: `${defaultVoice.name} · ${defaultVoice.gender} · ${defaultVoice.language}`,
+        language: defaultVoice.language,
+        status: 'Active',
+        websiteUrl,
+        welcomeMessage: `Hi! Ask me anything about ${businessName}.`,
+        accentColor: '#2563eb',
+        widgetPosition: 'bottom-right',
+        widgetTheme: 'light',
+        launcherLabel: 'Talk with us',
+        leadCaptureEnabled: true,
+        allowedDomains,
+        ...(excludedPaths.length > 0
+          ? { widgetConfig: { excludedPaths: excludedPaths.slice(0, 12) } }
+          : {}),
+      }));
 
-    if (draft) {
+    if (draft && !draft.agentCreatedId) {
       saveOnboardingDraft(user.id, {
         ...draft,
         agentCreatedId: agentId,
@@ -398,8 +396,19 @@ export function PricingView() {
       }
     }
 
-    let createdWebsiteSources = 0;
-    const savedKeys = new Set<string>();
+    const existingAgentSources = knowledgeSources.filter(
+      (source) => source.agentId === agentId
+    );
+    let createdWebsiteSources = existingAgentSources.filter(
+      (source) => source.sourceType === 'website'
+    ).length;
+    const savedKeys = new Set(
+      existingAgentSources
+        .filter((source) => source.sourceUrl)
+        .flatMap((source) =>
+          source.sourceUrl ? [normalizeUrlForMatch(source.sourceUrl)] : []
+        )
+    );
 
     // 1. Add already-crawled pages checked by the user
     for (const page of crawledPages) {
@@ -488,7 +497,14 @@ export function PricingView() {
     }
 
     // 4. Add optional onboarding notes/FAQ text knowledge source
-    if (otherSourceSummary.trim()) {
+    if (
+      otherSourceSummary.trim() &&
+      !existingAgentSources.some(
+        (source) =>
+          source.sourceType === 'text' &&
+          source.sourceName === 'Onboarding Notes & FAQs'
+      )
+    ) {
       await addWebsiteOrTextKnowledge({
         agentId,
         sourceType: 'text',
@@ -512,6 +528,7 @@ export function PricingView() {
       router.prefetch(targetPath);
 
       setOnboardingRedirecting(true);
+      await provisionChatbotAfterPlanSelection();
       await selectPricingPlan({
         planName: input.planName,
         billingCycle,

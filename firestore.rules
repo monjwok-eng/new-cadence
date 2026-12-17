@@ -756,7 +756,8 @@ service cloud.firestore {
           && isWorkspaceMember(workspaceId)
           && incoming().workspaceOwnerId == getWorkspace(workspaceId).ownerId
           && incoming().createdAt == request.time;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(messageId) && isWorkspaceMember(workspaceId);
       }
 
       match /subscriptions/{subId} {
