@@ -2701,14 +2701,6 @@ export async function deleteConversationLogInDb(
     }
   }
 
-  // Older records may use the session ID as the document ID.
-  try {
-    await deleteDoc(doc(db, turnsPath, sessionId));
-  } catch (error) {
-    const code = (error as { code?: string })?.code;
-    if (code !== 'not-found') throw error;
-  }
-
   if (isEscalated) {
     await deleteEscalationSession(sessionId);
   }
