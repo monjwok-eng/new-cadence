@@ -31,6 +31,7 @@ import {
   Menu,
   MessageSquare,
   MoreHorizontal,
+  Package,
   Paperclip,
   PenLine,
   Phone,
@@ -2130,12 +2131,9 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                   onClick={() => handleSelectTab('products')}
                   className={navBtnClass(activeTab === 'products')}
                 >
-                  <img
-                    src="https://cdn-icons-png.flaticon.com/512/10951/10951869.png"
-                    alt="Products"
-                    width={256}
-                    height={256}
-                    className={`${navIconClass(activeTab === 'products')} grayscale opacity-50`}
+                  <Package
+                    aria-hidden="true"
+                    className="h-5 w-5 shrink-0 text-gray-500"
                   />
                   <span>Products &amp; Inventory</span>
                 </button>
