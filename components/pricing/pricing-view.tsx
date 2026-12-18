@@ -115,6 +115,7 @@ export function PricingView() {
   const router = useRouter();
   const {
     authReady,
+    isReady,
     firebaseUser,
     user,
     activeWorkspace,
@@ -522,13 +523,10 @@ export function PricingView() {
     if (onboardingBusyKey || onboardingRedirecting) return;
     setOnboardingBusyKey(input.actionKey);
     try {
-      // Create chatbot + crawled knowledge base first while AppShell stays on /pricing
-      // so the pricing page is never unmounted mid-provisioning.
       const targetPath = '/dashboard';
       router.prefetch(targetPath);
 
       setOnboardingRedirecting(true);
-      await provisionChatbotAfterPlanSelection();
       await selectPricingPlan({
         planName: input.planName,
         billingCycle,
@@ -539,14 +537,10 @@ export function PricingView() {
           : {}),
       });
 
-      if (user?.id) {
-        clearOnboardingDraft(user.id);
-      }
-
       const planLabel = getDisplayPlanName(input.planName);
       pushToast({
         title: `${planLabel} plan activated`,
-        description: 'Your chatbot and knowledge base are ready.',
+        description: 'Setting up your chatbot in your workspace...',
         variant: 'success',
       });
 

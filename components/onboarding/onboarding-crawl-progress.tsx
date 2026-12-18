@@ -139,15 +139,26 @@ export function OnboardingCrawlProgress({
   const shouldReduceMotion = useReducedMotion();
   const hasWebsite = Boolean(websiteUrl?.trim());
 
+  const [setupPayload, setSetupPayload] = useState<ConfirmedOnboardingCrawl | null>(() =>
+    hasWebsite
+      ? null
+      : {
+          selectedUrls: [],
+          excludedPaths: [],
+          pages: [],
+          combinedExtractedText: '',
+        }
+  );
   const [setupStepIndex, setSetupStepIndex] = useState(0);
   const [crawlStepIndex, setCrawlStepIndex] = useState(0);
   const [minLoaderElapsed, setMinLoaderElapsed] = useState(!hasWebsite);
   const [confirming, setConfirming] = useState(false);
 
-  const effectiveStage: 'loader' | 'links' =
-    hasWebsite &&
-    minLoaderElapsed &&
-    (crawlState.status === 'ready' || crawlState.status === 'error')
+  const effectiveStage: 'loader' | 'links' | 'setup' = setupPayload
+    ? 'setup'
+    : hasWebsite &&
+        minLoaderElapsed &&
+        (crawlState.status === 'ready' || crawlState.status === 'error')
       ? 'links'
       : 'loader';
 
@@ -192,9 +203,9 @@ export function OnboardingCrawlProgress({
     return () => window.clearTimeout(timer);
   }, [hasWebsite]);
 
-  // Run animated setup sequence when no website URL was entered
+  // Run animated setup sequence once confirmed (or immediately when no website URL was entered)
   useEffect(() => {
-    if (hasWebsite || completedPayloadSentRef.current) return;
+    if (!setupPayload || completedPayloadSentRef.current) return;
 
     const t1 = window.setTimeout(() => {
       setSetupStepIndex(1);
@@ -202,25 +213,16 @@ export function OnboardingCrawlProgress({
 
     const t2 = window.setTimeout(() => {
       setSetupStepIndex(2);
-    }, 2100);
+    }, 2000);
 
-    const t3 = window.setTimeout(() => {
-      if (completedPayloadSentRef.current) return;
-      completedPayloadSentRef.current = true;
-      void onCompleteRef.current({
-        selectedUrls: [],
-        excludedPaths: [],
-        pages: [],
-        combinedExtractedText: '',
-      });
-    }, 3000);
+    completedPayloadSentRef.current = true;
+    void onCompleteRef.current(setupPayload);
 
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
-      window.clearTimeout(t3);
     };
-  }, [hasWebsite]);
+  }, [setupPayload]);
 
   useEffect(() => {
     if (!hasWebsite || effectiveStage !== 'loader') return;
@@ -270,9 +272,10 @@ export function OnboardingCrawlProgress({
     },
   ];
 
-  const activeLoaderStep = hasWebsite
-    ? crawlSteps[Math.min(crawlStepIndex, crawlSteps.length - 1)]
-    : setupSteps[Math.min(setupStepIndex, setupSteps.length - 1)];
+  const activeLoaderStep =
+    effectiveStage === 'setup'
+      ? setupSteps[Math.min(setupStepIndex, setupSteps.length - 1)]
+      : crawlSteps[Math.min(crawlStepIndex, crawlSteps.length - 1)];
 
   // Build deduplicated list of real discovered + scraped same-host URLs
   const allFoundLinks = useMemo<LeafLinkItem[]>(() => {
@@ -459,10 +462,9 @@ export function OnboardingCrawlProgress({
     });
   };
 
-  const handleConfirmAndCreate = async () => {
+  const handleConfirmAndCreate = () => {
     if (confirming || completedPayloadSentRef.current) return;
     setConfirming(true);
-    completedPayloadSentRef.current = true;
 
     const selectedSet = new Set(selectedUrls.map(normalizeUrlForCompare));
     const excludedPaths = allFoundLinks
@@ -482,7 +484,8 @@ export function OnboardingCrawlProgress({
             .slice(0, 19500)
         : crawlState.extractedText.slice(0, 19500);
 
-    await onCompleteRef.current({
+    setSetupStepIndex(0);
+    setSetupPayload({
       selectedUrls,
       excludedPaths,
       pages: filteredPages,
@@ -500,8 +503,8 @@ export function OnboardingCrawlProgress({
       }`}
     >
       <AnimatePresence mode="wait">
-        {/* STAGE 0: Post-onboarding Animated Loader (Crawling website / Setup) */}
-        {effectiveStage === 'loader' && (
+        {/* STAGE 0 / STAGE 2: Post-onboarding Animated Loader (Crawling website / Creating chatbot) */}
+        {(effectiveStage === 'loader' || effectiveStage === 'setup') && (
           <motion.div
             key="stage-loader"
             initial={{ opacity: 0 }}

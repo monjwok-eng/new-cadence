@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import { BrandMark } from '@/components/ui/brand-loader';
-import { saveOnboardingDraft } from '@/lib/onboarding-draft';
+import { VOICE_OPTIONS } from '@/lib/demo-data';
+import { clearOnboardingDraft, saveOnboardingDraft } from '@/lib/onboarding-draft';
 import {
   ACTION_STACK_OPTIONS,
   COMPANY_SIZE_OPTIONS,
@@ -23,7 +24,6 @@ import {
   REFERRAL_OPTIONS,
   ROLE_PRESETS,
 } from './onboarding-data';
-import { OnboardingPreviewStage } from './onboarding-preview-stage';
 import {
   ConfirmedOnboardingCrawl,
   OnboardingCrawlProgress,
@@ -46,10 +46,10 @@ function SelectableChip({
       onClick={onToggle}
       data-testid="onboarding-chip"
       data-chip-id={option.id}
-      className={`inline-flex h-9 max-w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-[14px] font-medium transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-1 ${
+      className={`inline-flex h-10 max-w-full cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-[13.5px] font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-1 ${
         selected
-          ? 'bg-neutral-900/5 text-neutral-950 ring-1 ring-neutral-900 ring-inset'
-          : 'bg-transparent text-neutral-900 ring-1 ring-neutral-200 ring-inset hover:bg-neutral-100/70'
+          ? 'border-neutral-900 bg-neutral-900/5 text-neutral-950 shadow-2xs'
+          : 'border-neutral-200 bg-white text-neutral-800 hover:border-neutral-300 hover:bg-neutral-50'
       }`}
     >
       {option.renderIcon && (
@@ -67,6 +67,10 @@ export function OnboardingView() {
   const {
     user,
     activeWorkspace,
+    addAgent,
+    addWebsiteOrTextKnowledge,
+    updateKnowledgeSource,
+    syncPublicWidgets,
     saveOnboardingProgress,
     pushToast,
   } = useApp();
@@ -74,7 +78,6 @@ export function OnboardingView() {
   const initialData = user?.onboardingData;
 
   const [step, setStep] = useState<number>(1);
-  const [previewReady, setPreviewReady] = useState(false);
   const [crawlingActive, setCrawlingActive] = useState(false);
   const [crawlState, setCrawlState] = useState<OnboardingCrawlState>({
     status: 'idle',
@@ -287,6 +290,108 @@ export function OnboardingView() {
     }
 
     try {
+      if (user?.id && activeWorkspace) {
+        const agentName = (
+          domainHost ? `${domainHost} AI Agent` : `${businessLabel} AI Agent`
+        ).slice(0, 120);
+        const extraContext = [
+          payload.companySize ? `Company size: ${payload.companySize}` : '',
+          payload.agentRole ? `Primary role: ${payload.agentRole}` : '',
+          payload.techStack.length ? `Tech stack: ${payload.techStack.join(', ')}` : '',
+          payload.deployChannels.length
+            ? `Target channels: ${payload.deployChannels.join(', ')}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const fullInstructions = (
+          extraContext
+            ? `${payload.instructions}\n\n${extraContext}`
+            : payload.instructions
+        ).slice(0, 5000);
+        const allowedDomains = domainHost
+          ? Array.from(
+              new Set([
+                domainHost,
+                domainHost.startsWith('www.') ? domainHost.slice(4) : `www.${domainHost}`,
+              ])
+            )
+          : [];
+        const defaultVoice = VOICE_OPTIONS[0];
+        const personality =
+          payload.agentRole === 'Customer support' ? 'Friendly' : 'Professional';
+
+        const agentId = await addAgent({
+          name: agentName,
+          businessName: businessLabel.slice(0, 120),
+          description: `${payload.agentRole} voice and chat agent configured during onboarding.`,
+          personality,
+          customInstructions: fullInstructions,
+          voiceId: defaultVoice.id,
+          voiceLabel: `${defaultVoice.name} · ${defaultVoice.gender} · ${defaultVoice.language}`,
+          language: defaultVoice.language,
+          status: 'Active',
+          websiteUrl: payload.websiteUrl,
+          welcomeMessage: `Hi! Ask me anything about ${businessLabel}.`,
+          accentColor: '#2563eb',
+          widgetPosition: 'bottom-right',
+          widgetTheme: 'light',
+          launcherLabel: 'Talk with us',
+          leadCaptureEnabled: true,
+          allowedDomains,
+          ...(confirmed.excludedPaths.length > 0
+            ? { widgetConfig: { excludedPaths: confirmed.excludedPaths.slice(0, 12) } }
+            : {}),
+        });
+
+        let createdWebsiteSources = 0;
+        for (const page of confirmed.pages.slice(0, 15)) {
+          if (!page.markdown?.trim()) continue;
+          createdWebsiteSources += 1;
+          await addWebsiteOrTextKnowledge({
+            agentId,
+            sourceType: 'website',
+            sourceName: (page.title || domainHost || page.url).slice(0, 180),
+            sourceUrl: page.url,
+            content: page.markdown.slice(0, 19500),
+            processingStatus: 'ready',
+          });
+        }
+
+        if (
+          createdWebsiteSources === 0 &&
+          payload.websiteUrl &&
+          confirmed.combinedExtractedText?.trim()
+        ) {
+          await addWebsiteOrTextKnowledge({
+            agentId,
+            sourceType: 'website',
+            sourceName: (
+              confirmed.pageTitle ||
+              crawlState.pageTitle ||
+              domainHost ||
+              payload.websiteUrl
+            ).slice(0, 180),
+            sourceUrl: payload.websiteUrl,
+            content: confirmed.combinedExtractedText.slice(0, 19500),
+            processingStatus: 'ready',
+          });
+        }
+
+        if (payload.otherSourceSummary.trim()) {
+          await addWebsiteOrTextKnowledge({
+            agentId,
+            sourceType: 'text',
+            sourceName: 'Onboarding Notes & FAQs',
+            content: payload.otherSourceSummary.trim().slice(0, 19500),
+            processingStatus: 'ready',
+          });
+        }
+
+        await syncPublicWidgets().catch(() => {});
+        clearOnboardingDraft(user.id);
+      }
+
       await saveOnboardingProgress(payload, true);
     } catch {
       // Continue to pricing even if background save retries
@@ -333,78 +438,57 @@ export function OnboardingView() {
     );
   }
 
-  if (previewReady) {
-    return (
-      <OnboardingPreviewStage
-        step={7}
-        isFullStage
-        userName={user?.fullName || 'Account Owner'}
-        userEmail={user?.email || 'you@company.com'}
-        companySize={companySize}
-        websiteUrl={normalizedWebsiteUrl}
-        otherSourceSummary={otherSourceSummary}
-        agentRole={agentRole}
-        instructions={instructions}
-        techStack={techStack}
-        deployChannels={deployChannels}
-        onBackToEdit={() => setPreviewReady(false)}
-        onContinueToPricing={() => router.push('/pricing')}
-      />
-    );
-  }
-
   return (
-    <div className="flex min-h-screen w-full flex-col bg-white text-neutral-900 lg:h-screen lg:flex-row lg:overflow-hidden">
-      {/* Left Form Column */}
-      <section className="relative flex min-h-screen flex-1 flex-col items-center gap-8 bg-white px-5 pt-8 pb-24 lg:h-full lg:min-h-0 lg:gap-12 lg:overflow-y-auto lg:border-r lg:border-neutral-200 lg:px-8 lg:pt-12 lg:pb-8">
-        {/* Top Header: Brand + Diamond Progress Indicator */}
-        <header className="sticky top-0 z-10 flex w-full max-w-[452px] items-center justify-between bg-white py-3 lg:static lg:h-8 lg:py-0">
-          <Link
-            href="/"
-            aria-label="Cadence home"
-            className="flex items-center gap-2 text-neutral-950 whitespace-nowrap"
-          >
-            <BrandMark className="h-6 w-7 text-neutral-950" />
-            <span className="font-display text-[19px] font-bold tracking-tight">
-              Cadence
-            </span>
-          </Link>
+    <div className="flex min-h-screen w-full flex-col items-center justify-between bg-[#fafafa] px-5 py-8 text-neutral-900 sm:px-8 sm:py-10">
+      {/* Top Header: Brand + Step Progress */}
+      <header className="flex w-full max-w-[480px] items-center justify-between">
+        <Link
+          href="/"
+          aria-label="Cadence home"
+          className="flex items-center gap-2 text-neutral-950 whitespace-nowrap"
+        >
+          <BrandMark className="h-6 w-7 text-neutral-950" />
+          <span className="font-display text-[19px] font-bold tracking-tight">
+            Cadence
+          </span>
+        </Link>
 
-          <nav
-            role="progressbar"
-            aria-label="Onboarding progress"
-            aria-valuemin={1}
-            aria-valuemax={6}
-            aria-valuenow={step}
-            className="flex items-center gap-2.5"
-          >
-            {[1, 2, 3, 4, 5, 6].map((idx) => {
-              const isPast = idx < step;
-              const isCurrent = idx === step;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  disabled={!isPast}
-                  onClick={() => {
-                    if (isPast) setStep(idx);
-                  }}
-                  aria-label={`Step ${idx}`}
-                  className={`size-2 rotate-45 rounded-[1.5px] transition-all ${
-                    isCurrent
-                      ? 'scale-110 bg-neutral-900 ring-2 ring-neutral-900/20'
-                      : isPast
-                        ? 'cursor-pointer bg-neutral-900 hover:scale-125'
-                        : 'cursor-default bg-neutral-300'
-                  }`}
-                />
-              );
-            })}
-          </nav>
-        </header>
+        <nav
+          role="progressbar"
+          aria-label="Onboarding progress"
+          aria-valuemin={1}
+          aria-valuemax={6}
+          aria-valuenow={step}
+          className="flex items-center gap-2"
+        >
+          {[1, 2, 3, 4, 5, 6].map((idx) => {
+            const isPast = idx < step;
+            const isCurrent = idx === step;
+            return (
+              <button
+                key={idx}
+                type="button"
+                disabled={!isPast}
+                onClick={() => {
+                  if (isPast) setStep(idx);
+                }}
+                aria-label={`Step ${idx}`}
+                className={`h-1.5 rounded-full transition-all ${
+                  isCurrent
+                    ? 'w-5 bg-neutral-900'
+                    : isPast
+                      ? 'w-1.5 cursor-pointer bg-neutral-900 hover:bg-neutral-700'
+                      : 'w-1.5 cursor-default bg-neutral-300'
+                }`}
+              />
+            );
+          })}
+        </nav>
+      </header>
 
-        {/* Main Step Content */}
-        <div className="flex w-full max-w-[452px] flex-1 flex-col justify-center">
+      {/* Main Step Card */}
+      <main className="my-8 flex w-full max-w-[480px] flex-1 flex-col justify-center">
+        <div className="rounded-2xl border border-neutral-200/90 bg-white p-6 shadow-[0_4px_24px_rgba(0,0,0,0.03)] sm:p-8">
           <AnimatePresence mode="wait">
             <motion.div
               key={step}
@@ -703,71 +787,53 @@ export function OnboardingView() {
               )}
             </motion.div>
           </AnimatePresence>
-        </div>
 
         {/* Bottom Navigation Bar */}
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-200 bg-white px-5 py-4 lg:static lg:z-auto lg:w-full lg:max-w-[452px] lg:border-0 lg:bg-transparent lg:p-0">
-          <div className="mx-auto flex max-w-[452px] items-center justify-end gap-2">
-            {step > 1 && (
-              <button
-                type="button"
-                onClick={() => setStep((s) => Math.max(1, s - 1))}
-                data-testid="onboarding-back"
-                className="inline-flex h-10 items-center justify-center rounded-lg border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-50"
-              >
-                Back
-              </button>
-            )}
+        <div className="mt-7 flex items-center justify-end gap-2.5 border-t border-neutral-100 pt-5">
+          {step > 1 && (
             <button
               type="button"
-              disabled={!canProceed || saving}
-              onClick={handleNext}
-              data-testid="onboarding-continue"
-              className="inline-flex h-10 flex-1 items-center justify-center rounded-lg bg-[#171717] px-4 text-sm font-medium text-white transition-colors hover:bg-neutral-800 disabled:pointer-events-none disabled:opacity-45"
+              onClick={() => setStep((s) => Math.max(1, s - 1))}
+              data-testid="onboarding-back"
+              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-50"
             >
-              {saving ? 'Building your agent...' : 'Continue'}
+              Back
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            disabled={!canProceed || saving}
+            onClick={handleNext}
+            data-testid="onboarding-continue"
+            className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center rounded-xl bg-[#171717] px-4 text-sm font-medium text-white transition-colors hover:bg-neutral-800 disabled:pointer-events-none disabled:opacity-45"
+          >
+            {saving ? 'Building your agent...' : 'Continue'}
+          </button>
         </div>
+        </div>
+      </main>
 
-        {/* Footer */}
-        <footer className="hidden w-full max-w-[452px] items-center justify-between text-xs text-neutral-500 lg:flex">
-          <span>© 2026 Cadence</span>
-          <nav className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setLegalDialog('terms')}
-              className="transition-colors hover:text-neutral-900"
-            >
-              Terms
-            </button>
-            <span aria-hidden="true" className="block h-3 w-px bg-neutral-200" />
-            <button
-              type="button"
-              onClick={() => setLegalDialog('privacy')}
-              className="transition-colors hover:text-neutral-900"
-            >
-              Privacy
-            </button>
-          </nav>
-        </footer>
-      </section>
-
-      {/* Right Live Blueprint Preview Column (Desktop) */}
-      <div className="hidden lg:flex lg:flex-1">
-        <OnboardingPreviewStage
-          step={step}
-          userName={user?.fullName || 'Account Owner'}
-          userEmail={user?.email || 'you@company.com'}
-          companySize={companySize}
-          websiteUrl={normalizedWebsiteUrl}
-          otherSourceSummary={otherSourceSummary}
-          agentRole={agentRole}
-          instructions={instructions}
-          techStack={techStack}
-          deployChannels={deployChannels}
-        />
-      </div>
+      {/* Footer */}
+      <footer className="flex w-full max-w-[480px] items-center justify-between text-xs text-neutral-500">
+        <span>© 2026 Cadence</span>
+        <nav className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setLegalDialog('terms')}
+            className="transition-colors hover:text-neutral-900"
+          >
+            Terms
+          </button>
+          <span aria-hidden="true" className="block h-3 w-px bg-neutral-200" />
+          <button
+            type="button"
+            onClick={() => setLegalDialog('privacy')}
+            className="transition-colors hover:text-neutral-900"
+          >
+            Privacy
+          </button>
+        </nav>
+      </footer>
 
       {/* Other Sources Modal */}
       {otherSourcesOpen && (
