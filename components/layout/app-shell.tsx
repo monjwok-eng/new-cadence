@@ -83,6 +83,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [verifyingCheck, setVerifyingCheck] = useState(false);
   const [resendingEmail, setResendingEmail] = useState(false);
+  const [verificationCode, setVerificationCode] = useState<string[]>(['', '', '', '', '', '']);
 
   const isPublicRoute =
     pathname === '/' ||
@@ -186,56 +187,108 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   if (!isEmailVerified) {
+    const codeValue = verificationCode.join('');
+    const handleVerifyCheck = async () => {
+      setVerifyingCheck(true);
+      try {
+        const verified = await refreshAuthUser();
+        if (!verified) {
+          pushToast({
+            title: 'Not verified yet',
+            description: 'Please enter the code or click the verification link in your inbox, then try again.',
+          });
+        } else {
+          pushToast({ title: 'Email verified', variant: 'success' });
+        }
+      } catch (err) {
+        pushToast({
+          title: 'Check failed',
+          description:
+            err instanceof Error ? err.message : 'Unable to verify status.',
+          variant: 'error',
+        });
+      } finally {
+        setVerifyingCheck(false);
+      }
+    };
+
     return (
-      <div className="flex min-h-screen items-center justify-center bg-neutral-50 p-4">
-        <div className="w-full max-w-md rounded-xl border border-neutral-200 bg-white p-6 text-center shadow-xs">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#fafafa] px-4 py-10 text-neutral-900">
+        <div className="mb-8">
+          <CadenceLogo className="h-7 w-auto" />
+        </div>
+
+        <div className="w-full max-w-[420px] rounded-2xl border border-neutral-200 bg-white p-7 text-center shadow-[0_4px_24px_rgba(0,0,0,0.03)] sm:p-8">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-900">
             <MailCheck className="h-5 w-5" />
           </div>
-          <h1 className="mt-4 text-lg font-semibold text-neutral-900">
-            Verify your email address
+          <h1 className="mt-4 text-xl font-semibold tracking-tight text-neutral-950">
+            Verify your email
           </h1>
-          <p className="mt-1.5 text-sm text-neutral-600">
-            We sent a verification link to{' '}
+          <p className="mt-1.5 text-sm text-neutral-500">
+            We sent a verification to{' '}
             <span className="font-medium text-neutral-900">
               {firebaseUser?.email || user?.email || ''}
             </span>
-            . Confirm your email before accessing your workspace.
+            . Enter the 6-digit code below or click the link in your inbox.
           </p>
+
+          {/* 6-digit verification code inputs */}
+          <div className="mt-6 flex items-center justify-center gap-2">
+            {verificationCode.map((digit, idx) => (
+              <input
+                key={idx}
+                id={`verify-code-${idx}`}
+                type="text"
+                inputMode="numeric"
+                maxLength={1}
+                aria-label={`Verification code digit ${idx + 1}`}
+                value={digit}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, '').slice(-1);
+                  const next = [...verificationCode];
+                  next[idx] = val;
+                  setVerificationCode(next);
+                  if (val && idx < 5) {
+                    document.getElementById(`verify-code-${idx + 1}`)?.focus();
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Backspace' && !verificationCode[idx] && idx > 0) {
+                    document.getElementById(`verify-code-${idx - 1}`)?.focus();
+                  }
+                }}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData
+                    .getData('text')
+                    .replace(/\D/g, '')
+                    .slice(0, 6);
+                  if (!pasted) return;
+                  e.preventDefault();
+                  const next = ['', '', '', '', '', ''];
+                  pasted.split('').forEach((ch, i) => {
+                    next[i] = ch;
+                  });
+                  setVerificationCode(next);
+                  const focusIdx = Math.min(pasted.length, 5);
+                  document.getElementById(`verify-code-${focusIdx}`)?.focus();
+                }}
+                className="h-11 w-11 rounded-lg border border-neutral-200 bg-white text-center font-mono text-base font-semibold text-neutral-900 transition focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 focus:outline-none"
+              />
+            ))}
+          </div>
 
           <div className="mt-6 space-y-2.5">
             <button
               type="button"
               disabled={verifyingCheck}
-              onClick={async () => {
-                setVerifyingCheck(true);
-                try {
-                  const verified = await refreshAuthUser();
-                  if (!verified) {
-                    pushToast({
-                      title: 'Not verified yet',
-                      description: 'Please click the link in your inbox, then try again.',
-                    });
-                  } else {
-                    pushToast({ title: 'Email verified', variant: 'success' });
-                  }
-                } catch (err) {
-                  pushToast({
-                    title: 'Check failed',
-                    description:
-                      err instanceof Error ? err.message : 'Unable to verify status.',
-                    variant: 'error',
-                  });
-                } finally {
-                  setVerifyingCheck(false);
-                }
-              }}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              onClick={() => void handleVerifyCheck()}
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#171717] px-4 text-sm font-medium text-white transition hover:bg-neutral-800 disabled:opacity-60"
             >
               <RefreshCw
                 className={`h-4 w-4 ${verifyingCheck ? 'animate-spin' : ''}`}
               />
-              I verified my email — continue
+              {codeValue.length === 6 ? 'Verify code & continue' : 'I verified my email — continue'}
             </button>
 
             <button

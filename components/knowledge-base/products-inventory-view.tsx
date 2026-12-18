@@ -29,8 +29,6 @@ import { publishProductDataUrlToHostedHttps } from '@/lib/product-image-client';
 import { Product } from '@/lib/types';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
-const PRODUCT_ICON_URL = 'https://cdn-icons-png.flaticon.com/512/10951/10951869.png';
-
 const POPULAR_CATEGORIES = [
   'Electronics',
   'Apparel & Fashion',
@@ -562,74 +560,63 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
 
   return (
     <div className="space-y-6">
-      {/* Product Section Banner & Header */}
-      <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-white p-6 shadow-sm">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white p-2.5 shadow-md ring-1 ring-blue-100">
-              <img
-                src={PRODUCT_ICON_URL}
-                alt="Product Catalog"
-                width={256}
-                height={256}
-                className="h-9 w-9 object-contain"
-              />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Products &amp; Inventory</h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
-                  <Sparkles className="h-3 w-3" />
-                  Visual Search Ready
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-gray-600 max-w-2xl">
-                Add and manage your product catalog with pricing, SKU, photos, and stock status. Chatbots can visually search items, quote exact pricing, and send product photos in WhatsApp, Google Chat, and website chats.
-              </p>
-            </div>
+      {/* Header */}
+      <div className="flex flex-col gap-4 border-b border-gray-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">
+              Products &amp; Inventory
+            </h2>
+            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+              <Sparkles className="h-3 w-3" />
+              Visual Search Ready
+            </span>
           </div>
+          <p className="mt-1 text-sm text-gray-500 max-w-2xl">
+            Manage your catalog with pricing, SKUs, photos, and stock status so your chatbot can search items, quote prices, and share product images.
+          </p>
+        </div>
 
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={agentProducts.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:opacity-50"
-              title="Export products to CSV"
-            >
-              <Download className="h-4 w-4 text-gray-500" />
-              <span>Export CSV</span>
-            </button>
+        {/* Action Buttons */}
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={agentProducts.length === 0}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 shadow-2xs transition hover:bg-gray-50 disabled:opacity-50"
+            title="Export products to CSV"
+          >
+            <Download className="h-4 w-4 text-gray-500" />
+            <span>Export</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setCsvFile(null);
-                setCsvParsedRows([]);
-                setIsImportModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
-              title="Import products from spreadsheet"
-            >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-              <span>Import CSV</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCsvFile(null);
+              setCsvParsedRows([]);
+              setIsImportModalOpen(true);
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 shadow-2xs transition hover:bg-gray-50"
+            title="Import products from spreadsheet"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+            <span>Import CSV</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={openAddModal}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-            >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
-              <span>Add Product</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gray-900 px-3.5 text-sm font-medium text-white shadow-2xs transition hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Product</span>
+          </button>
         </div>
       </div>
 
       {/* Stat Cards Grid */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {/* Total Products */}
         <button
           type="button"
@@ -637,15 +624,15 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
             setStockFilter('all');
             setCategoryFilter('all');
           }}
-          className={`relative text-left transition-all duration-200 rounded-xl p-5 hover:shadow-md ${
+          className={`relative rounded-xl border p-4 text-left transition-all ${
             stockFilter === 'all'
-              ? 'bg-blue-50/70 shadow-sm ring-2 ring-blue-500'
-              : 'bg-white shadow-sm ring-1 ring-gray-200 hover:bg-gray-50'
+              ? 'border-gray-900 bg-gray-50/70 ring-1 ring-gray-900'
+              : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/50'
           }`}
         >
-          <div className="flex items-center gap-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500 text-white shadow-sm">
-              <Package className="h-5 w-5" />
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700">
+              <Package className="h-4 w-4" />
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Total Products</p>
@@ -818,14 +805,8 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
       {/* Main Content Area: Products List / Empty State */}
       {filteredProducts.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-300 bg-white py-16 px-6 text-center shadow-sm">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 p-3 shadow-inner">
-            <img
-              src={PRODUCT_ICON_URL}
-              alt="Empty Products"
-              width={256}
-              height={256}
-              className="h-10 w-10 object-contain opacity-75"
-            />
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-gray-200 bg-gray-50 text-gray-500">
+            <Package className="h-6 w-6" />
           </div>
           <h3 className="mt-4 text-lg font-semibold text-gray-900">
             {searchQuery || stockFilter !== 'all' || categoryFilter !== 'all'
@@ -1117,14 +1098,8 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
             {/* Header */}
             <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 p-2">
-                  <img
-                    src={PRODUCT_ICON_URL}
-                    alt="Product"
-                    width={256}
-                    height={256}
-                    className="h-6 w-6 object-contain"
-                  />
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-700">
+                  <Package className="h-4 w-4" />
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900">
