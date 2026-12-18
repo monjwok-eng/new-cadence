@@ -9,7 +9,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  Globe,
   Loader2,
   Search,
 } from 'lucide-react';
@@ -140,24 +139,17 @@ export function OnboardingCrawlProgress({
   const shouldReduceMotion = useReducedMotion();
   const hasWebsite = Boolean(websiteUrl?.trim());
 
-  const [setupPayload, setSetupPayload] = useState<ConfirmedOnboardingCrawl | null>(() =>
-    hasWebsite
-      ? null
-      : {
-          selectedUrls: [],
-          excludedPaths: [],
-          pages: [],
-          combinedExtractedText: '',
-        }
-  );
   const [setupStepIndex, setSetupStepIndex] = useState(0);
   const [crawlStepIndex, setCrawlStepIndex] = useState(0);
+  const [minLoaderElapsed, setMinLoaderElapsed] = useState(!hasWebsite);
+  const [confirming, setConfirming] = useState(false);
 
-  const effectiveStage: 'crawling' | 'links' | 'setup' = setupPayload
-    ? 'setup'
-    : crawlState.status === 'ready' || crawlState.status === 'error'
+  const effectiveStage: 'loader' | 'links' =
+    hasWebsite &&
+    minLoaderElapsed &&
+    (crawlState.status === 'ready' || crawlState.status === 'error')
       ? 'links'
-      : 'crawling';
+      : 'loader';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortAsc, setSortAsc] = useState(true);
@@ -191,9 +183,18 @@ export function OnboardingCrawlProgress({
     }
   }, [websiteUrl]);
 
-  // Run animated setup sequence once confirmed (or immediately when no website URL was entered)
+  // Ensure the post-onboarding crawl loader is visible briefly even if the crawl returns immediately
   useEffect(() => {
-    if (!setupPayload || completedPayloadSentRef.current) return;
+    if (!hasWebsite) return;
+    const timer = window.setTimeout(() => {
+      setMinLoaderElapsed(true);
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [hasWebsite]);
+
+  // Run animated setup sequence when no website URL was entered
+  useEffect(() => {
+    if (hasWebsite || completedPayloadSentRef.current) return;
 
     const t1 = window.setTimeout(() => {
       setSetupStepIndex(1);
@@ -206,7 +207,12 @@ export function OnboardingCrawlProgress({
     const t3 = window.setTimeout(() => {
       if (completedPayloadSentRef.current) return;
       completedPayloadSentRef.current = true;
-      void onCompleteRef.current(setupPayload);
+      void onCompleteRef.current({
+        selectedUrls: [],
+        excludedPaths: [],
+        pages: [],
+        combinedExtractedText: '',
+      });
     }, 3000);
 
     return () => {
@@ -214,28 +220,33 @@ export function OnboardingCrawlProgress({
       window.clearTimeout(t2);
       window.clearTimeout(t3);
     };
-  }, [setupPayload]);
+  }, [hasWebsite]);
 
   useEffect(() => {
-    if (effectiveStage !== 'crawling') return;
+    if (!hasWebsite || effectiveStage !== 'loader') return;
 
     const intervalId = window.setInterval(() => {
       setCrawlStepIndex((current) => (current + 1) % 3);
     }, 1800);
 
     return () => window.clearInterval(intervalId);
-  }, [effectiveStage]);
+  }, [hasWebsite, effectiveStage]);
 
   const crawlSteps = [
     {
+      key: 'crawling-site',
       title: 'Crawling your website',
-      status: 'Connecting to your site and discovering pages...',
+      status: cleanDomain
+        ? `Scanning https://${cleanDomain} and discovering pages...`
+        : 'Connecting to your site and discovering pages...',
     },
     {
+      key: 'finding-pages',
       title: 'Finding pages for your knowledge base',
       status: 'Following links on your site...',
     },
     {
+      key: 'preparing-pages',
       title: 'Preparing your pages',
       status: 'Reading page content so you can choose what to include...',
     },
@@ -243,23 +254,25 @@ export function OnboardingCrawlProgress({
 
   const setupSteps = [
     {
-      key: 'saving-selection',
-      title: 'Saving your website selection',
+      key: 'setting-chatbot',
+      title: 'Setting up your chatbot',
       status: 'Getting your setup ready...',
     },
     {
-      key: 'preparing-chatbot',
-      title: 'Preparing your chatbot setup',
-      status: 'Your selected pages will be added to its knowledge base.',
+      key: 'preparing-kb',
+      title: 'Preparing your knowledge base',
+      status: 'Configuring your agent instructions and settings...',
     },
     {
       key: 'ready-for-plan',
-      title: 'Your pages are ready',
-      status: 'Choose a plan next and we’ll create your chatbot.',
+      title: 'Your workspace is ready',
+      status: 'Choose a plan next and we’ll launch your chatbot.',
     },
   ];
 
-  const currentSetupStep = setupSteps[Math.min(setupStepIndex, setupSteps.length - 1)];
+  const activeLoaderStep = hasWebsite
+    ? crawlSteps[Math.min(crawlStepIndex, crawlSteps.length - 1)]
+    : setupSteps[Math.min(setupStepIndex, setupSteps.length - 1)];
 
   // Build deduplicated list of real discovered + scraped same-host URLs
   const allFoundLinks = useMemo<LeafLinkItem[]>(() => {
@@ -446,7 +459,11 @@ export function OnboardingCrawlProgress({
     });
   };
 
-  const handleConfirmAndCreate = () => {
+  const handleConfirmAndCreate = async () => {
+    if (confirming || completedPayloadSentRef.current) return;
+    setConfirming(true);
+    completedPayloadSentRef.current = true;
+
     const selectedSet = new Set(selectedUrls.map(normalizeUrlForCompare));
     const excludedPaths = allFoundLinks
       .filter((item) => !selectedSet.has(normalizeUrlForCompare(item.url)))
@@ -465,8 +482,7 @@ export function OnboardingCrawlProgress({
             .slice(0, 19500)
         : crawlState.extractedText.slice(0, 19500);
 
-    setSetupStepIndex(0);
-    setSetupPayload({
+    await onCompleteRef.current({
       selectedUrls,
       excludedPaths,
       pages: filteredPages,
@@ -478,44 +494,59 @@ export function OnboardingCrawlProgress({
   return (
     <div
       className={`fixed inset-0 z-50 flex justify-center overflow-y-auto bg-[#fafafa] font-sans text-neutral-900 antialiased ${
-        effectiveStage === 'links' || effectiveStage === 'crawling'
+        effectiveStage === 'links'
           ? 'items-center p-4 sm:p-6'
           : 'items-stretch p-6 sm:p-12'
       }`}
     >
       <AnimatePresence mode="wait">
-        {/* STAGE 0: Active Crawl Progress */}
-        {effectiveStage === 'crawling' && (
+        {/* STAGE 0: Post-onboarding Animated Loader (Crawling website / Setup) */}
+        {effectiveStage === 'loader' && (
           <motion.div
-            key="stage-crawling"
-            initial={{ opacity: 0, y: 10 }}
-            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.25 }}
-            className="flex w-full max-w-[540px] flex-col items-center rounded-2xl border border-neutral-200/90 bg-white px-8 py-12 text-center shadow-[0_4px_24px_rgba(0,0,0,0.03)]"
+            key="stage-loader"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            role="status"
+            aria-live="polite"
+            className="relative flex h-full w-full flex-col items-center justify-between text-center"
           >
-            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-900">
-              <Globe className="h-5 w-5 animate-pulse" />
-            </div>
-            <AnimatePresence mode="wait">
-              <AnimatedSetupTitle text={crawlSteps[crawlStepIndex].title} />
-            </AnimatePresence>
-            <p className="mt-2 text-sm text-neutral-500">
-              Scanning <span className="font-medium text-neutral-800">https://{cleanDomain}</span>
-            </p>
-            <div className="mt-6 inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-xs font-medium text-neutral-600">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-500" />
+            <div className="w-full flex-1" />
+
+            <div className="flex min-h-[5rem] items-center justify-center px-4">
               <AnimatePresence mode="wait">
-                <motion.span
-                  key={crawlStepIndex}
-                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  {crawlSteps[crawlStepIndex].status}
-                </motion.span>
+                <AnimatedSetupTitle
+                  key={activeLoaderStep.key}
+                  text={activeLoaderStep.title}
+                />
               </AnimatePresence>
+            </div>
+
+            <div className="flex w-full flex-1 items-end justify-center pb-6 sm:pb-8">
+              <div className="flex items-center gap-2 text-xs font-normal text-neutral-500 sm:text-[13px]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-400" />
+                <AnimatePresence mode="wait">
+                  <motion.span
+                    key={activeLoaderStep.key}
+                    initial={
+                      shouldReduceMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: 6, filter: 'blur(3px)' }
+                    }
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    exit={
+                      shouldReduceMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: -6, filter: 'blur(3px)' }
+                    }
+                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                    className="inline-block will-change-[transform,opacity,filter]"
+                  >
+                    {activeLoaderStep.status}
+                  </motion.span>
+                </AnimatePresence>
+              </div>
             </div>
           </motion.div>
         )}
@@ -714,63 +745,19 @@ export function OnboardingCrawlProgress({
             <div className="mt-6 flex justify-center">
               <button
                 type="button"
-                disabled={totalIncluded === 0}
-                onClick={handleConfirmAndCreate}
-                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-lg bg-[#141416] px-8 text-sm font-medium text-white shadow-sm transition-all hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:cursor-not-allowed disabled:opacity-45"
+                disabled={totalIncluded === 0 || confirming}
+                onClick={() => void handleConfirmAndCreate()}
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#141416] px-8 text-sm font-medium text-white shadow-sm transition-all hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:cursor-not-allowed disabled:opacity-45"
               >
-                Continue to choose a plan
+                {confirming ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Saving selection...</span>
+                  </>
+                ) : (
+                  'Continue to choose a plan'
+                )}
               </button>
-            </div>
-          </motion.div>
-        )}
-
-        {/* STAGE 2: Animated Setup Loader (Chatbot, Knowledge Base & Settings) */}
-        {effectiveStage === 'setup' && (
-          <motion.div
-            key="stage-setup"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            role="status"
-            aria-live="polite"
-            className="relative flex h-full w-full flex-col items-center justify-between text-center"
-          >
-            <div className="w-full flex-1" />
-
-            <div className="flex min-h-[5rem] items-center justify-center px-4">
-              <AnimatePresence mode="wait">
-                <AnimatedSetupTitle
-                  key={currentSetupStep.key}
-                  text={currentSetupStep.title}
-                />
-              </AnimatePresence>
-            </div>
-
-            <div className="flex w-full flex-1 items-end justify-center pb-6 sm:pb-8">
-              <div className="flex items-center gap-2 text-xs font-normal text-neutral-500 sm:text-[13px]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-400" />
-                <AnimatePresence mode="wait">
-                  <motion.span
-                    key={currentSetupStep.key}
-                    initial={
-                      shouldReduceMotion
-                        ? { opacity: 0 }
-                        : { opacity: 0, y: 6, filter: 'blur(3px)' }
-                    }
-                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                    exit={
-                      shouldReduceMotion
-                        ? { opacity: 0 }
-                        : { opacity: 0, y: -6, filter: 'blur(3px)' }
-                    }
-                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                    className="inline-block will-change-[transform,opacity,filter]"
-                  >
-                    {currentSetupStep.status}
-                  </motion.span>
-                </AnimatePresence>
-              </div>
             </div>
           </motion.div>
         )}
