@@ -7,8 +7,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
   ChevronDown,
+  FileText,
   Info,
-  Plus,
+  MessageSquare,
   X,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
@@ -465,57 +466,70 @@ export function OnboardingView() {
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col items-center justify-between bg-[#fafafa] px-5 py-8 text-neutral-900 sm:px-8 sm:py-10">
-      {/* Top Header: Brand + Step Progress */}
-      <header className="flex w-full max-w-[480px] items-center justify-between">
-        <Link
-          href="/"
-          aria-label="Cadence home"
-          className="flex items-center gap-2 text-neutral-950 whitespace-nowrap"
-        >
-          <BrandMark className="h-6 w-7 text-neutral-950" />
-          <span className="font-display text-[19px] font-bold tracking-tight">
-            Cadence
-          </span>
-        </Link>
+    <main className="flex min-h-screen bg-white text-neutral-900 lg:h-screen lg:overflow-hidden">
+      {/* Left Form Column */}
+      <div className="flex flex-1 flex-col lg:h-full">
+        <section className="relative flex min-h-screen flex-1 flex-col items-center gap-8 bg-white pt-8 pb-8 lg:h-full lg:min-h-0 lg:gap-12 lg:border-r lg:border-neutral-200 lg:pt-12">
+          {/* Header */}
+          <header className="sticky top-0 z-10 flex w-full max-w-[452px] items-center justify-between bg-white px-5 py-4 lg:static lg:h-8 lg:px-0 lg:py-0">
+            <Link
+              href="/"
+              aria-label="Cadence home"
+              className="flex items-center gap-2 text-neutral-950 whitespace-nowrap"
+            >
+              <BrandMark className="h-6 w-7 text-neutral-950" />
+              <span className="font-display text-[19px] font-bold tracking-tight">
+                Cadence
+              </span>
+            </Link>
 
-        <nav
-          role="progressbar"
-          aria-label="Onboarding progress"
-          aria-valuemin={1}
-          aria-valuemax={6}
-          aria-valuenow={step}
-          className="flex items-center gap-2"
-        >
-          {[1, 2, 3, 4, 5, 6].map((idx) => {
-            const isPast = idx < step;
-            const isCurrent = idx === step;
-            return (
-              <button
-                key={idx}
-                type="button"
-                disabled={!isPast}
-                onClick={() => {
-                  if (isPast) setStep(idx);
-                }}
-                aria-label={`Step ${idx}`}
-                className={`h-1.5 rounded-full transition-all ${
-                  isCurrent
-                    ? 'w-5 bg-neutral-900'
-                    : isPast
-                      ? 'w-1.5 cursor-pointer bg-neutral-900 hover:bg-neutral-700'
-                      : 'w-1.5 cursor-default bg-neutral-300'
-                }`}
-              />
-            );
-          })}
-        </nav>
-      </header>
+            <nav
+              role="progressbar"
+              aria-label="Onboarding progress"
+              aria-valuemin={1}
+              aria-valuemax={6}
+              aria-valuenow={step}
+              className="flex items-center gap-2"
+            >
+              {[1, 2, 3, 4, 5, 6].map((idx) => {
+                const isPast = idx < step;
+                const isCurrent = idx === step;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={!isPast}
+                    onClick={() => {
+                      if (isPast) setStep(idx);
+                    }}
+                    aria-label={`Step ${idx}`}
+                    className={`h-1.5 rounded-full transition-all ${
+                      isCurrent
+                        ? 'w-5 bg-neutral-900'
+                        : isPast
+                          ? 'w-1.5 cursor-pointer bg-neutral-900 hover:bg-neutral-700'
+                          : 'w-1.5 cursor-default bg-neutral-300'
+                    }`}
+                  />
+                );
+              })}
+            </nav>
+          </header>
 
-      {/* Main Step Card */}
-      <main className="my-8 flex w-full max-w-[480px] flex-1 flex-col justify-center">
-        <div className="rounded-2xl border border-neutral-200/90 bg-white p-6 shadow-[0_4px_24px_rgba(0,0,0,0.03)] sm:p-8">
-          <AnimatePresence mode="wait">
+          {/* Scrollable Step Body */}
+          <div className="flex w-full flex-1 flex-col items-center lg:min-h-0 lg:overflow-y-auto">
+            <div className="flex w-full max-w-[452px] flex-1 flex-col px-5 lg:px-0">
+              <div className="flex flex-1 flex-col gap-6">
+                <div className="flex flex-col gap-2">
+                  <h1 className="text-[28px] leading-[1.3] font-semibold tracking-[-0.02em] text-neutral-950">
+                    Welcome to Cadence
+                  </h1>
+                  <p className="text-[14px] leading-[1.4] text-neutral-500">
+                    I&apos;ll read your website and shape your AI agent from it while you answer a few quick questions.
+                  </p>
+                </div>
+
+                <AnimatePresence mode="wait">
             <motion.div
               key={step}
               initial={{ opacity: 0, y: 8 }}
@@ -651,14 +665,25 @@ export function OnboardingView() {
                       </div>
                       <button
                         type="button"
+                        data-testid="onboarding-add-source"
                         onClick={() => {
                           setDraftOtherSource(otherSourceSummary);
                           setOtherSourcesOpen(true);
                         }}
-                        className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-neutral-300 bg-neutral-50/40 px-4 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50"
+                        className="relative flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-dashed border-neutral-300 bg-white px-4 py-2.5 text-left transition-colors hover:bg-neutral-50"
                       >
-                        <Plus className="h-4 w-4 text-neutral-500" />
-                        <span>
+                        <div className="relative flex items-center -space-x-1">
+                          <span className="flex size-5 items-center justify-center rounded-full border border-neutral-300 bg-white ring-2 ring-white">
+                            <FileText className="size-3 text-neutral-500" />
+                          </span>
+                          <span className="flex size-5 items-center justify-center rounded-full border border-neutral-300 bg-white ring-2 ring-white">
+                            <MessageSquare className="size-3 text-neutral-500" />
+                          </span>
+                          <span className="flex size-5 items-center justify-center rounded-full border border-neutral-300 bg-white text-[9px] font-bold text-neutral-600 ring-2 ring-white">
+                            N
+                          </span>
+                        </div>
+                        <span className="text-sm font-medium text-neutral-800">
                           {otherSourceSummary.trim()
                             ? 'Edit Notion, Files, or Text notes'
                             : 'Add Notion, Files, Text and more'}
@@ -812,54 +837,126 @@ export function OnboardingView() {
                 </>
               )}
             </motion.div>
-          </AnimatePresence>
+                </AnimatePresence>
 
-        {/* Bottom Navigation Bar */}
-        <div className="mt-7 flex items-center justify-end gap-2.5 border-t border-neutral-100 pt-5">
-          {step > 1 && (
-            <button
-              type="button"
-              onClick={() => setStep((s) => Math.max(1, s - 1))}
-              data-testid="onboarding-back"
-              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-50"
+                {/* Bottom Card Action Bar */}
+                <div className="mt-auto flex items-center gap-3 pt-4">
+                  {step > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setStep((s) => Math.max(1, s - 1))}
+                      data-testid="onboarding-back"
+                      className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-50"
+                    >
+                      Back
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={!canProceed || saving}
+                    onClick={handleNext}
+                    data-testid="onboarding-continue"
+                    className="ml-auto inline-flex h-10 w-1/2 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-[#171717] px-4 py-2 text-sm font-medium whitespace-nowrap text-white shadow-xs transition duration-200 hover:bg-neutral-800 disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    {saving
+                      ? 'Building your agent...'
+                      : step === 3 || step === 6
+                        ? 'Build my agent'
+                        : 'Continue'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer */}
+          <footer className="hidden w-[452px] items-center justify-between text-sm text-neutral-500 lg:flex">
+            <span>© 2026 Cadence Inc.</span>
+            <nav className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setLegalDialog('terms')}
+                className="transition-colors hover:text-neutral-900"
+              >
+                Terms
+              </button>
+              <span aria-hidden="true" className="block h-3 w-px rounded-full bg-neutral-200" />
+              <button
+                type="button"
+                onClick={() => setLegalDialog('privacy')}
+                className="transition-colors hover:text-neutral-900"
+              >
+                Privacy
+              </button>
+            </nav>
+          </footer>
+        </section>
+      </div>
+
+      {/* Right Brand Panel (Desktop) */}
+      <div className="transition-opacity duration-500 ease-out lg:w-1/2 lg:shrink-0">
+        <aside className="relative hidden h-screen shrink-0 flex-col overflow-hidden bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] lg:flex lg:w-full">
+          {/* Subtle grid overlay */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                'linear-gradient(to right, rgba(255,255,255,0.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.2) 1px, transparent 1px)',
+              backgroundSize: '44px 44px',
+            }}
+          />
+
+          {/* Centered Testimonial Card */}
+          <div className="relative z-10 flex flex-1 items-center justify-center px-6">
+            <div
+              className="flex max-h-[620px] w-[367px] flex-col justify-between gap-6 overflow-hidden rounded-lg border border-neutral-200/80 bg-white p-8"
+              style={{
+                boxShadow:
+                  'rgba(0, 0, 0, 0.1) 0px 3px 7px, rgba(0, 0, 0, 0.09) 0px 13px 13px, rgba(0, 0, 0, 0.05) 0px 28px 17px, rgba(0, 0, 0, 0.01) 0px 51px 20px',
+              }}
             >
-              Back
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={!canProceed || saving}
-            onClick={handleNext}
-            data-testid="onboarding-continue"
-            className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center rounded-xl bg-[#171717] px-4 text-sm font-medium text-white transition-colors hover:bg-neutral-800 disabled:pointer-events-none disabled:opacity-45"
-          >
-            {saving ? 'Building your agent...' : 'Continue'}
-          </button>
-        </div>
-        </div>
-      </main>
+              <span className="text-lg font-bold tracking-tight text-neutral-950">
+                OpenAI
+              </span>
+              <div className="flex min-h-0 flex-col gap-6 overflow-hidden">
+                <p className="text-[18px] leading-[1.2] font-semibold tracking-[-0.02em] text-neutral-950">
+                  “Cadence is a strong signal of how customer support will evolve. It is an early adopter of the agentic approach, which will become increasingly effective, trusted, and prominent.”
+                </p>
+                <p className="shrink-0 text-[16px] leading-[1.4] text-neutral-500">
+                  <strong className="font-semibold text-neutral-950">Marc Manara</strong>, Head of Startups
+                </p>
+              </div>
+            </div>
+          </div>
 
-      {/* Footer */}
-      <footer className="flex w-full max-w-[480px] items-center justify-between text-xs text-neutral-500">
-        <span>© 2026 Cadence</span>
-        <nav className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setLegalDialog('terms')}
-            className="transition-colors hover:text-neutral-900"
-          >
-            Terms
-          </button>
-          <span aria-hidden="true" className="block h-3 w-px bg-neutral-200" />
-          <button
-            type="button"
-            onClick={() => setLegalDialog('privacy')}
-            className="transition-colors hover:text-neutral-900"
-          >
-            Privacy
-          </button>
-        </nav>
-      </footer>
+          {/* Bottom 2x5 Customer Logo Grid */}
+          <div className="relative z-10 flex shrink-0 justify-center pb-8 xl:pb-16 2xl:pb-20">
+            <div className="w-full max-w-[612px] divide-y divide-white/20 border border-white/20">
+              <div className="flex divide-x divide-white/20">
+                {['BRIDGESTONE', 'Miele', 'Opal', 'Dolby', 'JUMIA'].map((brand) => (
+                  <div
+                    key={brand}
+                    className="flex h-15 flex-1 items-center justify-center px-2 text-xs font-semibold tracking-wider text-white/90 uppercase"
+                  >
+                    {brand}
+                  </div>
+                ))}
+              </div>
+              <div className="flex divide-x divide-white/20">
+                {['nationalgrid', 'Sage', 'IHG', 'F45', 'noon'].map((brand) => (
+                  <div
+                    key={brand}
+                    className="flex h-15 flex-1 items-center justify-center px-2 text-xs font-semibold tracking-wider text-white/90"
+                  >
+                    {brand}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
 
       {/* Other Sources Modal */}
       {otherSourcesOpen && (
@@ -962,6 +1059,6 @@ export function OnboardingView() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }
