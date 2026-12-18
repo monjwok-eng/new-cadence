@@ -203,20 +203,27 @@ export function OnboardingCrawlProgress({
     return () => window.clearTimeout(timer);
   }, [hasWebsite]);
 
-  // Run animated setup sequence once confirmed (or immediately when no website URL was entered)
+  // Run animated setup sequence in parallel with chatbot creation so the transition to /pricing is smooth
   useEffect(() => {
     if (!setupPayload || completedPayloadSentRef.current) return;
+    completedPayloadSentRef.current = true;
 
     const t1 = window.setTimeout(() => {
       setSetupStepIndex(1);
-    }, 1000);
+    }, 850);
 
     const t2 = window.setTimeout(() => {
       setSetupStepIndex(2);
-    }, 2000);
+    }, 1700);
 
-    completedPayloadSentRef.current = true;
-    void onCompleteRef.current(setupPayload);
+    const minLoaderDone = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 2200);
+    });
+
+    void Promise.all([
+      minLoaderDone,
+      Promise.resolve(onCompleteRef.current(setupPayload)),
+    ]);
 
     return () => {
       window.clearTimeout(t1);

@@ -360,18 +360,21 @@ export function OnboardingView() {
             : {}),
         });
 
+        const kbTasks: Promise<unknown>[] = [];
         let createdWebsiteSources = 0;
         for (const page of confirmed.pages.slice(0, 15)) {
           if (!page.markdown?.trim()) continue;
           createdWebsiteSources += 1;
-          await addWebsiteOrTextKnowledge({
-            agentId,
-            sourceType: 'website',
-            sourceName: (page.title || domainHost || page.url).slice(0, 180),
-            sourceUrl: page.url,
-            content: page.markdown.slice(0, 19500),
-            processingStatus: 'ready',
-          });
+          kbTasks.push(
+            addWebsiteOrTextKnowledge({
+              agentId,
+              sourceType: 'website',
+              sourceName: (page.title || domainHost || page.url).slice(0, 180),
+              sourceUrl: page.url,
+              content: page.markdown.slice(0, 19500),
+              processingStatus: 'ready',
+            })
+          );
         }
 
         if (
@@ -379,35 +382,42 @@ export function OnboardingView() {
           payload.websiteUrl &&
           confirmed.combinedExtractedText?.trim()
         ) {
-          await addWebsiteOrTextKnowledge({
-            agentId,
-            sourceType: 'website',
-            sourceName: (
-              confirmed.pageTitle ||
-              crawlState.pageTitle ||
-              domainHost ||
-              payload.websiteUrl
-            ).slice(0, 180),
-            sourceUrl: payload.websiteUrl,
-            content: confirmed.combinedExtractedText.slice(0, 19500),
-            processingStatus: 'ready',
-          });
+          kbTasks.push(
+            addWebsiteOrTextKnowledge({
+              agentId,
+              sourceType: 'website',
+              sourceName: (
+                confirmed.pageTitle ||
+                crawlState.pageTitle ||
+                domainHost ||
+                payload.websiteUrl
+              ).slice(0, 180),
+              sourceUrl: payload.websiteUrl,
+              content: confirmed.combinedExtractedText.slice(0, 19500),
+              processingStatus: 'ready',
+            })
+          );
         }
 
         if (payload.otherSourceSummary.trim()) {
-          await addWebsiteOrTextKnowledge({
-            agentId,
-            sourceType: 'text',
-            sourceName: 'Onboarding Notes & FAQs',
-            content: payload.otherSourceSummary.trim().slice(0, 19500),
-            processingStatus: 'ready',
-          });
+          kbTasks.push(
+            addWebsiteOrTextKnowledge({
+              agentId,
+              sourceType: 'text',
+              sourceName: 'Onboarding Notes & FAQs',
+              content: payload.otherSourceSummary.trim().slice(0, 19500),
+              processingStatus: 'ready',
+            })
+          );
         }
 
+        await Promise.all(kbTasks);
         await syncPublicWidgets().catch(() => {});
         clearOnboardingDraft(user.id);
       }
 
+      router.prefetch('/pricing');
+      router.prefetch('/dashboard');
       await saveOnboardingProgress(payload, true);
     } catch {
       // Continue to pricing even if background save retries

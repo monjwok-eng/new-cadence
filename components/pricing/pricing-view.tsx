@@ -527,10 +527,6 @@ export function PricingView() {
       router.prefetch(targetPath);
 
       setOnboardingRedirecting(true);
-      if (user?.id && loadOnboardingDraft(user.id)) {
-        await provisionChatbotAfterPlanSelection();
-        clearOnboardingDraft(user.id);
-      }
       await selectPricingPlan({
         planName: input.planName,
         billingCycle,
@@ -544,7 +540,7 @@ export function PricingView() {
       const planLabel = getDisplayPlanName(input.planName);
       pushToast({
         title: `${planLabel} plan activated`,
-        description: 'Setting up your chatbot in your workspace...',
+        description: 'Your chatbot and knowledge base are ready.',
         variant: 'success',
       });
 
