@@ -1,5 +1,6 @@
 {
   "firestore": {
+    "database": "ai-studio-voxagent-e781a270-8345-4c9d-9294-990ba2aba251",
     "rules": "firestore.rules"
   }
 }
