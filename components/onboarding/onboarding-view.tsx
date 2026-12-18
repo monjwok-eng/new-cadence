@@ -118,6 +118,10 @@ export function OnboardingView() {
   const [saving, setSaving] = useState(false);
   const [websiteError, setWebsiteError] = useState('');
   const [legalDialog, setLegalDialog] = useState<'terms' | 'privacy' | null>(null);
+  const activeWorkspaceRef = React.useRef(activeWorkspace);
+  React.useEffect(() => {
+    activeWorkspaceRef.current = activeWorkspace;
+  }, [activeWorkspace]);
 
   const normalizedWebsiteUrl = useMemo(() => {
     const trimmed = websiteDomain.trim().replace(/^https?:\/\//i, '');
@@ -290,7 +294,19 @@ export function OnboardingView() {
     }
 
     try {
-      if (user?.id && activeWorkspace) {
+      // Wait briefly for activeWorkspace if it is still syncing right after signup
+      let workspaceForProvision = activeWorkspaceRef.current;
+      if (!workspaceForProvision) {
+        for (let i = 0; i < 20; i += 1) {
+          await new Promise((r) => setTimeout(r, 250));
+          if (activeWorkspaceRef.current) {
+            workspaceForProvision = activeWorkspaceRef.current;
+            break;
+          }
+        }
+      }
+
+      if (user?.id && workspaceForProvision) {
         const agentName = (
           domainHost ? `${domainHost} AI Agent` : `${businessLabel} AI Agent`
         ).slice(0, 120);

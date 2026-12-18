@@ -527,6 +527,10 @@ export function PricingView() {
       router.prefetch(targetPath);
 
       setOnboardingRedirecting(true);
+      if (user?.id && loadOnboardingDraft(user.id)) {
+        await provisionChatbotAfterPlanSelection();
+        clearOnboardingDraft(user.id);
+      }
       await selectPricingPlan({
         planName: input.planName,
         billingCycle,

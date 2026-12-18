@@ -72,8 +72,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     backendError,
     user,
     logout,
-    resendVerificationEmail,
-    refreshAuthUser,
+    completeCodeVerification,
     pushToast,
   } = useApp();
 
@@ -84,6 +83,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [verifyingCheck, setVerifyingCheck] = useState(false);
   const [resendingEmail, setResendingEmail] = useState(false);
   const [verificationCode, setVerificationCode] = useState<string[]>(['', '', '', '', '', '']);
+  const [verifyError, setVerifyError] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const codeSentForEmailRef = React.useRef<string | null>(null);
+
+  const targetVerifyEmail = firebaseUser?.email || user?.email || '';
+
+  const sendVerificationCode = React.useCallback(async (emailToSend: string) => {
+    const res = await fetch('/api/auth/verify-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'send', email: emailToSend }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      sent?: boolean;
+      error?: string;
+    };
+    if (!res.ok || !data.sent) {
+      throw new Error(data.error || 'Unable to send verification code email.');
+    }
+    setResendCooldown(30);
+  }, []);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
+  useEffect(() => {
+    if (
+      isEmailVerified ||
+      !firebaseUser ||
+      !targetVerifyEmail ||
+      codeSentForEmailRef.current === targetVerifyEmail
+    ) {
+      return;
+    }
+    codeSentForEmailRef.current = targetVerifyEmail;
+    setVerifyError('');
+    void sendVerificationCode(targetVerifyEmail).catch((err) => {
+      setVerifyError(
+        err instanceof Error ? err.message : 'Unable to send verification code.'
+      );
+    });
+  }, [isEmailVerified, firebaseUser, targetVerifyEmail, sendVerificationCode]);
 
   const isPublicRoute =
     pathname === '/' ||
@@ -188,23 +232,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!isEmailVerified) {
     const codeValue = verificationCode.join('');
-    const handleVerifyCheck = async () => {
+    const handleVerifyCheck = async (overrideCode?: string) => {
+      const codeToVerify = overrideCode ?? codeValue;
+      if (codeToVerify.length !== 6 || !targetVerifyEmail || verifyingCheck) return;
+      setVerifyError('');
       setVerifyingCheck(true);
       try {
-        const verified = await refreshAuthUser();
-        if (!verified) {
-          pushToast({
-            title: 'Not verified yet',
-            description: 'Please enter the code or click the verification link in your inbox, then try again.',
-          });
-        } else {
+        const res = await fetch('/api/auth/verify-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'verify',
+            email: targetVerifyEmail,
+            code: codeToVerify,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          verified?: boolean;
+          error?: string;
+        };
+        if (res.ok && data.verified) {
+          await completeCodeVerification();
           pushToast({ title: 'Email verified', variant: 'success' });
+          return;
         }
-      } catch (err) {
+        const msg = data.error || 'Incorrect or expired verification code.';
+        setVerifyError(msg);
         pushToast({
-          title: 'Check failed',
-          description:
-            err instanceof Error ? err.message : 'Unable to verify status.',
+          title: 'Invalid code',
+          description: msg,
+          variant: 'error',
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unable to verify code.';
+        setVerifyError(msg);
+        pushToast({
+          title: 'Verification failed',
+          description: msg,
           variant: 'error',
         });
       } finally {
@@ -223,14 +287,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <MailCheck className="h-5 w-5" />
           </div>
           <h1 className="mt-4 text-xl font-semibold tracking-tight text-neutral-950">
-            Verify your email
+            Check your email
           </h1>
           <p className="mt-1.5 text-sm text-neutral-500">
-            We sent a verification to{' '}
+            We sent a 6-digit verification code to{' '}
             <span className="font-medium text-neutral-900">
-              {firebaseUser?.email || user?.email || ''}
+              {targetVerifyEmail}
             </span>
-            . Enter the 6-digit code below or click the link in your inbox.
+            .
           </p>
 
           {/* 6-digit verification code inputs */}
@@ -241,6 +305,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 id={`verify-code-${idx}`}
                 type="text"
                 inputMode="numeric"
+                autoComplete={idx === 0 ? 'one-time-code' : 'off'}
                 maxLength={1}
                 aria-label={`Verification code digit ${idx + 1}`}
                 value={digit}
@@ -249,8 +314,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   const next = [...verificationCode];
                   next[idx] = val;
                   setVerificationCode(next);
+                  setVerifyError('');
                   if (val && idx < 5) {
                     document.getElementById(`verify-code-${idx + 1}`)?.focus();
+                  }
+                  if (val && next.every((d) => d.length === 1)) {
+                    void handleVerifyCheck(next.join(''));
                   }
                 }}
                 onKeyDown={(e) => {
@@ -270,53 +339,66 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     next[i] = ch;
                   });
                   setVerificationCode(next);
+                  setVerifyError('');
                   const focusIdx = Math.min(pasted.length, 5);
                   document.getElementById(`verify-code-${focusIdx}`)?.focus();
+                  if (pasted.length === 6) {
+                    void handleVerifyCheck(pasted);
+                  }
                 }}
-                className="h-11 w-11 rounded-lg border border-neutral-200 bg-white text-center font-mono text-base font-semibold text-neutral-900 transition focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 focus:outline-none"
+                className="h-12 w-11 rounded-xl border border-neutral-200 bg-white text-center font-mono text-lg font-semibold text-neutral-900 transition focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 focus:outline-none"
               />
             ))}
           </div>
 
+          {verifyError && (
+            <p className="mt-3 text-xs font-medium text-rose-600">{verifyError}</p>
+          )}
+
           <div className="mt-6 space-y-2.5">
             <button
               type="button"
-              disabled={verifyingCheck}
+              disabled={verifyingCheck || codeValue.length !== 6}
               onClick={() => void handleVerifyCheck()}
-              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#171717] px-4 text-sm font-medium text-white transition hover:bg-neutral-800 disabled:opacity-60"
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#171717] px-4 text-sm font-medium text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <RefreshCw
-                className={`h-4 w-4 ${verifyingCheck ? 'animate-spin' : ''}`}
-              />
-              {codeValue.length === 6 ? 'Verify code & continue' : 'I verified my email — continue'}
+              {verifyingCheck && <RefreshCw className="h-4 w-4 animate-spin" />}
+              {verifyingCheck ? 'Verifying...' : 'Verify code'}
             </button>
 
             <button
               type="button"
-              disabled={resendingEmail}
+              disabled={resendingEmail || resendCooldown > 0 || !targetVerifyEmail}
               onClick={async () => {
+                if (!targetVerifyEmail) return;
                 setResendingEmail(true);
+                setVerifyError('');
                 try {
-                  await resendVerificationEmail();
+                  await sendVerificationCode(targetVerifyEmail);
                   pushToast({
-                    title: 'Verification email sent',
-                    description: `Check ${firebaseUser?.email || user?.email || 'your email'} (including spam).`,
+                    title: 'Verification code sent',
+                    description: `Check ${targetVerifyEmail} (including spam).`,
                     variant: 'success',
                   });
                 } catch (err) {
+                  const msg = err instanceof Error ? err.message : 'Unable to send code.';
+                  setVerifyError(msg);
                   pushToast({
-                    title: 'Unable to send email',
-                    description:
-                      err instanceof Error ? err.message : 'Try again shortly.',
+                    title: 'Unable to send code',
+                    description: msg,
                     variant: 'error',
                   });
                 } finally {
                   setResendingEmail(false);
                 }
               }}
-              className="w-full rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-60"
+              className="w-full cursor-pointer rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {resendingEmail ? 'Sending...' : 'Resend verification email'}
+              {resendingEmail
+                ? 'Sending code...'
+                : resendCooldown > 0
+                  ? `Resend code in ${resendCooldown}s`
+                  : 'Resend code'}
             </button>
 
             <button

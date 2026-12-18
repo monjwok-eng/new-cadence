@@ -162,6 +162,7 @@ interface AppContextValue {
   confirmPasswordResetCode: (oobCode: string, newPassword: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
   refreshAuthUser: () => Promise<boolean>;
+  completeCodeVerification: () => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (updates: {
     fullName: string;
@@ -587,10 +588,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           )
           .catch(() => {});
 
-        setIsEmailVerified(fbUser.emailVerified);
+        const codeVerifiedStored =
+          typeof window !== 'undefined' &&
+          window.localStorage.getItem(`cadence_verified_uid_${fbUser.uid}`) === '1';
+        const verified = Boolean(fbUser.emailVerified || codeVerifiedStored);
+
+        setIsEmailVerified(verified);
         setAuthReady(true);
 
-        if (!fbUser.emailVerified) {
+        if (!verified) {
           setIsReady(true);
           return;
         }
@@ -1028,7 +1034,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (fullName.trim()) {
           await updateProfile(cred.user, { displayName: fullName.trim() });
         }
-        await sendEmailVerification(cred.user);
         return { needsVerification: !cred.user.emailVerified };
       } catch (error) {
         pendingRegistrationMetaRef.current = {};
@@ -1070,7 +1075,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!auth.currentUser) return false;
     await auth.currentUser.reload();
     await auth.currentUser.getIdToken(true);
-    const verified = Boolean(auth.currentUser.emailVerified);
+    const codeVerifiedStored =
+      typeof window !== 'undefined' &&
+      window.localStorage.getItem(`cadence_verified_uid_${auth.currentUser.uid}`) === '1';
+    const verified = Boolean(auth.currentUser.emailVerified || codeVerifiedStored);
     setIsEmailVerified(verified);
     if (verified) {
       const { profile, defaultWorkspaceId } = await ensureUserOnboarding(
@@ -1080,6 +1088,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setActiveWorkspaceIdState((curr) => curr || defaultWorkspaceId);
     }
     return verified;
+  }, []);
+
+  const completeCodeVerification = useCallback(async () => {
+    const fbUser = auth.currentUser;
+    if (!fbUser) throw new Error('No active user session.');
+    try {
+      window.localStorage.setItem(`cadence_verified_uid_${fbUser.uid}`, '1');
+    } catch {
+      // Ignore storage errors
+    }
+    setIsEmailVerified(true);
+    setIsReady(false);
+    try {
+      const { profile, defaultWorkspaceId } = await ensureUserOnboarding(
+        fbUser,
+        pendingRegistrationMetaRef.current.fullName,
+        pendingRegistrationMetaRef.current.workspaceName
+      );
+      pendingRegistrationMetaRef.current = {};
+      setUser(profile);
+      setBackendError(null);
+      subscribeUserWorkspaces(fbUser.uid, (list) => {
+        setWorkspaces(list);
+        setActiveWorkspaceIdState((current) => {
+          if (current && list.some((w) => w.id === current)) return current;
+          return list[0]?.id || defaultWorkspaceId;
+        });
+        setIsReady(true);
+      });
+    } catch (err) {
+      setBackendError(
+        err instanceof Error ? err.message : 'Failed to initialize workspace.'
+      );
+      setIsReady(true);
+    }
   }, []);
 
   const logout = useCallback(async () => {
@@ -1868,6 +1911,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         confirmPasswordResetCode,
         resendVerificationEmail,
         refreshAuthUser,
+        completeCodeVerification,
         logout,
         updateUser,
         saveOnboardingProgress,
