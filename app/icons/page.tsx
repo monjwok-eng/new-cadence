@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Check, Copy, MessageCircle, MessageSquare, Sparkles } from 'lucide-react';
+import { useApp } from '@/components/providers/app-provider';
 import { LandingNavbar } from '@/components/landing/landing-navbar';
 import { LandingFooter } from '@/components/landing/landing-footer';
 import { BrandMark } from '@/components/ui/brand-loader';
@@ -77,6 +78,7 @@ const CHAT_BUBBLES: ChatBubblePreset[] = [
 ];
 
 export default function IconsPage() {
+  const { openCookieSettings } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -171,7 +173,7 @@ export default function IconsPage() {
         </div>
       </main>
 
-      <LandingFooter />
+      <LandingFooter onOpenCookieSettings={openCookieSettings} />
     </div>
   );
 }
