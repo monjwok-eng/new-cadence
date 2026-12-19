@@ -31,7 +31,6 @@ import {
   Menu,
   MessageSquare,
   MoreHorizontal,
-  Boxes,
   Paperclip,
   PenLine,
   Phone,
@@ -1816,8 +1815,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     }`;
 
   const SidebarNav = (
-    <div className="w-full px-4 py-6 sm:px-6">
-      <div className="space-y-6 pb-16">
+    <div className="flex h-full min-h-0 w-full flex-col px-4 py-6 sm:px-6">
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto">
         {/* Chatbot Switcher Card */}
         <div className="relative -mx-2">
           {isLoading && !agent ? (
@@ -1925,33 +1924,6 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
               </div>
             </>
           )}
-        </div>
-
-        <div
-          className="-mx-2"
-          data-component-name="admin-home-select-plan"
-          data-component-extra-surface="admin_home"
-          data-component-extra-component-id="SubscriptionEntryPoint"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setMobileSidebarOpen(false);
-              router.push('/pricing');
-            }}
-            data-component-name="admin-home-select-plan"
-            data-component-extra-surface="admin_home"
-            data-component-extra-action="select_plan"
-            data-component-extra-component-id="SubscriptionEntryPoint"
-            className="group flex w-full flex-col items-start rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 px-4 py-3 text-left shadow-sm transition-all duration-150 hover:border-blue-300 hover:shadow-md"
-          >
-            <span className="text-xs font-semibold text-blue-700">
-              Trial ends in 3 days
-            </span>
-            <span className="mt-2 inline-flex w-full items-center justify-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition-colors group-hover:bg-blue-700">
-              Subscribe for $1
-            </span>
-          </button>
         </div>
 
         {/* Scoped Sidebar Items */}
@@ -2158,10 +2130,15 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                   onClick={() => handleSelectTab('products')}
                   className={navBtnClass(activeTab === 'products')}
                 >
-                  <Boxes
+                  <svg
                     aria-hidden="true"
-                    className="h-5 w-5 shrink-0 text-gray-500"
-                  />
+                    className="h-5 w-5 shrink-0 text-green-600"
+                    fill="currentColor"
+                    viewBox="0 0 16 16"
+                  >
+                    <path d="m11.946 2.616 1.596 3.451a1.5 1.5 0 0 1-.025 1.313l-3.074 6.008a1.5 1.5 0 0 1-2.022.65l-5.333-2.747a1.5 1.5 0 0 1-.647-2.018l3.075-5.995a1.5 1.5 0 0 1 1.052-.789l3.734-.717a1.5 1.5 0 0 1 1.644.844" />
+                    <circle cx="9.512" cy="5.5" r="1" />
+                  </svg>
                   <span>Products &amp; Inventory</span>
                 </button>
               </li>
@@ -2409,6 +2386,33 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
           </div>
         </nav>
       </div>
+
+      <div
+        className="-mx-2 mt-4 shrink-0"
+        data-component-name="admin-home-select-plan"
+        data-component-extra-surface="admin_home"
+        data-component-extra-component-id="SubscriptionEntryPoint"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setMobileSidebarOpen(false);
+            router.push('/pricing');
+          }}
+          data-component-name="admin-home-select-plan"
+          data-component-extra-surface="admin_home"
+          data-component-extra-action="select_plan"
+          data-component-extra-component-id="SubscriptionEntryPoint"
+          className="group flex w-full flex-col items-start rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-left shadow-sm transition-all hover:border-gray-300 hover:bg-gray-100"
+        >
+          <span className="text-xs font-semibold text-gray-900">
+            Trial ends in 3 days
+          </span>
+          <span className="mt-2 inline-flex h-8 w-full items-center justify-center rounded-full border border-gray-200 bg-white px-3 text-xs font-medium text-neutral-900 transition-colors group-hover:bg-gray-50">
+            Subscribe for $1
+          </span>
+        </button>
+      </div>
     </div>
   );
 
@@ -2448,7 +2452,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
           id="sideNavigation"
           className="hidden shrink-0 border-r border-gray-200 bg-white lg:flex lg:w-[240px] xl:w-[288px]"
         >
-          <div className="sticky top-16 h-[calc(100vh-4rem)] w-full overflow-y-auto">
+          <div className="sticky top-16 h-[calc(100vh-4rem)] w-full overflow-hidden">
             {SidebarNav}
           </div>
         </aside>
@@ -2460,7 +2464,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
               className="fixed inset-x-0 top-16 bottom-0 bg-neutral-950/35"
               onClick={() => setMobileSidebarOpen(false)}
             />
-            <aside className="relative z-10 h-full w-72 max-w-[85vw] overflow-y-auto border-r border-gray-200 bg-white shadow-xl">
+            <aside className="relative z-10 h-full w-72 max-w-[85vw] overflow-hidden border-r border-gray-200 bg-white shadow-xl">
               {SidebarNav}
             </aside>
           </div>
