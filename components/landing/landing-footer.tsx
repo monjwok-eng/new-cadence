@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useApp } from '@/components/providers/app-provider';
 import { Plus, Sparkles } from 'lucide-react';
 import { CadenceLogo } from '@/components/ui/brand-loader';
 
@@ -260,10 +261,12 @@ function ComplianceSealBadge({
 }
 
 interface LandingFooterProps {
-  onOpenCookieSettings: () => void;
+  onOpenCookieSettings?: () => void;
 }
 
 export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
+  const { openCookieSettings } = useApp();
+  const handleOpenCookieSettings = onOpenCookieSettings ?? openCookieSettings;
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
 
@@ -359,7 +362,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
               </p>
               <button
                 type="button"
-                onClick={onOpenCookieSettings}
+                onClick={handleOpenCookieSettings}
                 className="cursor-pointer text-desktop-body-xs-medium text-text-paragraph-4-v2 underline decoration-[#d4d4d8] underline-offset-4 transition-colors hover:text-text-heading-v2"
               >
                 Cookie preferences
@@ -451,7 +454,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
               <p>© 2026 Cadence Inc.</p>
               <button
                 type="button"
-                onClick={onOpenCookieSettings}
+                onClick={handleOpenCookieSettings}
                 className="cursor-pointer underline decoration-[#d4d4d8] underline-offset-4 transition-colors hover:text-text-heading-v2"
               >
                 Cookie preferences
