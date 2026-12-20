@@ -13,9 +13,11 @@ import {
   DollarSign,
   Tag,
   AlertCircle,
-  ExternalLink,
   Grid,
   List,
+  ListFilter,
+  MoreHorizontal,
+  ArrowUpDown,
   X,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
@@ -48,6 +50,9 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
   const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'out_of_stock'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  const [sortDescending, setSortDescending] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
 
   // Modal states
   const [isAddEditModalOpen, setIsAddEditModalOpen] = useState(false);
@@ -119,8 +124,12 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
       }
 
       return true;
-    });
-  }, [agentProducts, stockFilter, categoryFilter, searchQuery]);
+    }).sort((a, b) =>
+      sortDescending
+        ? b.name.localeCompare(a.name)
+        : a.name.localeCompare(b.name)
+    );
+  }, [agentProducts, stockFilter, categoryFilter, searchQuery, sortDescending]);
 
   // Reset form
   const openAddModal = () => {
@@ -488,223 +497,231 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-gray-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
-            Products &amp; Inventory
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 max-w-2xl">
-            Manage your catalog with pricing, SKUs, photos, and stock status so your chatbot can search items, quote prices, and share product images.
-          </p>
+      <header className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Tag aria-hidden="true" className="h-7 w-7 shrink-0 -rotate-12 text-gray-900" strokeWidth={2.2} />
+          <h1 className="text-3xl font-semibold tracking-tight text-gray-950">Products</h1>
         </div>
-
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+        <div className="relative">
           <button
             type="button"
-            onClick={handleExportCsv}
-            disabled={agentProducts.length === 0}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 shadow-2xs transition hover:bg-gray-50 disabled:opacity-50"
-            title="Export products to CSV"
+            aria-label="Product page actions"
+            aria-expanded={actionsOpen}
+            onClick={() => setActionsOpen((open) => !open)}
+            className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-900 shadow-sm transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-700"
           >
-            <Download className="h-4 w-4 text-gray-500" />
-            <span>Export</span>
+            <MoreHorizontal className="h-6 w-6" />
           </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setCsvFile(null);
-              setCsvParsedRows([]);
-              setIsImportModalOpen(true);
-            }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-            title="Import products from spreadsheet"
-          >
-            <Upload className="h-4 w-4 text-gray-500" />
-            <span>Import CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gray-900 px-3.5 text-sm font-medium text-white shadow-2xs transition hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Product</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-          {/* Search Input */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search products by name, SKU, or category..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            />
-            {searchQuery && (
+          {actionsOpen && (
+            <div className="absolute right-0 z-20 mt-2 w-52 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg">
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                onClick={() => {
+                  setActionsOpen(false);
+                  setCsvFile(null);
+                  setCsvParsedRows([]);
+                  setIsImportModalOpen(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50"
               >
-                <X className="h-4 w-4" />
+                <Upload className="h-4 w-4 text-gray-500" />
+                Import products
               </button>
-            )}
-          </div>
-
-          {/* Stock Filter Pills */}
-          <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-1 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setStockFilter('all')}
-              className={`rounded-md px-3 py-1.5 transition ${
-                stockFilter === 'all'
-                  ? 'bg-white text-gray-900 shadow-sm font-bold'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              All ({totalCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setStockFilter('in_stock')}
-              className={`rounded-md px-3 py-1.5 transition ${
-                stockFilter === 'in_stock'
-                  ? 'bg-white text-emerald-700 shadow-sm font-bold'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              In Stock ({inStockCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setStockFilter('out_of_stock')}
-              className={`rounded-md px-3 py-1.5 transition ${
-                stockFilter === 'out_of_stock'
-                  ? 'bg-white text-rose-700 shadow-sm font-bold'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Out of Stock ({outOfStockCount})
-            </button>
-          </div>
-
-          {/* Category Dropdown */}
-          {categoriesList.length > 0 && (
-            <div className="flex items-center gap-2">
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="rounded-lg border border-gray-300 bg-white py-2 pl-3 pr-8 text-xs font-semibold text-gray-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              <button
+                type="button"
+                disabled={agentProducts.length === 0}
+                onClick={() => {
+                  setActionsOpen(false);
+                  handleExportCsv();
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <option value="all">All Categories ({categoriesList.length})</option>
-                {categoriesList.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+                <Download className="h-4 w-4 text-gray-500" />
+                Export products
+              </button>
             </div>
           )}
         </div>
+      </header>
 
-        {/* View mode toggle (Table / Grid) */}
-        <div className="flex items-center gap-1 border-t pt-3 sm:border-t-0 sm:pt-0">
-          <button
-            type="button"
-            onClick={() => setViewMode('table')}
-            className={`rounded-lg p-2 transition ${
-              viewMode === 'table' ? 'bg-blue-100 text-blue-700' : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'
-            }`}
-            title="Table View"
-          >
-            <List className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('grid')}
-            className={`rounded-lg p-2 transition ${
-              viewMode === 'grid' ? 'bg-blue-100 text-blue-700' : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'
-            }`}
-            title="Grid View"
-          >
-            <Grid className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      <section className="overflow-hidden rounded-[28px] border border-gray-200 bg-white shadow-sm">
+        <div className="flex min-h-[76px] items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setStockFilter('all');
+                setCategoryFilter('all');
+              }}
+              aria-pressed={stockFilter === 'all' && categoryFilter === 'all' && !searchQuery}
+              className="rounded-full bg-gray-100 px-5 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-200"
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onClick={openAddModal}
+              aria-label="Add product"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900"
+            >
+              <Plus className="h-7 w-7" />
+            </button>
+          </div>
 
-      {/* Main Content Area: Products List / Empty State */}
-      {filteredProducts.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white">
-          <div className="flex min-h-[360px] items-center justify-center px-6 py-12">
-            <div className="flex max-w-3xl flex-col items-center text-center sm:flex-row sm:text-left">
-              <div className="order-2 mt-6 sm:order-1 sm:mt-0">
-                <h3 className="text-lg font-semibold text-gray-900">
-                  {searchQuery || stockFilter !== 'all' || categoryFilter !== 'all'
-                    ? 'No matching products found'
-                    : 'Add your products'}
-                </h3>
-                <p className="mt-1.5 max-w-md text-sm text-gray-500">
-                  {searchQuery || stockFilter !== 'all' || categoryFilter !== 'all'
-                    ? 'Try adjusting your search query, clearing filters, or adding a new product.'
-                    : 'Start by stocking your store with products your customers will love.'}
-                </p>
-
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-                  {searchQuery || stockFilter !== 'all' || categoryFilter !== 'all' ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery('');
-                        setStockFilter('all');
-                        setCategoryFilter('all');
-                      }}
-                      className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
-                    >
-                      Clear Filters
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={openAddModal}
-                        className="inline-flex items-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-gray-800"
-                      >
-                        <Plus className="h-4 w-4 stroke-[2.5]" />
-                        <span>Add product</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsImportModalOpen(true)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
-                      >
-                        <Upload className="h-4 w-4 text-gray-500" />
-                        <span>Import</span>
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-              {!(searchQuery || stockFilter !== 'all' || categoryFilter !== 'all') && (
-                <div className="order-1 flex h-36 w-36 shrink-0 items-center justify-center rounded-2xl border border-gray-200 bg-gray-50 text-gray-400 sm:order-2 sm:ml-10">
-                  <Package className="h-16 w-16 stroke-[1.25]" />
-                </div>
-              )}
-            </div>
+          <div className="flex shrink-0 items-center gap-2 border-l border-gray-200 pl-3 sm:pl-5">
+            <button
+              type="button"
+              aria-label="Search and filter products"
+              aria-expanded={filtersOpen}
+              disabled={agentProducts.length === 0}
+              onClick={() => setFiltersOpen((open) => !open)}
+              className="inline-flex h-11 items-center gap-1.5 rounded-full bg-gray-100 px-3 text-gray-500 transition hover:bg-gray-200 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Search className="h-6 w-6" />
+              <ListFilter className="h-6 w-6" />
+            </button>
+            <button
+              type="button"
+              aria-label={`Sort products ${sortDescending ? 'A to Z' : 'Z to A'}`}
+              disabled={agentProducts.length === 0}
+              onClick={() => setSortDescending((descending) => !descending)}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-gray-100 text-gray-500 transition hover:bg-gray-200 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <ArrowUpDown className="h-6 w-6" />
+            </button>
           </div>
         </div>
+
+        {filtersOpen && agentProducts.length > 0 && (
+          <div className="flex flex-col gap-3 border-b border-gray-200 bg-gray-50/60 p-4 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative min-w-0 flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search products..."
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm placeholder:text-gray-400 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+              />
+            </div>
+            <select
+              aria-label="Filter by stock status"
+              value={stockFilter}
+              onChange={(event) => setStockFilter(event.target.value as typeof stockFilter)}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700"
+            >
+              <option value="all">All stock statuses ({totalCount})</option>
+              <option value="in_stock">In stock ({inStockCount})</option>
+              <option value="out_of_stock">Out of stock ({outOfStockCount})</option>
+            </select>
+            {categoriesList.length > 0 && (
+              <select
+                aria-label="Filter by product category"
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700"
+              >
+                <option value="all">All categories</option>
+                {categoriesList.map((category) => (
+                  <option key={category} value={category}>{category}</option>
+                ))}
+              </select>
+            )}
+            <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white p-1">
+              <button
+                type="button"
+                aria-label="Table view"
+                aria-pressed={viewMode === 'table'}
+                onClick={() => setViewMode('table')}
+                className={`rounded-md p-2 ${viewMode === 'table' ? 'bg-gray-100 text-gray-900' : 'text-gray-500 hover:bg-gray-50'}`}
+              >
+                <List className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Grid view"
+                aria-pressed={viewMode === 'grid'}
+                onClick={() => setViewMode('grid')}
+                className={`rounded-md p-2 ${viewMode === 'grid' ? 'bg-gray-100 text-gray-900' : 'text-gray-500 hover:bg-gray-50'}`}
+              >
+                <Grid className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Main Content Area: Products List / Empty State */}
+        {filteredProducts.length === 0 && agentProducts.length === 0 ? (
+          <>
+            <div className="flex min-h-[390px] items-center px-6 py-14 sm:min-h-[470px] sm:px-10 lg:px-20">
+              <div className="max-w-4xl">
+                <h2 className="text-3xl font-semibold tracking-tight text-gray-950 sm:text-4xl">
+                  Add your products
+                </h2>
+                <p className="mt-3 max-w-3xl text-lg leading-8 text-gray-800 sm:text-xl">
+                  Start by stocking your store with products your customers will love
+                </p>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={openAddModal}
+                    className="inline-flex h-16 items-center gap-3 rounded-full bg-gray-950 px-7 text-lg font-semibold text-white shadow-lg transition hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+                  >
+                    <Plus className="h-7 w-7" />
+                    Add product
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCsvFile(null);
+                      setCsvParsedRows([]);
+                      setIsImportModalOpen(true);
+                    }}
+                    className="inline-flex h-16 items-center gap-3 rounded-full bg-gray-100 px-7 text-lg font-medium text-gray-950 transition hover:bg-gray-200"
+                  >
+                    <Upload className="h-6 w-6" />
+                    Import
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div className="bg-gray-50 px-6 py-10 sm:px-10 sm:py-12 lg:px-20">
+              <h2 className="text-2xl font-semibold tracking-tight text-gray-950 sm:text-3xl">
+                Choose your first product
+              </h2>
+              <p className="mt-3 max-w-4xl text-lg leading-8 text-gray-800 sm:text-xl">
+                Have dropshipping or print on demand products shipped directly from the supplier to your customer, and only pay for what you sell.
+              </p>
+              <a
+                href="https://apps.shopify.com/categories/finding-products"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-8 inline-flex h-14 items-center rounded-full bg-gray-200 px-7 text-lg font-semibold text-gray-950 transition hover:bg-gray-300"
+              >
+                Get products
+              </a>
+            </div>
+          </>
+        ) : filteredProducts.length === 0 ? (
+          <div className="flex min-h-72 flex-col items-center justify-center px-6 py-12 text-center">
+            <h2 className="text-lg font-semibold text-gray-900">No matching products found</h2>
+            <p className="mt-1 text-sm text-gray-500">Try changing your search or filters.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setStockFilter('all');
+                setCategoryFilter('all');
+              }}
+              className="mt-4 rounded-full border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Clear filters
+            </button>
+          </div>
       ) : viewMode === 'table' ? (
         /* TABLE VIEW */
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 text-left">
               <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500">
@@ -842,7 +859,7 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
         </div>
       ) : (
         /* GRID VIEW */
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {filteredProducts.map((product) => (
             <div
               key={product.id}
@@ -927,6 +944,7 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
           ))}
         </div>
       )}
+      </section>
 
       {/* ADD / EDIT PRODUCT MODAL */}
       {isAddEditModalOpen && (
