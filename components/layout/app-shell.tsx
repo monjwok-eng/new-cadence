@@ -54,6 +54,8 @@ const PUBLIC_ROUTES = [
   '/reset-password',
   '/embed/widget',
   '/pricing',
+  '/chat-bubble',
+  '/icons',
   '/enterprise',
   '/customers',
   '/use-cases',

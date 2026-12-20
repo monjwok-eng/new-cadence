@@ -63,6 +63,18 @@ export default function nextConfig(phase: string): NextConfig {
           port: '',
           pathname: '/**',
         },
+        {
+          protocol: 'https',
+          hostname: 'assets-v2.lottiefiles.com',
+          port: '',
+          pathname: '/a/e88e947e-117e-11ee-b32b-1f49352a17f5/s1A5Yx3U5y.gif',
+        },
+        {
+          protocol: 'https',
+          hostname: 'assets-v2.lottiefiles.com',
+          port: '',
+          pathname: '/a/1ae6a4ce-ab48-4d73-bf3c-1822291d84c4/42bTBdDSoc.gif',
+        },
       ],
     },
     output: 'standalone',

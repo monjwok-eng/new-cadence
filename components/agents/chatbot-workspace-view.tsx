@@ -1927,6 +1927,33 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
           )}
         </div>
 
+        <div
+          className="-mx-2"
+          data-component-name="admin-home-select-plan"
+          data-component-extra-surface="admin_home"
+          data-component-extra-component-id="SubscriptionEntryPoint"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setMobileSidebarOpen(false);
+              router.push('/pricing');
+            }}
+            data-component-name="admin-home-select-plan"
+            data-component-extra-surface="admin_home"
+            data-component-extra-action="select_plan"
+            data-component-extra-component-id="SubscriptionEntryPoint"
+            className="group flex w-full flex-col items-start rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 px-4 py-3 text-left shadow-sm transition-all duration-150 hover:border-blue-300 hover:shadow-md"
+          >
+            <span className="text-xs font-semibold text-blue-700">
+              Trial ends in 3 days
+            </span>
+            <span className="mt-2 inline-flex w-full items-center justify-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition-colors group-hover:bg-blue-700">
+              Subscribe for $1
+            </span>
+          </button>
+        </div>
+
         {/* Scoped Sidebar Items */}
         <nav aria-label="Chatbot workspace navigation" className="space-y-6">
           <ul className="space-y-5">

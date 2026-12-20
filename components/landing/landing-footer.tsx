@@ -73,7 +73,7 @@ const BOTTOM_ROW_GROUPS: FooterGroup[] = [
     links: [
       { label: 'About', href: '/#platform' },
       { label: 'Trust', href: '/docs/legal/privacy' },
-      { label: 'Enterprise', href: '/customers/arcadis' },
+      { label: 'Enterprise', href: '/enterprise' },
       { label: 'Careers', href: '/signup' },
     ],
   },
@@ -126,20 +126,6 @@ function SocialLinksRow() {
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path
             d="M2.29745 3L9.82617 12.9282L2.25 21H3.95523L10.5883 13.9328L15.9474 21H21.75L13.7975 10.5135L20.8494 3H19.1442L13.0357 9.50852L8.1 3H2.29745ZM4.80506 4.23896H7.47073L19.2421 19.7614H16.5764L4.80506 4.23896Z"
-            fill="currentColor"
-          />
-        </svg>
-      </Link>
-      <Link
-        href="/customers/arcadis"
-        aria-label="Cadence on LinkedIn"
-        className="text-icons-paragraph-3-v2 transition-colors hover:text-icons-paragraph-4-v2"
-      >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            fillRule="evenodd"
-            clipRule="evenodd"
-            d="M19 3H5C3.895 3 3 3.895 3 5V19C3 20.105 3.895 21 5 21H19C20.105 21 21 20.105 21 19V5C21 3.895 20.105 3 19 3ZM8.4425 18.5H5.7575V9.8325H8.4425V18.5ZM7.0875 8.6975C6.21 8.6975 5.5 7.9825 5.5 7.0975C5.5 6.2125 6.21 5.4975 7.0875 5.4975C7.965 5.4975 8.675 6.2125 8.675 7.0975C8.675 7.9825 7.965 8.6975 7.0875 8.6975ZM18.5 18.5H15.83V13.95C15.83 12.7025 15.355 12.005 14.37 12.005C13.295 12.005 12.735 12.73 12.735 13.95V18.5H10.16V9.8325H12.735V11C12.735 11 13.51 9.5675 15.3475 9.5675C17.185 9.5675 18.5025 10.69 18.5025 13.0125V18.5H18.5Z"
             fill="currentColor"
           />
         </svg>

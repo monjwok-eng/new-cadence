@@ -275,10 +275,10 @@ export function LandingNavbar({
                     </li>
                     <li>
                       <Link
-                        href="/customers/arcadis"
+                        href="/chat-bubble"
                         className="group inline-flex h-9 w-max shrink-0 items-center justify-center whitespace-nowrap rounded-md px-2 text-desktop-body-s-regular text-black transition-colors hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] xl:px-3"
                       >
-                        Enterprise
+                        Chat Bubbles
                       </Link>
                     </li>
                     <li>
@@ -370,7 +370,7 @@ export function LandingNavbar({
                     key={item.href}
                     href={item.href}
                     onClick={() => setOpenMenu(null)}
-                    className="group/item flex flex-col gap-1 rounded-lg p-3 transition-colors hover:bg-blue-50/70"
+                    className="group/item flex flex-col gap-1 rounded-lg p-3 transition-colors hover:bg-gray-100"
                   >
                     <span className="text-sm font-medium text-gray-900 group-hover/item:text-blue-600">
                       {item.label}
@@ -456,7 +456,7 @@ export function LandingNavbar({
                               key={item.href}
                               href={item.href}
                               onClick={closeMobile}
-                              className="flex min-h-[48px] items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-blue-50/70 active:bg-blue-50"
+                              className="flex min-h-[48px] items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-gray-100 active:bg-gray-200"
                             >
                               <div className="min-w-0">
                                 <p className="text-[15px] font-medium text-gray-900">
@@ -481,25 +481,25 @@ export function LandingNavbar({
                 <Link
                   href="/#trusted"
                   onClick={closeMobile}
-                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-blue-600"
+                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-gray-600"
                 >
                   <span>Customers</span>
                   <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden="true" />
                 </Link>
 
                 <Link
-                  href="/customers/arcadis"
+                  href="/chat-bubble"
                   onClick={closeMobile}
-                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-blue-600"
+                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-gray-600"
                 >
-                  <span>Enterprise</span>
+                  <span>Chat Bubbles</span>
                   <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden="true" />
                 </Link>
 
                 <Link
                   href="/pricing"
                   onClick={closeMobile}
-                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-blue-600"
+                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-gray-600"
                 >
                   <span>Pricing</span>
                   <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden="true" />

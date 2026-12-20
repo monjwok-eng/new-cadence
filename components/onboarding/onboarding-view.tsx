@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
-import { BrandMark } from '@/components/ui/brand-loader';
+import { BrandMark, CadenceLogo } from '@/components/ui/brand-loader';
 import { VOICE_OPTIONS } from '@/lib/demo-data';
 import { clearOnboardingDraft, saveOnboardingDraft } from '@/lib/onboarding-draft';
 import {
@@ -475,12 +475,9 @@ export function OnboardingView() {
             <Link
               href="/"
               aria-label="Cadence home"
-              className="flex items-center gap-2 text-neutral-950 whitespace-nowrap"
+              className="flex items-center text-neutral-950 whitespace-nowrap"
             >
-              <BrandMark className="h-6 w-7 text-neutral-950" />
-              <span className="font-display text-[19px] font-bold tracking-tight">
-                Cadence
-              </span>
+              <CadenceLogo className="h-6 w-auto" />
             </Link>
 
             <nav
