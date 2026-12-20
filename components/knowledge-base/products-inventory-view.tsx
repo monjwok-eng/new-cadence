@@ -9,18 +9,13 @@ import {
   FileSpreadsheet,
   Trash2,
   Edit2,
-  CheckCircle2,
-  XCircle,
   Package,
-  Layers,
-  Image as ImageIcon,
   DollarSign,
   Tag,
   AlertCircle,
   ExternalLink,
   Grid,
   List,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
@@ -42,49 +37,6 @@ const POPULAR_CATEGORIES = [
   'General',
 ];
 
-const SAMPLE_DEMO_PRODUCTS = [
-  {
-    name: 'Wireless Noise-Canceling Headphones',
-    sku: 'AUDIO-PRO-01',
-    price: 199.99,
-    currency: 'USD',
-    category: 'Electronics',
-    inStock: true,
-    imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&auto=format&fit=crop&q=80',
-    description: 'High-fidelity audio with active noise cancellation, 30-hour battery life, and crystal-clear microphone.',
-  },
-  {
-    name: 'Classic Ergonomic Office Chair',
-    sku: 'FURN-CHAIR-08',
-    price: 349.0,
-    currency: 'USD',
-    category: 'Home & Kitchen',
-    inStock: true,
-    imageUrl: 'https://images.unsplash.com/photo-1580481077195-c328a37ea71a?w=600&auto=format&fit=crop&q=80',
-    description: 'Breathable mesh back with adjustable lumbar support, 3D armrests, and smooth gliding rollerblade wheels.',
-  },
-  {
-    name: 'Smart Fitness GPS Smartwatch',
-    sku: 'TECH-WATCH-44',
-    price: 159.5,
-    currency: 'USD',
-    category: 'Electronics',
-    inStock: true,
-    imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80',
-    description: 'Real-time heart rate, blood oxygen tracking, GPS navigation, and 7-day battery life on a single charge.',
-  },
-  {
-    name: 'Organic Artisanal Roast Coffee (1kg)',
-    sku: 'CAFE-ROAST-99',
-    price: 24.99,
-    currency: 'USD',
-    category: 'Food & Beverages',
-    inStock: false,
-    imageUrl: 'https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=600&auto=format&fit=crop&q=80',
-    description: 'Single-origin Arabica beans roasted in small batches with notes of chocolate, caramel, and citrus.',
-  },
-];
-
 interface ProductsInventoryViewProps {
   scopedAgentId?: string;
 }
@@ -104,7 +56,6 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
   const [isDeleting, setIsDeleting] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [previewImageSrc, setPreviewImageSrc] = useState<string | null>(null);
-  const [isSeeding, setIsSeeding] = useState(false);
 
   // Form State for Add / Edit
   const [formName, setFormName] = useState('');
@@ -146,7 +97,6 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
   const totalCount = agentProducts.length;
   const inStockCount = agentProducts.filter((p) => p.inStock).length;
   const outOfStockCount = agentProducts.filter((p) => !p.inStock).length;
-  const withImagesCount = agentProducts.filter((p) => !!p.imageUrl?.trim()).length;
 
   // Filtered products
   const filteredProducts = useMemo(() => {
@@ -536,42 +486,14 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
     }
   };
 
-  // Seed Demo Products
-  const handleSeedDemoProducts = async () => {
-    setIsSeeding(true);
-    try {
-      const count = await importProducts(
-        SAMPLE_DEMO_PRODUCTS.map((p) => ({
-          ...p,
-          agentId: scopedAgentId || 'all',
-        }))
-      );
-      pushToast({
-        title: `Loaded ${count} sample products`,
-        description: 'Sample inventory loaded with images, prices, and SKUs.',
-        variant: 'success',
-      });
-    } catch {
-      pushToast({ title: 'Failed to load sample products', variant: 'error' });
-    } finally {
-      setIsSeeding(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 border-b border-gray-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">
-              Products &amp; Inventory
-            </h2>
-            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-              <Sparkles className="h-3 w-3" />
-              Visual Search Ready
-            </span>
-          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
+            Products &amp; Inventory
+          </h1>
           <p className="mt-1 text-sm text-gray-500 max-w-2xl">
             Manage your catalog with pricing, SKUs, photos, and stock status so your chatbot can search items, quote prices, and share product images.
           </p>
@@ -597,10 +519,10 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
               setCsvParsedRows([]);
               setIsImportModalOpen(true);
             }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 shadow-2xs transition hover:bg-gray-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
             title="Import products from spreadsheet"
           >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+            <Upload className="h-4 w-4 text-gray-500" />
             <span>Import CSV</span>
           </button>
 
@@ -612,88 +534,6 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
             <Plus className="h-4 w-4" />
             <span>Add Product</span>
           </button>
-        </div>
-      </div>
-
-      {/* Stat Cards Grid */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {/* Total Products */}
-        <button
-          type="button"
-          onClick={() => {
-            setStockFilter('all');
-            setCategoryFilter('all');
-          }}
-          className={`relative rounded-xl border p-4 text-left transition-all ${
-            stockFilter === 'all'
-              ? 'border-gray-900 bg-gray-50/70 ring-1 ring-gray-900'
-              : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/50'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700">
-              <Package className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Total Products</p>
-              <p className="mt-1 text-2xl font-bold text-gray-900">{totalCount}</p>
-            </div>
-          </div>
-        </button>
-
-        {/* In Stock */}
-        <button
-          type="button"
-          onClick={() => setStockFilter('in_stock')}
-          className={`relative text-left transition-all duration-200 rounded-xl p-5 hover:shadow-md ${
-            stockFilter === 'in_stock'
-              ? 'bg-emerald-50/70 shadow-sm ring-2 ring-emerald-500'
-              : 'bg-white shadow-sm ring-1 ring-gray-200 hover:bg-gray-50'
-          }`}
-        >
-          <div className="flex items-center gap-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-sm">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-gray-500">In Stock</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-700">{inStockCount}</p>
-            </div>
-          </div>
-        </button>
-
-        {/* Out of Stock */}
-        <button
-          type="button"
-          onClick={() => setStockFilter('out_of_stock')}
-          className={`relative text-left transition-all duration-200 rounded-xl p-5 hover:shadow-md ${
-            stockFilter === 'out_of_stock'
-              ? 'bg-rose-50/70 shadow-sm ring-2 ring-rose-500'
-              : 'bg-white shadow-sm ring-1 ring-gray-200 hover:bg-gray-50'
-          }`}
-        >
-          <div className="flex items-center gap-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-sm">
-              <XCircle className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Out of Stock</p>
-              <p className="mt-1 text-2xl font-bold text-rose-700">{outOfStockCount}</p>
-            </div>
-          </div>
-        </button>
-
-        {/* With Images */}
-        <div className="relative text-left rounded-xl p-5 bg-white shadow-sm ring-1 ring-gray-200">
-          <div className="flex items-center gap-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500 text-white shadow-sm">
-              <ImageIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-gray-500">With Photos</p>
-              <p className="mt-1 text-2xl font-bold text-gray-900">{withImagesCount}</p>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -804,65 +644,62 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
 
       {/* Main Content Area: Products List / Empty State */}
       {filteredProducts.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-300 bg-white py-16 px-6 text-center shadow-sm">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-gray-200 bg-gray-50 text-gray-500">
-            <Package className="h-6 w-6" />
-          </div>
-          <h3 className="mt-4 text-lg font-semibold text-gray-900">
-            {searchQuery || stockFilter !== 'all' || categoryFilter !== 'all'
-              ? 'No matching products found'
-              : 'No products in catalog yet'}
-          </h3>
-          <p className="mt-1.5 text-sm text-gray-500 max-w-md">
-            {searchQuery || stockFilter !== 'all' || categoryFilter !== 'all'
-              ? 'Try adjusting your search query, clearing filters, or adding a new product.'
-              : 'Add your first product or import from a spreadsheet to enable AI chatbots to quote prices and share product photos.'}
-          </p>
+        <div className="rounded-xl border border-gray-200 bg-white">
+          <div className="flex min-h-[360px] items-center justify-center px-6 py-12">
+            <div className="flex max-w-3xl flex-col items-center text-center sm:flex-row sm:text-left">
+              <div className="order-2 mt-6 sm:order-1 sm:mt-0">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  {searchQuery || stockFilter !== 'all' || categoryFilter !== 'all'
+                    ? 'No matching products found'
+                    : 'Add your products'}
+                </h3>
+                <p className="mt-1.5 max-w-md text-sm text-gray-500">
+                  {searchQuery || stockFilter !== 'all' || categoryFilter !== 'all'
+                    ? 'Try adjusting your search query, clearing filters, or adding a new product.'
+                    : 'Start by stocking your store with products your customers will love.'}
+                </p>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            {searchQuery || stockFilter !== 'all' || categoryFilter !== 'all' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setStockFilter('all');
-                  setCategoryFilter('all');
-                }}
-                className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 shadow-sm"
-              >
-                Clear Filters
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={openAddModal}
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500"
-                >
-                  <Plus className="h-4 w-4 stroke-[2.5]" />
-                  <span>Add First Product</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsImportModalOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
-                >
-                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                  <span>Import via CSV</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSeedDemoProducts}
-                  disabled={isSeeding}
-                  className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-100 disabled:opacity-50"
-                >
-                  <Sparkles className="h-4 w-4 text-indigo-600" />
-                  <span>{isSeeding ? 'Loading Sample...' : 'Load Sample Products'}</span>
-                </button>
-              </>
-            )}
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+                  {searchQuery || stockFilter !== 'all' || categoryFilter !== 'all' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setStockFilter('all');
+                        setCategoryFilter('all');
+                      }}
+                      className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+                    >
+                      Clear Filters
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={openAddModal}
+                        className="inline-flex items-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-gray-800"
+                      >
+                        <Plus className="h-4 w-4 stroke-[2.5]" />
+                        <span>Add product</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsImportModalOpen(true)}
+                        className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+                      >
+                        <Upload className="h-4 w-4 text-gray-500" />
+                        <span>Import</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+              {!(searchQuery || stockFilter !== 'all' || categoryFilter !== 'all') && (
+                <div className="order-1 flex h-36 w-36 shrink-0 items-center justify-center rounded-2xl border border-gray-200 bg-gray-50 text-gray-400 sm:order-2 sm:ml-10">
+                  <Package className="h-16 w-16 stroke-[1.25]" />
+                </div>
+              )}
+            </div>
           </div>
         </div>
       ) : viewMode === 'table' ? (

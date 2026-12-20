@@ -2132,7 +2132,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                 >
                   <svg
                     aria-hidden="true"
-                    className="h-5 w-5 shrink-0 text-green-600"
+                    className="h-5 w-5 shrink-0 text-gray-500"
                     fill="currentColor"
                     viewBox="0 0 16 16"
                   >
@@ -2387,32 +2387,6 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
         </nav>
       </div>
 
-      <div
-        className="-mx-2 mt-4 shrink-0"
-        data-component-name="admin-home-select-plan"
-        data-component-extra-surface="admin_home"
-        data-component-extra-component-id="SubscriptionEntryPoint"
-      >
-        <button
-          type="button"
-          onClick={() => {
-            setMobileSidebarOpen(false);
-            router.push('/pricing');
-          }}
-          data-component-name="admin-home-select-plan"
-          data-component-extra-surface="admin_home"
-          data-component-extra-action="select_plan"
-          data-component-extra-component-id="SubscriptionEntryPoint"
-          className="group flex w-full flex-col items-start rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-left shadow-sm transition-all hover:border-gray-300 hover:bg-gray-100"
-        >
-          <span className="text-xs font-semibold text-gray-900">
-            Trial ends in 3 days
-          </span>
-          <span className="mt-2 inline-flex h-8 w-full items-center justify-center rounded-full border border-gray-200 bg-white px-3 text-xs font-medium text-neutral-900 transition-colors group-hover:bg-gray-50">
-            Subscribe for $1
-          </span>
-        </button>
-      </div>
     </div>
   );
 
