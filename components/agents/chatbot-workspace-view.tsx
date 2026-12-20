@@ -2420,13 +2420,13 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
         }
       />
 
-      <div className="flex">
+      <div className="flex lg:pl-[240px] xl:pl-[288px]">
         {/* Desktop Scoped Left Sidebar */}
         <aside
           id="sideNavigation"
-          className="hidden shrink-0 border-r border-gray-200 bg-white lg:flex lg:w-[240px] xl:w-[288px]"
+          className="fixed inset-y-16 left-0 z-30 hidden border-r border-gray-200 bg-white lg:flex lg:w-[240px] xl:w-[288px]"
         >
-          <div className="sticky top-16 h-[calc(100vh-4rem)] w-full overflow-hidden">
+          <div className="h-full w-full overflow-hidden">
             {SidebarNav}
           </div>
         </aside>
