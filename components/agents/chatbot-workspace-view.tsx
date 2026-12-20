@@ -32,6 +32,7 @@ import {
   MessageSquare,
   MoreHorizontal,
   Paperclip,
+  Package,
   PenLine,
   Phone,
   Plus,
@@ -2130,15 +2131,11 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                   onClick={() => handleSelectTab('products')}
                   className={navBtnClass(activeTab === 'products')}
                 >
-                  <svg
+                  <Package
                     aria-hidden="true"
                     className="h-5 w-5 shrink-0 text-gray-500"
-                    fill="currentColor"
-                    viewBox="0 0 16 16"
-                  >
-                    <path d="m11.946 2.616 1.596 3.451a1.5 1.5 0 0 1-.025 1.313l-3.074 6.008a1.5 1.5 0 0 1-2.022.65l-5.333-2.747a1.5 1.5 0 0 1-.647-2.018l3.075-5.995a1.5 1.5 0 0 1 1.052-.789l3.734-.717a1.5 1.5 0 0 1 1.644.844" />
-                    <circle cx="9.512" cy="5.5" r="1" />
-                  </svg>
+                    strokeWidth={1.8}
+                  />
                   <span>Products &amp; Inventory</span>
                 </button>
               </li>
