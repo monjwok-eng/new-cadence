@@ -1816,7 +1816,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
   const SidebarNav = (
     <div className="flex h-full min-h-0 w-full flex-col px-4 py-6 sm:px-6">
-      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto">
+      <div className="min-h-0 min-w-0 flex-1 space-y-6 overflow-x-hidden overflow-y-auto overscroll-y-contain touch-pan-y">
         {/* Chatbot Switcher Card */}
         <div className="relative -mx-2">
           {isLoading && !agent ? (
