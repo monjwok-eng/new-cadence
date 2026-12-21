@@ -71,7 +71,7 @@ function getAppReferer(): string {
   return (
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
     process.env.APP_URL?.trim() ||
-    'https://new-cadence-abvmp85aw-monjwok-engs-projects.vercel.app'
+    'https://cadence-seven-lime.vercel.app'
   );
 }
 

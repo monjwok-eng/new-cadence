@@ -262,9 +262,7 @@ function getLeadAvatarInitials(name?: string): string {
   return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase() || 'V';
 }
 
-const INSTALL_ORIGIN =
-  process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
-  'https://new-cadence-abvmp85aw-monjwok-engs-projects.vercel.app';
+const INSTALL_ORIGIN = 'https://cadence-seven-lime.vercel.app';
 
 export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const router = useRouter();

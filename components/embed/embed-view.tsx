@@ -215,9 +215,7 @@ export function EmbedView({
   );
 }
 
-const INSTALL_ORIGIN =
-  process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
-  'https://new-cadence-abvmp85aw-monjwok-engs-projects.vercel.app';
+const INSTALL_ORIGIN = 'https://cadence-seven-lime.vercel.app';
 
 function EmbedEditor({
   selectedAgent,

@@ -20,7 +20,7 @@ export function OverviewView() {
 
   const origin =
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
-    'https://new-cadence-abvmp85aw-monjwok-engs-projects.vercel.app';
+    'https://cadence-seven-lime.vercel.app';
 
   const featuredAgent = useMemo(
     () => agents.find((a) => a.status === 'Active') || agents[0] || null,
