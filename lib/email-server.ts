@@ -2,7 +2,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DEFAULT_APP_ORIGIN =
   process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
   process.env.APP_URL?.replace(/\/$/, '') ||
-  'https://new-cadence-gamma.vercel.app';
+  'https://new-cadence-abvmp85aw-monjwok-engs-projects.vercel.app';
 
 export interface SendResendEmailResult {
   sent: boolean;

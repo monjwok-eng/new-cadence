@@ -264,7 +264,7 @@ function getLeadAvatarInitials(name?: string): string {
 
 const INSTALL_ORIGIN =
   process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
-  'https://new-cadence-gamma.vercel.app';
+  'https://new-cadence-abvmp85aw-monjwok-engs-projects.vercel.app';
 
 export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const router = useRouter();

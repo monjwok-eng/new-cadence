@@ -91,7 +91,7 @@ export function LandingPage() {
         <CookieConsentBanner />
 
         <script
-          src="https://new-cadence-gamma.vercel.app/widget/agent_1797118684405_ajab85qq.js"
+          src="https://new-cadence-abvmp85aw-monjwok-engs-projects.vercel.app/widget/agent_1797118684405_ajab85qq.js"
           async
         />
 

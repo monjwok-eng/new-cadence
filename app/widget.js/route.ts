@@ -35,7 +35,7 @@ const WIDGET_SCRIPT = `(function () {
       baseOrigin = overrideOrigin ? overrideOrigin.replace(/\/$/, '') : parsedSrc.origin;
       hideBubble = parsedSrc.searchParams.get('hideBubble') === 'true';
     } catch (e) {
-      baseOrigin = overrideOrigin ? overrideOrigin.replace(/\/$/, '') : 'https://new-cadence-gamma.vercel.app';
+      baseOrigin = overrideOrigin ? overrideOrigin.replace(/\/$/, '') : 'https://new-cadence-abvmp85aw-monjwok-engs-projects.vercel.app';
     }
 
     var hostName = window.location.hostname || '';
