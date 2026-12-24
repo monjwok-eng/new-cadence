@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import {
   Check,
   Plus,
-  Trash2,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import { BrandMark } from '@/components/ui/brand-loader';
@@ -128,67 +127,67 @@ export function OverviewView() {
             return (
               <div
                 key={agent.id}
-                onClick={() => router.push(`/agents/${agent.id}`)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    router.push(`/agents/${agent.id}`);
-                  }
-                }}
-                className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-2xs transition-all duration-150 hover:border-gray-300 hover:shadow-sm cursor-pointer sm:flex-nowrap"
+                className="bg-white shadow-sm rounded-xl border border-gray-200 transition-all duration-150 hover:border-gray-300"
               >
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
-                    <BrandMark className="h-5 w-6 text-white" />
-                  </span>
-                  <h2 className="truncate font-display text-[15px] font-bold text-gray-900 transition-colors group-hover:text-blue-600">
-                    {agent.name}
-                  </h2>
-                </div>
+                <div className="p-6">
+                  <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                    <Link
+                      href={`/agents/${agent.id}`}
+                      className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-600 text-white ring-1 ring-gray-200"
+                    >
+                      <BrandMark className="h-6 w-7 text-white" />
+                    </Link>
 
-                <div className="flex shrink-0 items-center gap-4">
-                  <Link
-                    href={`/agents/${agent.id}/chat`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1.5 text-[13px] font-medium text-gray-600 transition-colors hover:text-gray-900 whitespace-nowrap"
-                  >
-                    <svg aria-hidden="true" className="h-4 w-4 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M228,104a12,12,0,0,1-24,0V69l-59.51,59.51a12,12,0,0,1-17-17L187,52H152a12,12,0,0,1,0-24h64a12,12,0,0,1,12,12Zm-44,24a12,12,0,0,0-12,12v64H52V84h64a12,12,0,0,0,0-24H48A20,20,0,0,0,28,80V208a20,20,0,0,0,20,20H176a20,20,0,0,0,20-20V140A12,12,0,0,0,184,128Z"></path></svg>
-                    Chat Now
-                  </Link>
+                    <div className="min-w-0 flex-1 overflow-hidden text-ellipsis mr-auto">
+                      <Link
+                        href={`/agents/${agent.id}`}
+                        className="text-lg font-bold text-gray-900 transition-colors hover:text-blue-600"
+                      >
+                        {agent.name}
+                      </Link>
+                    </div>
 
-                  <button
-                    type="button"
-                    onClick={(e) => handleCopyEmbed(e, agent.id, agent.name)}
-                    className="inline-flex items-center gap-1.5 text-[13px] font-medium text-gray-600 transition-colors hover:text-gray-900 whitespace-nowrap"
-                  >
-                    {isCopied ? (
-                      <>
-                        <Check className="h-4 w-4 text-emerald-600" />
-                        <span className="text-emerald-600">Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <svg aria-hidden="true" className="h-4 w-4 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z"></path></svg>
-                        Copy Embed
-                      </>
-                    )}
-                  </button>
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:justify-end">
+                      <Link
+                        href={`/agents/${agent.id}/chat`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold leading-6 text-gray-500 transition-all duration-150 hover:text-gray-900 whitespace-nowrap"
+                      >
+                        <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M228,104a12,12,0,0,1-24,0V69l-59.51,59.51a12,12,0,0,1-17-17L187,52H152a12,12,0,0,1,0-24h64a12,12,0,0,1,12,12Zm-44,24a12,12,0,0,0-12,12v64H52V84h64a12,12,0,0,0,0-24H48A20,20,0,0,0,28,80V208a20,20,0,0,0,20,20H176a20,20,0,0,0,20-20V140A12,12,0,0,0,184,128Z"></path></svg>
+                        Chat Now
+                      </Link>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleteTarget({ id: agent.id, name: agent.name });
-                    }}
-                    className="inline-flex items-center gap-1.5 text-[13px] font-medium text-gray-600 transition-colors hover:text-rose-600 whitespace-nowrap"
-                  >
-                    <Trash2 className="h-4 w-4 text-gray-500" aria-hidden="true" />
-                    Delete
-                  </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleCopyEmbed(e, agent.id, agent.name)}
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold leading-6 text-gray-500 transition-all duration-150 hover:text-gray-900 whitespace-nowrap"
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check className="h-5 w-5 text-emerald-600" />
+                            <span className="text-emerald-600">Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z"></path></svg>
+                            Copy Embed
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label={`Delete ${agent.name}`}
+                        disabled={deleting && deleteTarget?.id === agent.id}
+                        onClick={() => setDeleteTarget({ id: agent.id, name: agent.name })}
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold leading-6 text-gray-500 transition-all duration-150 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                      >
+                        <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"></path></svg>
+                        Delete
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             );
