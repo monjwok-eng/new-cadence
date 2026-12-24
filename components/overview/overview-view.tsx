@@ -101,39 +101,43 @@ export function OverviewView() {
 
       {/* Horizontal Chatbot Cards Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2">
           {Array.from({ length: 2 }).map((_, i) => (
             <div
               key={i}
-              className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-5 py-4"
+              className="bg-white shadow-sm rounded-xl border border-gray-200"
             >
-              <div className="flex items-center gap-3.5">
-                <Skeleton className="h-10 w-10 rounded-full" />
-                <Skeleton className="h-4 w-24" />
-              </div>
-              <div className="flex items-center gap-4">
-                <Skeleton className="h-4 w-16" />
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-4 w-12" />
+              <div className="p-6">
+                <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                  <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1 overflow-hidden text-ellipsis mr-auto">
+                    <Skeleton className="h-5 w-28" />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:justify-end">
+                    <Skeleton className="h-5 w-20" />
+                    <Skeleton className="h-5 w-24" />
+                    <Skeleton className="h-5 w-16" />
+                  </div>
+                </div>
               </div>
             </div>
           ))}
         </div>
       ) : agents.length === 0 ? null : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2">
           {agents.map((agent) => {
             const isCopied = copiedAgentId === agent.id;
 
             return (
               <div
                 key={agent.id}
-                className="bg-white shadow-sm rounded-xl border border-gray-200 transition-all duration-150 hover:border-gray-300"
+                className="bg-white shadow-sm rounded-xl border border-gray-200"
               >
                 <div className="p-6">
                   <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                     <Link
                       href={`/agents/${agent.id}`}
-                      className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-600 text-white ring-1 ring-gray-200"
+                      className="flex h-12 w-12 items-center justify-center overflow-hidden ring-1 ring-gray-200 rounded-full bg-blue-600 text-white shrink-0"
                     >
                       <BrandMark className="h-6 w-7 text-white" />
                     </Link>
@@ -141,7 +145,7 @@ export function OverviewView() {
                     <div className="min-w-0 flex-1 overflow-hidden text-ellipsis mr-auto">
                       <Link
                         href={`/agents/${agent.id}`}
-                        className="text-lg font-bold text-gray-900 transition-colors hover:text-blue-600"
+                        className="text-lg font-bold text-gray-900"
                       >
                         {agent.name}
                       </Link>

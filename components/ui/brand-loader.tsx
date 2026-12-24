@@ -71,8 +71,10 @@ export function CadenceLogo({ className = 'h-8 w-auto' }: { className?: string }
       : 'cadence-eye-blink-single';
 
   const bodyGradId = `cadence-body-${uid}`;
+  const bodyHighlightId = `cadence-body-hi-${uid}`;
   const tuftGradId = `cadence-tuft-${uid}`;
   const pawGradId = `cadence-paw-${uid}`;
+  const pawHighlightId = `cadence-paw-hi-${uid}`;
   const eyeGradId = `cadence-eye-${uid}`;
 
   return (
@@ -87,64 +89,89 @@ export function CadenceLogo({ className = 'h-8 w-auto' }: { className?: string }
       xmlns="http://www.w3.org/2000/svg"
     >
       <defs>
-        <radialGradient id={bodyGradId} cx="38%" cy="28%" r="72%">
-          <stop offset="0%" stopColor="#1f8bff" />
-          <stop offset="42%" stopColor="#0055ff" />
-          <stop offset="82%" stopColor="#0035e6" />
-          <stop offset="100%" stopColor="#001fb8" />
+        <radialGradient id={bodyGradId} cx="34%" cy="24%" r="76%">
+          <stop offset="0%" stopColor="#35a2ff" />
+          <stop offset="32%" stopColor="#0a6bff" />
+          <stop offset="72%" stopColor="#0040f2" />
+          <stop offset="100%" stopColor="#001eb0" />
         </radialGradient>
 
-        <linearGradient id={tuftGradId} x1="400" y1="330" x2="585" y2="500" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#2a96ff" />
-          <stop offset="55%" stopColor="#0055ff" />
-          <stop offset="100%" stopColor="#002bd4" />
-        </linearGradient>
+        <radialGradient id={bodyHighlightId} cx="30%" cy="22%" r="48%">
+          <stop offset="0%" stopColor="#8fd1ff" stopOpacity="0.65" />
+          <stop offset="60%" stopColor="#35a2ff" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#0055ff" stopOpacity="0" />
+        </radialGradient>
 
-        <radialGradient id={pawGradId} cx="38%" cy="30%" r="70%">
-          <stop offset="0%" stopColor="#2b95ff" />
-          <stop offset="55%" stopColor="#0052ff" />
-          <stop offset="100%" stopColor="#0025c4" />
+        <radialGradient id={tuftGradId} cx="34%" cy="24%" r="75%">
+          <stop offset="0%" stopColor="#46adff" />
+          <stop offset="45%" stopColor="#0a6cff" />
+          <stop offset="85%" stopColor="#003be8" />
+          <stop offset="100%" stopColor="#001cb2" />
+        </radialGradient>
+
+        <radialGradient id={pawGradId} cx="34%" cy="26%" r="72%">
+          <stop offset="0%" stopColor="#44aaff" />
+          <stop offset="45%" stopColor="#0564ff" />
+          <stop offset="85%" stopColor="#0035e0" />
+          <stop offset="100%" stopColor="#001aa6" />
+        </radialGradient>
+
+        <radialGradient id={pawHighlightId} cx="32%" cy="28%" r="40%">
+          <stop offset="0%" stopColor="#b5e4ff" stopOpacity="0.85" />
+          <stop offset="100%" stopColor="#44aaff" stopOpacity="0" />
         </radialGradient>
 
         <linearGradient id={eyeGradId} x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="80%" stopColor="#f1f5ff" />
-          <stop offset="100%" stopColor="#dce7ff" />
+          <stop offset="78%" stopColor="#f2f6ff" />
+          <stop offset="100%" stopColor="#d9e5ff" />
         </linearGradient>
       </defs>
 
       {/* Mascot Dome Head */}
       <path
-        d="M210 688 C210 520 302 424 410 424 C518 424 602 518 602 688 Z"
+        d="M214 686 C214 516 298 424 406 424 C514 424 596 514 596 686 Z"
         fill={`url(#${bodyGradId})`}
       />
-
-      {/* Top Hair Swoop / Tuft */}
+      {/* Glossy Dome Specular Highlight */}
       <path
-        d="M402 406 C386 356 424 326 474 334 C544 346 614 398 596 462 C584 494 550 502 516 490 C486 480 462 454 446 436 C426 428 410 420 402 406 Z"
+        d="M226 610 C238 486 312 432 404 432 C474 432 528 468 558 532 C498 492 418 486 346 516 C288 540 248 576 226 610 Z"
+        fill={`url(#${bodyHighlightId})`}
+      />
+
+      {/* Soft Cast Shadow Under Top Swoop */}
+      <path
+        d="M406 426 C442 446 492 478 554 494 C570 498 584 486 586 472 C550 486 492 466 438 430 Z"
+        fill="#00168a"
+        fillOpacity="0.28"
+      />
+
+      {/* Top Hair Swoop / Double-Lobed Tuft */}
+      <path
+        d="M398 400 C382 352 422 324 474 334 C534 344 598 386 602 436 C604 464 584 492 550 494 C522 496 496 478 478 458 C488 454 504 446 512 436 C486 444 454 442 432 428 C414 418 403 410 398 400 Z"
         fill={`url(#${tuftGradId})`}
       />
+      {/* Glossy Highlight on Top Tuft */}
       <path
-        d="M472 440 C496 424 528 422 552 436"
-        stroke="#0024b0"
-        strokeOpacity="0.28"
-        strokeWidth="12"
-        strokeLinecap="round"
-        fill="none"
+        d="M414 374 C422 346 452 338 492 346 C526 354 556 372 572 394 C538 378 498 372 456 376 C438 378 424 378 414 374 Z"
+        fill="#8cd0ff"
+        fillOpacity="0.32"
       />
 
-      {/* Left Peeking Hand (3 rounded fingers) */}
+      {/* Left Peeking Hand (3 overlapping glossy fingers) */}
       <g>
-        <ellipse cx="188" cy="656" rx="34" ry="34" fill={`url(#${pawGradId})`} />
+        <ellipse cx="282" cy="656" rx="34" ry="34" fill={`url(#${pawGradId})`} />
         <ellipse cx="236" cy="648" rx="37" ry="39" fill={`url(#${pawGradId})`} />
-        <ellipse cx="284" cy="654" rx="35" ry="36" fill={`url(#${pawGradId})`} />
+        <ellipse cx="190" cy="657" rx="33" ry="33" fill={`url(#${pawGradId})`} />
+        <ellipse cx="182" cy="648" rx="11" ry="9" fill={`url(#${pawHighlightId})`} />
       </g>
 
-      {/* Right Peeking Hand (3 rounded fingers) */}
+      {/* Right Peeking Hand (3 overlapping glossy fingers) */}
       <g>
-        <ellipse cx="526" cy="654" rx="35" ry="36" fill={`url(#${pawGradId})`} />
-        <ellipse cx="574" cy="648" rx="37" ry="39" fill={`url(#${pawGradId})`} />
-        <ellipse cx="622" cy="656" rx="34" ry="34" fill={`url(#${pawGradId})`} />
+        <ellipse cx="526" cy="656" rx="34" ry="34" fill={`url(#${pawGradId})`} />
+        <ellipse cx="572" cy="648" rx="37" ry="39" fill={`url(#${pawGradId})`} />
+        <ellipse cx="618" cy="657" rx="33" ry="33" fill={`url(#${pawGradId})`} />
+        <ellipse cx="612" cy="648" rx="10" ry="8" fill={`url(#${pawHighlightId})`} />
       </g>
 
       {/* Animated Eyes */}
@@ -185,13 +212,13 @@ export function CadenceLogo({ className = 'h-8 w-auto' }: { className?: string }
 
       {/* Wordmark */}
       <text
-        x="658"
-        y="626"
-        fill="#0b0f17"
+        x="662"
+        y="624"
+        fill="#090d16"
         fontFamily="system-ui, -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif"
-        fontSize="218"
+        fontSize="212"
         fontWeight="800"
-        letterSpacing="-7"
+        letterSpacing="-8"
       >
         Cadence
       </text>
