@@ -81,7 +81,7 @@ export function OverviewView() {
 
   return (
     <>
-      <div className="space-y-7 pb-16">
+      <div className="mx-auto max-w-6xl space-y-7 pb-16">
       {/* Header Row — Exact layout, font sizes, and colors from reference */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-3">

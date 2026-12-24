@@ -14,6 +14,7 @@ import {
 import {
   PiBookOpenTextDuotone,
   PiChatCenteredTextFill,
+  PiChatCircleDotsDuotone,
   PiChatTextFill,
   PiCpuDuotone,
   PiCreditCardDuotone,
@@ -38,6 +39,7 @@ type HubNavItem =
 const HUB_NAV_ITEMS: HubNavItem[] = [
   { type: 'link', href: '/dashboard', label: 'Chatbots', icon: PiCpuDuotone },
   { type: 'link', href: '/agents', label: 'Agents', icon: PiRobotDuotone },
+  { type: 'link', href: '/chat-bubble', label: 'Chat Bubbles', icon: PiChatCircleDotsDuotone },
   { type: 'link', href: '/pricing', label: 'Billing', icon: PiCreditCardDuotone },
   { type: 'link', href: '/analytics', label: 'Plans', icon: PiScrollDuotone },
   { type: 'link', href: '/profile', label: 'Profile', icon: PiUserCircleDuotone },
