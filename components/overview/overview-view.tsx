@@ -111,12 +111,12 @@ export function OverviewView() {
                 <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                   <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
                   <div className="min-w-0 flex-1 overflow-hidden text-ellipsis mr-auto">
-                    <Skeleton className="h-5 w-28" />
+                    <Skeleton className="h-7 w-28" />
                   </div>
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:justify-end">
-                    <Skeleton className="h-5 w-20" />
-                    <Skeleton className="h-5 w-24" />
-                    <Skeleton className="h-5 w-16" />
+                    <Skeleton className="h-6 w-20" />
+                    <Skeleton className="h-6 w-24" />
+                    <Skeleton className="h-6 w-16" />
                   </div>
                 </div>
               </div>
