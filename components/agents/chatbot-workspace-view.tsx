@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { WIDGET_SCRIPT_ORIGIN } from '@/lib/widget-origins';
 import {
   Archive,
   ArrowLeft,
@@ -262,7 +263,7 @@ function getLeadAvatarInitials(name?: string): string {
   return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase() || 'V';
 }
 
-const INSTALL_ORIGIN = 'https://cadence-seven-lime.vercel.app';
+const INSTALL_ORIGIN = WIDGET_SCRIPT_ORIGIN;
 
 export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const router = useRouter();
@@ -2419,7 +2420,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
         {/* Desktop Scoped Left Sidebar */}
         <aside
           id="sideNavigation"
-          className="fixed inset-y-16 left-0 z-30 hidden border-r border-gray-200 bg-white lg:flex lg:w-[240px] xl:w-[288px]"
+          className="fixed top-16 bottom-0 left-0 z-30 hidden border-r border-gray-200 bg-white lg:flex lg:w-[240px] xl:w-[288px]"
         >
           <div className="h-full w-full overflow-hidden">
             {SidebarNav}

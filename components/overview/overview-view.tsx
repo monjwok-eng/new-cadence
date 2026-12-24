@@ -12,15 +12,14 @@ import { useApp } from '@/components/providers/app-provider';
 import { BrandMark } from '@/components/ui/brand-loader';
 import { FloatingChatbotLauncher } from '@/components/embed/floating-chatbot-launcher';
 import { Skeleton } from '@/components/ui/skeleton';
+import { WIDGET_SCRIPT_ORIGIN } from '@/lib/widget-origins';
 
 export function OverviewView() {
   const router = useRouter();
   const { isLoading, agents, pushToast } = useApp();
   const [copiedAgentId, setCopiedAgentId] = useState<string | null>(null);
 
-  const origin =
-    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
-    'https://cadence-seven-lime.vercel.app';
+  const origin = WIDGET_SCRIPT_ORIGIN;
 
   const featuredAgent = useMemo(
     () => agents.find((a) => a.status === 'Active') || agents[0] || null,

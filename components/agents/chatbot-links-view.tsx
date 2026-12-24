@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -60,198 +60,6 @@ function classifySourceCategory(src: KnowledgeSource): string {
     return 'Document';
   }
   return 'Text';
-}
-
-const DEFAULT_DEMO_LINKS: KnowledgeSource[] = [
-  {
-    id: 'link-youtube-1',
-    workspaceId: 'default',
-    workspaceOwnerId: 'default',
-    memberUids: [],
-    createdBy: 'user',
-    agentId: 'all',
-    sourceType: 'website',
-    sourceName: 'https://youtu.be/MGsjF9-bqOs?si=eUexuUhAfGPGWmVw',
-    sourceUrl: 'https://youtu.be/MGsjF9-bqOs?si=eUexuUhAfGPGWmVw',
-    processingStatus: 'ready',
-    fileSizeBytes: 20582,
-    addedAt: '10 hours ago',
-    updatedAt: '10 hours ago',
-    content: 'YouTube Video Transcript: Complete walkthrough of AI voice agents, integration guidelines, prompt engineering, and conversational lead capture strategies.\n\nVideo Title: Build & Deploy Autonomous Voice Chatbots\nChannel: Cadence AI Official\nChapters:\n- 00:00 Introduction\n- 02:15 Firecrawl Scraping\n- 05:40 Sub-500ms Voice Synthesis\n- 12:30 Multi-agent routing',
-  },
-  {
-    id: 'link-cadence-dashboard',
-    workspaceId: 'default',
-    workspaceOwnerId: 'default',
-    memberUids: [],
-    createdBy: 'user',
-    agentId: 'all',
-    sourceType: 'website',
-    sourceName: 'https://cadence-seven-lime.vercel.app/dashboard',
-    sourceUrl: 'https://cadence-seven-lime.vercel.app/dashboard',
-    processingStatus: 'ready',
-    fileSizeBytes: 247,
-    addedAt: '11 hours ago',
-    updatedAt: '11 hours ago',
-    content: 'Dashboard overview for AI agent management, live call logs, sentiment analysis, and conversational performance analytics.',
-  },
-  {
-    id: 'link-cadence-forgot-password',
-    workspaceId: 'default',
-    workspaceOwnerId: 'default',
-    memberUids: [],
-    createdBy: 'user',
-    agentId: 'all',
-    sourceType: 'website',
-    sourceName: 'https://cadence-seven-lime.vercel.app/forgot-password',
-    sourceUrl: 'https://cadence-seven-lime.vercel.app/forgot-password',
-    processingStatus: 'ready',
-    fileSizeBytes: 274,
-    addedAt: '11 hours ago',
-    updatedAt: '11 hours ago',
-    content: 'Password recovery documentation and security reset procedures for workspace team members.',
-  },
-  {
-    id: 'link-cadence-settings',
-    workspaceId: 'default',
-    workspaceOwnerId: 'default',
-    memberUids: [],
-    createdBy: 'user',
-    agentId: 'all',
-    sourceType: 'website',
-    sourceName: 'https://cadence-seven-lime.vercel.app/settings',
-    sourceUrl: 'https://cadence-seven-lime.vercel.app/settings',
-    processingStatus: 'ready',
-    fileSizeBytes: 247,
-    addedAt: '11 hours ago',
-    updatedAt: '11 hours ago',
-    content: 'Agent settings, widget theme configuration, voice selection, latency settings, and fallback webhook URLs.',
-  },
-  {
-    id: 'link-cadence-voice-test',
-    workspaceId: 'default',
-    workspaceOwnerId: 'default',
-    memberUids: [],
-    createdBy: 'user',
-    agentId: 'all',
-    sourceType: 'website',
-    sourceName: 'https://cadence-seven-lime.vercel.app/voice-test',
-    sourceUrl: 'https://cadence-seven-lime.vercel.app/voice-test',
-    processingStatus: 'ready',
-    fileSizeBytes: 247,
-    addedAt: '11 hours ago',
-    updatedAt: '11 hours ago',
-    content: 'Voice testing sandbox documentation and simulated customer audio playground instructions.',
-  },
-  {
-    id: 'link-cadence-analytics',
-    workspaceId: 'default',
-    workspaceOwnerId: 'default',
-    memberUids: [],
-    createdBy: 'user',
-    agentId: 'all',
-    sourceType: 'website',
-    sourceName: 'https://cadence-seven-lime.vercel.app/analytics',
-    sourceUrl: 'https://cadence-seven-lime.vercel.app/analytics',
-    processingStatus: 'ready',
-    fileSizeBytes: 247,
-    addedAt: '11 hours ago',
-    updatedAt: '11 hours ago',
-    content: 'Call analytics, duration metrics, sentiment distribution, and conversion rates across chatbots.',
-  },
-  {
-    id: 'link-cadence-leads',
-    workspaceId: 'default',
-    workspaceOwnerId: 'default',
-    memberUids: [],
-    createdBy: 'user',
-    agentId: 'all',
-    sourceType: 'website',
-    sourceName: 'https://cadence-seven-lime.vercel.app/leads',
-    sourceUrl: 'https://cadence-seven-lime.vercel.app/leads',
-    processingStatus: 'ready',
-    fileSizeBytes: 247,
-    addedAt: '11 hours ago',
-    updatedAt: '11 hours ago',
-    content: 'Lead capture forms, qualification rubrics, phone number collection, and CRM sync integration guide.',
-  },
-  {
-    id: 'link-cadence-agents',
-    workspaceId: 'default',
-    workspaceOwnerId: 'default',
-    memberUids: [],
-    createdBy: 'user',
-    agentId: 'all',
-    sourceType: 'website',
-    sourceName: 'https://cadence-seven-lime.vercel.app/agents',
-    sourceUrl: 'https://cadence-seven-lime.vercel.app/agents',
-    processingStatus: 'ready',
-    fileSizeBytes: 247,
-    addedAt: '11 hours ago',
-    updatedAt: '11 hours ago',
-    content: 'Multi-agent orchestration, department routing, personality traits, and custom system prompt blueprints.',
-  },
-  {
-    id: 'link-cadence-signup',
-    workspaceId: 'default',
-    workspaceOwnerId: 'default',
-    memberUids: [],
-    createdBy: 'user',
-    agentId: 'all',
-    sourceType: 'website',
-    sourceName: 'https://cadence-seven-lime.vercel.app/signup',
-    sourceUrl: 'https://cadence-seven-lime.vercel.app/signup',
-    processingStatus: 'ready',
-    fileSizeBytes: 350,
-    addedAt: '11 hours ago',
-    updatedAt: '11 hours ago',
-    content: 'Account registration, onboarding steps, and trial plan activation details.',
-  },
-  {
-    id: 'link-cadence-login',
-    workspaceId: 'default',
-    workspaceOwnerId: 'default',
-    memberUids: [],
-    createdBy: 'user',
-    agentId: 'all',
-    sourceType: 'website',
-    sourceName: 'https://cadence-seven-lime.vercel.app/login',
-    sourceUrl: 'https://cadence-seven-lime.vercel.app/login',
-    processingStatus: 'ready',
-    fileSizeBytes: 247,
-    addedAt: '11 hours ago',
-    updatedAt: '11 hours ago',
-    content: 'User authentication, magic link sign-in, and multi-factor security verification.',
-  },
-  {
-    id: 'link-cadence-home',
-    workspaceId: 'default',
-    workspaceOwnerId: 'default',
-    memberUids: [],
-    createdBy: 'user',
-    agentId: 'all',
-    sourceType: 'website',
-    sourceName: 'https://cadence-seven-lime.vercel.app/',
-    sourceUrl: 'https://cadence-seven-lime.vercel.app/',
-    processingStatus: 'ready',
-    fileSizeBytes: 6010,
-    addedAt: '11 hours ago',
-    updatedAt: '11 hours ago',
-    content: 'Home landing page featuring instant AI voice agents, sub-500ms latency, conversational widgets, and custom knowledge base indexing.',
-  },
-];
-
-const DEMO_LINK_IDS = new Set(DEFAULT_DEMO_LINKS.map((item) => item.id));
-const DELETED_LINKS_EVENT = 'voxagent-deleted-links-change';
-
-function subscribeDeletedLinks(callback: () => void) {
-  if (typeof window === 'undefined') return () => {};
-  window.addEventListener('storage', callback);
-  window.addEventListener(DELETED_LINKS_EVENT, callback);
-  return () => {
-    window.removeEventListener('storage', callback);
-    window.removeEventListener(DELETED_LINKS_EVENT, callback);
-  };
 }
 
 export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
@@ -326,57 +134,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const deletedStorageKey = `voxagent:links-deleted:${activeWorkspace?.id || 'default'}:${agent.id}`;
-  const deletedSnapshotRaw = useSyncExternalStore(
-    subscribeDeletedLinks,
-    () => {
-      if (typeof window === 'undefined') return '{}';
-      try {
-        return window.localStorage.getItem(deletedStorageKey) || '{}';
-      } catch {
-        return '{}';
-      }
-    },
-    () => '{}'
-  );
-
-  const { dismissedDemoIds, clearedDemoFallback } = useMemo(() => {
-    try {
-      const parsed = JSON.parse(deletedSnapshotRaw) as {
-        dismissedDemoIds?: string[];
-        clearedDemoFallback?: boolean;
-      };
-      return {
-        dismissedDemoIds: Array.isArray(parsed.dismissedDemoIds)
-          ? parsed.dismissedDemoIds
-          : [],
-        clearedDemoFallback: Boolean(parsed.clearedDemoFallback),
-      };
-    } catch {
-      return { dismissedDemoIds: [] as string[], clearedDemoFallback: false };
-    }
-  }, [deletedSnapshotRaw]);
-
-  const persistDeletedState = useCallback(
-    (nextDismissedIds: string[], nextCleared: boolean) => {
-      if (typeof window === 'undefined') return;
-      try {
-        window.localStorage.setItem(
-          deletedStorageKey,
-          JSON.stringify({
-            dismissedDemoIds: nextDismissedIds,
-            clearedDemoFallback: nextCleared,
-          })
-        );
-        window.dispatchEvent(new Event(DELETED_LINKS_EVENT));
-      } catch {
-        // Ignore storage quota errors
-      }
-    },
-    [deletedStorageKey]
-  );
-
-  const realWebsiteLinks = useMemo(
+  const websiteLinks = useMemo(
     () =>
       knowledgeSources.filter(
         (src) =>
@@ -385,16 +143,6 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
       ),
     [knowledgeSources, agent.id]
   );
-
-  const websiteLinks = useMemo(() => {
-    if (realWebsiteLinks.length > 0) return realWebsiteLinks;
-    if (clearedDemoFallback) return [];
-    const dismissedSet = new Set(dismissedDemoIds);
-    return DEFAULT_DEMO_LINKS.filter((item) => !dismissedSet.has(item.id)).map((item) => ({
-      ...item,
-      agentId: agent.id,
-    }));
-  }, [realWebsiteLinks, clearedDemoFallback, dismissedDemoIds, agent.id]);
 
   const totalPagesUsed = useMemo(
     () =>
@@ -841,46 +589,9 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
 
     setDeleting(true);
     try {
-      const demoItemsToDismiss: string[] = [];
-      const realItemsToDelete: KnowledgeSource[] = [];
-
-      for (const item of itemsToDelete) {
-        if (DEMO_LINK_IDS.has(item.id) || item.workspaceId === 'default') {
-          demoItemsToDismiss.push(item.id);
-        } else {
-          realItemsToDelete.push(item);
-        }
-      }
-
-      if (realItemsToDelete.length > 0) {
-        await Promise.all(
-          realItemsToDelete.map((item) => deleteKnowledgeSource(item))
-        );
-      }
-
-      let nextDismissed = dismissedDemoIds;
-      let nextCleared = clearedDemoFallback;
-
-      if (demoItemsToDismiss.length > 0) {
-        nextDismissed = Array.from(
-          new Set([...dismissedDemoIds, ...demoItemsToDismiss])
-        );
-        const allDemoRemoved = DEFAULT_DEMO_LINKS.every((d) =>
-          nextDismissed.includes(d.id)
-        );
-        if (allDemoRemoved) {
-          nextCleared = true;
-        }
-        persistDeletedState(nextDismissed, nextCleared);
-      }
-
-      if (
-        realItemsToDelete.length > 0 &&
-        realItemsToDelete.length >= realWebsiteLinks.length
-      ) {
-        nextCleared = true;
-        persistDeletedState(nextDismissed, true);
-      }
+      await Promise.all(
+        itemsToDelete.map((item) => deleteKnowledgeSource(item))
+      );
 
       const deletedIds = new Set(itemsToDelete.map((item) => item.id));
       setSelectedIds((prev) => prev.filter((id) => !deletedIds.has(id)));

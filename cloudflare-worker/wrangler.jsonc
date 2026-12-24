@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cadence-widget",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-23",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "APP_ORIGIN": "https://cadence-seven-lime.vercel.app"
+  }
+}

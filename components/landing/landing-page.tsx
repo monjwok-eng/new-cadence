@@ -14,6 +14,7 @@ import { DirectIntegrationsSection } from '@/components/landing/direct-integrati
 import { AgentLoopSection } from '@/components/landing/agent-loop-section';
 import { BottomCtaSection } from '@/components/landing/bottom-cta-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
+import { WIDGET_SCRIPT_ORIGIN } from '@/lib/widget-origins';
 
 export function LandingPage() {
   const router = useRouter();
@@ -91,7 +92,7 @@ export function LandingPage() {
         <CookieConsentBanner />
 
         <script
-          src="https://cadence-seven-lime.vercel.app/widget/agent_1797864574075_q80r1lsh.js"
+          src={`${WIDGET_SCRIPT_ORIGIN}/widget/agent_1797864574075_q80r1lsh.js`}
           async
         />
 

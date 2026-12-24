@@ -13,6 +13,7 @@ import { useApp } from '@/components/providers/app-provider';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VoiceAgent } from '@/lib/types';
+import { APP_ORIGIN, WIDGET_SCRIPT_ORIGIN } from '@/lib/widget-origins';
 
 type EmbedFormat = 'html' | 'nextjs' | 'react';
 
@@ -215,8 +216,6 @@ export function EmbedView({
   );
 }
 
-const INSTALL_ORIGIN = 'https://cadence-seven-lime.vercel.app';
-
 function EmbedEditor({
   selectedAgent,
   tutorialOpen,
@@ -230,24 +229,25 @@ function EmbedEditor({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [embedFormat, setEmbedFormat] = useState<EmbedFormat>('html');
   const [activePlatform, setActivePlatform] = useState<PlatformKey>('general');
-  const origin = INSTALL_ORIGIN;
+  const scriptOrigin = WIDGET_SCRIPT_ORIGIN;
+  const appOrigin = APP_ORIGIN;
 
   const id = selectedAgent.id || 'your_chatbot_id';
 
-  const universalJsEmbedCode = `<script src="${origin}/widget/${id}.js" async></script>`;
+  const universalJsEmbedCode = `<script src="${scriptOrigin}/widget/${id}.js" async></script>`;
 
   const jsEmbedCode = universalJsEmbedCode;
 
-  const htmlIframeEmbedCode = `<iframe\n  src="${origin}/embed/widget/${id}"\n  width="400"\n  height="600"\n  frameborder="0"\n  allow="microphone; autoplay; clipboard-write"\n  referrerpolicy="strict-origin">\n</iframe>`;
+  const htmlIframeEmbedCode = `<iframe\n  src="${appOrigin}/embed/widget/${id}"\n  width="400"\n  height="600"\n  frameborder="0"\n  allow="microphone; autoplay; clipboard-write"\n  referrerpolicy="strict-origin">\n</iframe>`;
 
-  const jsxIframeEmbedCode = `<iframe\n  src="${origin}/embed/widget/${id}"\n  width={400}\n  height={600}\n  style={{ border: 'none' }}\n  allow="microphone; autoplay; clipboard-write"\n  referrerPolicy="strict-origin"\n/>`;
+  const jsxIframeEmbedCode = `<iframe\n  src="${appOrigin}/embed/widget/${id}"\n  width={400}\n  height={600}\n  style={{ border: 'none' }}\n  allow="microphone; autoplay; clipboard-write"\n  referrerPolicy="strict-origin"\n/>`;
 
   const iframeEmbedCode =
     embedFormat === 'html' ? htmlIframeEmbedCode : jsxIframeEmbedCode;
 
-  const htmlInlineEmbedCode = `<!-- Add container(s) where you want the chat -->\n<div class="cadence-chat-widget" data-chatbot-id="${id}" style="width: 100%; height: 600px;"></div>\n\n<!-- Include the universal script with ?hideBubble=true -->\n<script src="${origin}/widget/${id}.js?hideBubble=true" async></script>`;
+  const htmlInlineEmbedCode = `<!-- Add container(s) where you want the chat -->\n<div class="cadence-chat-widget" data-chatbot-id="${id}" style="width: 100%; height: 600px;"></div>\n\n<!-- Include the universal script with ?hideBubble=true -->\n<script src="${scriptOrigin}/widget/${id}.js?hideBubble=true" async></script>`;
 
-  const jsxInlineEmbedCode = `{/* Add container(s) where you want the chat */}\n<div\n  className="cadence-chat-widget"\n  data-chatbot-id="${id}"\n  style={{ width: '100%', height: '600px' }}\n/>\n\n{/* Include the universal script with ?hideBubble=true */}\n<script src="${origin}/widget/${id}.js?hideBubble=true" async></script>`;
+  const jsxInlineEmbedCode = `{/* Add container(s) where you want the chat */}\n<div\n  className="cadence-chat-widget"\n  data-chatbot-id="${id}"\n  style={{ width: '100%', height: '600px' }}\n/>\n\n{/* Include the universal script with ?hideBubble=true */}\n<script src="${scriptOrigin}/widget/${id}.js?hideBubble=true" async></script>`;
 
   const inlineEmbedCode =
     embedFormat === 'html' ? htmlInlineEmbedCode : jsxInlineEmbedCode;
