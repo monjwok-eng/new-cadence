@@ -149,7 +149,7 @@ function WebsitePreview({ design }: { design: BubbleDesign }) {
   );
 }
 
-export function ChatBubblePage() {
+export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [category, setCategory] = useState<CategoryFilter>('All designs');
   const [sortOrder, setSortOrder] = useState<SortOrder>('featured');
@@ -168,17 +168,23 @@ export function ChatBubblePage() {
         : filteredDesigns;
 
   return (
-    <div className="min-h-screen bg-[#fafafa] text-[#22212b]">
-      <LandingNavbar
-        isScrolled={false}
-        mobileMenuOpen={mobileMenuOpen}
-        onOpenMobileMenu={() => setMobileMenuOpen(true)}
-        onCloseMobileMenu={() => setMobileMenuOpen(false)}
-      />
+    <div className={embedded ? 'bg-white text-[#22212b]' : 'min-h-screen bg-[#fafafa] text-[#22212b]'}>
+      {!embedded && (
+        <LandingNavbar
+          isScrolled={false}
+          mobileMenuOpen={mobileMenuOpen}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onCloseMobileMenu={() => setMobileMenuOpen(false)}
+        />
+      )}
 
       <main
         id="chat-bubble-designs"
-        className="mx-auto min-h-[calc(100vh-62px)] max-w-7xl px-5 py-9 sm:px-8 sm:py-14"
+        className={
+          embedded
+            ? 'mx-auto max-w-[83rem] pb-16'
+            : 'mx-auto min-h-[calc(100vh-62px)] max-w-7xl px-5 py-9 sm:px-8 sm:py-14'
+        }
       >
         <div className="flex flex-col gap-6 border-b border-[#e6e3df] pb-7 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -342,7 +348,7 @@ export function ChatBubblePage() {
           })}
         </div>
       </main>
-      <CookieConsentBanner />
+      {!embedded && <CookieConsentBanner />}
     </div>
   );
 }
