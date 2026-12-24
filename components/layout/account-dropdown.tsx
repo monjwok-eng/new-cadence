@@ -7,6 +7,7 @@ import { ChevronDown, LogOut, UserCircle2 } from 'lucide-react';
 import {
   PiBookOpenTextDuotone,
   PiChatCenteredTextFill,
+  PiChatCircleDotsDuotone,
   PiChatTextFill,
   PiCpuDuotone,
   PiCreditCardDuotone,
@@ -117,6 +118,24 @@ export function AccountDropdown({
                   }`}
                 />
                 Agents
+              </Link>
+              <Link
+                href="/dashboard/chat-bubbles"
+                onClick={() => setOpen(false)}
+                aria-current={isRouteActive('/dashboard/chat-bubbles') ? 'page' : undefined}
+                className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                  isRouteActive('/dashboard/chat-bubbles')
+                    ? 'bg-blue-50 text-blue-600'
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                <PiChatCircleDotsDuotone
+                  aria-hidden={true}
+                  className={`h-5 w-5 shrink-0 ${
+                    isRouteActive('/dashboard/chat-bubbles') ? 'text-blue-600' : 'text-gray-500'
+                  }`}
+                />
+                Chat Bubbles
               </Link>
               <Link
                 href="/pricing"
