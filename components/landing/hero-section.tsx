@@ -282,7 +282,7 @@ export function HeroSection() {
           {/* Hero Copy Column */}
           <div className="relative z-10 mx-auto flex flex-col items-center px-5 text-center sm:px-8 lg:mx-0 lg:items-start lg:self-center lg:px-0 lg:py-12 lg:text-left xl:py-16">
             {/* Hero Headline */}
-            <h1 className="max-w-[350px] font-display text-[2.25rem] font-bold leading-[1.15] tracking-[-0.028em] text-[#1b1b1b] sm:max-w-[560px] sm:text-[3rem] sm:leading-[1.1] lg:max-w-[540px] lg:text-[3.15rem] lg:leading-[1.07] xl:text-[3.55rem] xl:leading-[1.06]">
+            <h1 className="max-w-[350px] font-display text-[2.25rem] font-bold leading-[1.13] tracking-[-0.03em] text-[#1b1b20] sm:max-w-[560px] sm:text-[3rem] sm:leading-[1.1] lg:max-w-[540px] lg:text-[3.15rem] lg:leading-[1.07] xl:text-[3.55rem] xl:leading-[1.06]">
               <span className="kF4GgG_word" style={{ animationDelay: '0.06s' }}>
                 AI
               </span>{' '}
@@ -317,7 +317,7 @@ export function HeroSection() {
 
             {/* Hero Subheading */}
             <p
-              className="kF4GgG_rowBlur mt-5 max-w-[345px] text-[1.0625rem] font-normal leading-[1.55] tracking-[-0.01em] text-[#27272a] sm:mt-6 sm:max-w-[540px] sm:text-[1.2rem] sm:leading-[1.48] lg:max-w-[490px] lg:text-[1.125rem] xl:text-[1.2rem]"
+              className="kF4GgG_rowBlur mt-5 max-w-[355px] text-[1.125rem] font-normal leading-[1.48] tracking-[-0.01em] text-[#27272a] sm:mt-6 sm:max-w-[540px] sm:text-[1.2rem] sm:leading-[1.48] lg:max-w-[490px] lg:text-[1.125rem] xl:text-[1.2rem]"
               style={{ animationDelay: '0.16s' }}
             >
               Train it on your website. Deploy it in minutes. AI Agent answers
@@ -331,13 +331,13 @@ export function HeroSection() {
             >
               <Link
                 href="/signup"
-                className="inline-flex h-[56px] w-full max-w-[390px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] bg-[#ef0006] px-8 text-[17px] font-semibold tracking-[-0.01em] text-white shadow-[0_4px_14px_rgba(239,0,6,0.22)] transition-colors duration-150 ease-out hover:bg-[#d40005] focus-visible:outline-2 focus-visible:outline-[#ef0006] focus-visible:outline-offset-2 active:bg-[#b80004] sm:w-auto sm:min-w-[260px]"
+                className="inline-flex h-[54px] w-full max-w-[390px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] bg-[#ef0006] px-8 text-[17px] font-semibold tracking-[-0.01em] text-white shadow-[0_4px_14px_rgba(239,0,6,0.22)] transition-colors duration-150 ease-out hover:bg-[#d40005] focus-visible:outline-2 focus-visible:outline-[#ef0006] focus-visible:outline-offset-2 active:bg-[#b80004] sm:w-auto sm:min-w-[260px]"
               >
                 Start free trial
               </Link>
 
               {/* Trial Assurances */}
-              <ul className="mt-6 flex flex-col items-center gap-3 text-[15.5px] font-normal text-[#27272a] sm:flex-row sm:gap-7 lg:justify-start">
+              <ul className="mt-6 flex flex-col items-center gap-2.5 text-[16px] font-normal text-[#27272a] sm:flex-row sm:gap-7 lg:justify-start">
                 <li className="inline-flex items-center gap-2.5">
                   <Check
                     className="h-[18px] w-[18px] shrink-0 text-[#1b1b1b]"
