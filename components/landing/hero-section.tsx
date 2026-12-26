@@ -277,12 +277,12 @@ export function HeroSection() {
   return (
     <section id="platform" className="w-full bg-white overflow-visible">
       <div className="mx-auto max-w-[1240px] lg:border-x border-border-subtle-v2 lg:border-b bg-white">
-        {/* Hero Layout */}
-        <div className="relative overflow-hidden bg-white pt-10 sm:pt-14 lg:pt-16">
-          {/* Centered Hero Copy Column */}
-          <div className="relative mx-auto flex flex-col items-center px-5 text-center sm:px-8 lg:px-20">
+        {/* Hero Layout: stacked on mobile/tablet, side-by-side on desktop */}
+        <div className="relative overflow-hidden bg-white pt-10 sm:pt-14 lg:grid lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-end lg:gap-8 lg:px-14 lg:pt-8 xl:gap-12 xl:px-16">
+          {/* Hero Copy Column */}
+          <div className="relative z-10 mx-auto flex flex-col items-center px-5 text-center sm:px-8 lg:mx-0 lg:items-start lg:self-center lg:px-0 lg:py-12 lg:text-left xl:py-16">
             {/* Hero Headline */}
-            <h1 className="max-w-[350px] font-display text-[2.25rem] font-bold leading-[1.15] tracking-[-0.028em] text-[#1b1b1b] sm:max-w-[560px] sm:text-[3rem] sm:leading-[1.1] lg:max-w-[780px] lg:text-[3.85rem] lg:leading-[1.06]">
+            <h1 className="max-w-[350px] font-display text-[2.25rem] font-bold leading-[1.15] tracking-[-0.028em] text-[#1b1b1b] sm:max-w-[560px] sm:text-[3rem] sm:leading-[1.1] lg:max-w-[540px] lg:text-[3.15rem] lg:leading-[1.07] xl:text-[3.55rem] xl:leading-[1.06]">
               <span className="kF4GgG_word" style={{ animationDelay: '0.06s' }}>
                 AI
               </span>{' '}
@@ -317,7 +317,7 @@ export function HeroSection() {
 
             {/* Hero Subheading */}
             <p
-              className="kF4GgG_rowBlur mt-5 max-w-[345px] text-[1.0625rem] font-normal leading-[1.55] tracking-[-0.01em] text-[#27272a] sm:mt-6 sm:max-w-[540px] sm:text-[1.25rem] sm:leading-[1.48] lg:max-w-[650px] lg:text-[1.3125rem]"
+              className="kF4GgG_rowBlur mt-5 max-w-[345px] text-[1.0625rem] font-normal leading-[1.55] tracking-[-0.01em] text-[#27272a] sm:mt-6 sm:max-w-[540px] sm:text-[1.2rem] sm:leading-[1.48] lg:max-w-[490px] lg:text-[1.125rem] xl:text-[1.2rem]"
               style={{ animationDelay: '0.16s' }}
             >
               Train it on your website. Deploy it in minutes. AI Agent answers
@@ -326,7 +326,7 @@ export function HeroSection() {
 
             {/* Primary CTA */}
             <div
-              className="kF4GgG_rowBlur mt-8 flex w-full flex-col items-center sm:mt-9"
+              className="kF4GgG_rowBlur mt-8 flex w-full flex-col items-center sm:mt-9 lg:items-start"
               style={{ animationDelay: '0.22s' }}
             >
               <Link
@@ -337,95 +337,160 @@ export function HeroSection() {
               </Link>
 
               {/* Trial Assurances */}
-              <ul className="mt-6 flex flex-col items-center gap-3 text-[15.5px] font-normal text-[#27272a] sm:mt-6 sm:flex-row sm:gap-8">
+              <ul className="mt-6 flex flex-col items-center gap-3 text-[15.5px] font-normal text-[#27272a] sm:flex-row sm:gap-7 lg:justify-start">
                 <li className="inline-flex items-center gap-2.5">
-                  <Check className="h-[18px] w-[18px] shrink-0 text-[#1b1b1b]" strokeWidth={2.5} aria-hidden="true" />
+                  <Check
+                    className="h-[18px] w-[18px] shrink-0 text-[#1b1b1b]"
+                    strokeWidth={2.5}
+                    aria-hidden="true"
+                  />
                   <span>Free 14-day trial</span>
                 </li>
                 <li className="inline-flex items-center gap-2.5">
-                  <Check className="h-[18px] w-[18px] shrink-0 text-[#1b1b1b]" strokeWidth={2.5} aria-hidden="true" />
+                  <Check
+                    className="h-[18px] w-[18px] shrink-0 text-[#1b1b1b]"
+                    strokeWidth={2.5}
+                    aria-hidden="true"
+                  />
                   <span>No credit card required</span>
                 </li>
               </ul>
             </div>
           </div>
 
-          {/* Hero Portrait & Live JWOKTA Chat Showcase */}
+          {/* Hero Portrait, Concentric Yellow Striped Arch & Positioned Chat Showcase */}
           <div
-            className="kF4GgG_rowBlur relative mx-auto mt-10 w-full max-w-[440px] px-4 pb-8 sm:mt-12 sm:max-w-[660px] sm:px-6 sm:pb-0 lg:mt-14 lg:max-w-[780px]"
+            className="kF4GgG_rowBlur @container relative mx-auto mt-10 w-full max-w-[460px] aspect-[1080/1015] select-none sm:mt-12 sm:max-w-[540px] lg:mx-0 lg:mt-4 lg:max-w-none lg:self-end"
             style={{ animationDelay: '0.28s' }}
           >
-            {/* Woman Portrait */}
-            <div className="relative mx-auto w-[68%] max-w-[260px] sm:w-[50%] sm:max-w-none lg:w-[48%]">
+            {/* Soft warm yellow backlight glow + concentric yellow-and-white striped arch */}
+            <svg
+              viewBox="0 0 1080 1015"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              aria-hidden="true"
+            >
+              <defs>
+                <radialGradient id="jwokta-hero-yellow-glow" cx="50%" cy="62%" r="54%">
+                  <stop offset="0%" stopColor="#FFE680" stopOpacity="0.52" />
+                  <stop offset="58%" stopColor="#FFEBA0" stopOpacity="0.34" />
+                  <stop offset="86%" stopColor="#FFF5CC" stopOpacity="0.16" />
+                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                </radialGradient>
+                <linearGradient id="jwokta-hero-stripe-fill" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#FCD866" />
+                  <stop offset="100%" stopColor="#FDE182" />
+                </linearGradient>
+              </defs>
+
+              {/* Soft ambient yellow halo */}
+              <rect x="0" y="0" width="1080" height="1015" fill="url(#jwokta-hero-yellow-glow)" />
+
+              {/* Concentric vertical-sided arch bands */}
+              {[408, 360, 312, 264, 216, 168, 120, 72].map((radius) => (
+                <path
+                  key={radius}
+                  d={`M ${540 - radius},1015 L ${540 - radius},580 A ${radius},${radius} 0 0 1 ${540 + radius},580 L ${540 + radius},1015`}
+                  fill="none"
+                  stroke="url(#jwokta-hero-stripe-fill)"
+                  strokeWidth="26"
+                />
+              ))}
+
+              {/* Subtle white crisp rings separating yellow arches */}
+              {[383, 335, 287, 239, 191, 143, 95].map((radius) => (
+                <path
+                  key={`gap-${radius}`}
+                  d={`M ${540 - radius},1015 L ${540 - radius},580 A ${radius},${radius} 0 0 1 ${540 + radius},580 L ${540 + radius},1015`}
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="22"
+                />
+              ))}
+            </svg>
+
+            {/* Transparent-background woman portrait anchored flush at bottom */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center">
               <Image
-                src="/images/hero/jwokta-hero-portrait.webp"
+                src="/images/hero/jwokta-hero-portrait-cutout.webp"
                 alt="Happy customer chatting with a JWOKTA AI agent on her phone"
                 width={644}
                 height={993}
                 priority
-                className="block h-auto w-full select-none object-contain object-bottom"
-              />
-              {/* Soft bottom fade on mobile so stacked chat thread reads cleanly */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white via-white/85 to-transparent sm:hidden"
+                className="block h-[96%] w-auto max-w-[61%] object-contain object-bottom"
               />
             </div>
 
-            {/* Chat Conversation: non-overlapping vertical stack on mobile, spaced flanking bubbles on tablet/desktop */}
-            <div className="relative z-10 -mt-10 flex flex-col gap-3.5 sm:static sm:mt-0">
-              {/* Right Top Customer Question Bubble */}
-              <div className="flex max-w-[88%] items-end gap-2.5 self-end sm:absolute sm:right-2 sm:top-[26%] sm:z-10 sm:max-w-[255px] sm:items-center lg:right-0 lg:top-[30%] lg:max-w-[290px]">
-                <div className="rounded-2xl rounded-br-sm border border-gray-200/90 bg-white px-4 py-2.5 text-left text-[13.5px] leading-[1.4] font-normal text-[#1b1b1b] shadow-[0_6px_20px_rgba(15,23,42,0.08)] sm:rounded-2xl sm:py-2.5 lg:text-[14.5px]">
-                  How much time do I have for my order return?
+            {/* Right Top Customer Bubble — Debra */}
+            <div
+              className="absolute z-10 flex items-center gap-[1.8cqw]"
+              style={{ top: '45.5%', right: '3%', left: '47%' }}
+            >
+              <div className="flex min-w-0 flex-1 flex-col items-end gap-[0.6cqw]">
+                <span className="pr-[0.4cqw] text-[2.35cqw] leading-none font-normal text-[#1f2937]">
+                  Debra
+                </span>
+                <div className="w-full rounded-[2.1cqw] bg-white px-[3.1cqw] py-[2.4cqw] text-left text-[2.45cqw] leading-[1.35] font-normal text-[#18181b] shadow-[0_10px_28px_rgba(15,23,42,0.08)]">
+                  How much time do I have
+                  <br />
+                  for my order return?
                 </div>
-                <Image
-                  src="/images/hero/jwokta-hero-avatar.webp"
-                  alt="Debra"
-                  width={44}
-                  height={44}
-                  className="h-8 w-8 shrink-0 rounded-full border border-white bg-white object-cover object-top shadow-sm sm:h-10 sm:w-10 lg:h-11 lg:w-11"
+              </div>
+              <Image
+                src="/images/hero/jwokta-hero-avatar.webp"
+                alt="Debra"
+                width={96}
+                height={96}
+                className="mt-[2.4cqw] h-[7.6cqw] w-[7.6cqw] shrink-0 rounded-full bg-white object-cover object-top shadow-[0_4px_14px_rgba(15,23,42,0.08)]"
+              />
+            </div>
+
+            {/* Middle Left Brand Reply Bubble — JWOKTA */}
+            <div
+              className="absolute z-20 flex items-center gap-[1.8cqw]"
+              style={{ top: '63.5%', left: '4.2%', right: '42.5%' }}
+            >
+              <div className="mt-[2.4cqw] flex h-[7.6cqw] w-[7.6cqw] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0035FA] shadow-[0_6px_18px_rgba(0,53,250,0.26)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/logos/jwokta-j-mark-white.png"
+                  alt="JWOKTA"
+                  width={192}
+                  height={192}
+                  className="h-full w-full object-contain"
                 />
               </div>
-
-              {/* Left JWOKTA Brand Badge + Blue Reply Bubble */}
-              <div className="flex max-w-[90%] flex-col items-start gap-2 self-start sm:absolute sm:left-2 sm:top-[48%] sm:z-20 sm:max-w-[260px] lg:left-0 lg:top-[50%] lg:max-w-[305px]">
-                {/* JWOKTA Pill Badge keeps logo and wordmark legible against portrait */}
-                <div className="inline-flex items-center gap-2 rounded-full border border-gray-200/80 bg-white/95 px-2.5 py-1 shadow-[0_4px_14px_rgba(15,23,42,0.07)] backdrop-blur-xs">
-                  <div className="relative h-6 w-6 shrink-0 sm:h-7 sm:w-7">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/images/logos/jwokta-icon.png"
-                      alt=""
-                      aria-hidden="true"
-                      width={407}
-                      height={399}
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
-                  <span className="font-display text-[12px] font-bold tracking-[0.02em] text-[#111827] sm:text-[12.5px]">
-                    JWOKTA
-                  </span>
-                </div>
-
-                <div className="rounded-2xl rounded-bl-sm bg-[#0035FB] px-4 py-3 text-left text-[13.5px] leading-[1.42] font-normal text-white shadow-[0_10px_24px_rgba(0,53,251,0.24)] sm:rounded-2xl sm:px-4 sm:py-3 lg:px-5 lg:py-3.5 lg:text-[14.5px]">
-                  Hi Debra! You can return your purchase within 7 days.
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-[0.6cqw]">
+                <span className="pl-[0.4cqw] text-[2.35cqw] leading-none font-normal text-[#1f2937]">
+                  JWOKTA
+                </span>
+                <div className="w-full rounded-[2.1cqw] bg-[#0035FA] px-[3.1cqw] py-[2.4cqw] text-left text-[2.45cqw] leading-[1.35] font-normal text-white shadow-[0_12px_28px_rgba(0,53,250,0.22)]">
+                  Hi Debra! You can return
+                  <br />
+                  your purchase within 7 days.
                 </div>
               </div>
+            </div>
 
-              {/* Right Bottom Customer Reply Bubble */}
-              <div className="flex max-w-[86%] items-end gap-2.5 self-end sm:absolute sm:right-2 sm:bottom-[6%] sm:z-10 sm:max-w-[245px] sm:items-center lg:right-0 lg:bottom-[8%] lg:max-w-[280px]">
-                <div className="rounded-2xl rounded-br-sm border border-gray-200/90 bg-white px-4 py-2.5 text-left text-[13.5px] leading-[1.4] font-normal text-[#1b1b1b] shadow-[0_6px_20px_rgba(15,23,42,0.08)] sm:rounded-2xl sm:py-2.5 lg:text-[14.5px]">
+            {/* Right Bottom Customer Bubble — Debra */}
+            <div
+              className="absolute z-10 flex items-center gap-[1.8cqw]"
+              style={{ top: '81.6%', right: '3%', left: '46.2%' }}
+            >
+              <div className="flex min-w-0 flex-1 flex-col items-end gap-[0.6cqw]">
+                <span className="pr-[0.4cqw] text-[2.35cqw] leading-none font-normal text-[#1f2937]">
+                  Debra
+                </span>
+                <div className="w-full rounded-[2.1cqw] bg-white px-[3.1cqw] py-[2.3cqw] text-left text-[2.45cqw] leading-[1.32] font-normal whitespace-nowrap text-[#18181b] shadow-[0_10px_28px_rgba(15,23,42,0.08)]">
                   That&apos;s what I needed! Thx
                 </div>
-                <Image
-                  src="/images/hero/jwokta-hero-avatar.webp"
-                  alt="Debra"
-                  width={44}
-                  height={44}
-                  className="h-8 w-8 shrink-0 rounded-full border border-white bg-white object-cover object-top shadow-sm sm:h-10 sm:w-10 lg:h-11 lg:w-11"
-                />
               </div>
+              <Image
+                src="/images/hero/jwokta-hero-avatar.webp"
+                alt="Debra"
+                width={96}
+                height={96}
+                className="mt-[2.4cqw] h-[7.6cqw] w-[7.6cqw] shrink-0 rounded-full bg-white object-cover object-top shadow-[0_4px_14px_rgba(15,23,42,0.08)]"
+              />
             </div>
           </div>
         </div>
