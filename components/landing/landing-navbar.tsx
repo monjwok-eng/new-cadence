@@ -123,10 +123,11 @@ export function LandingNavbar({
   const [openMenu, setOpenMenu] = useState<'product' | 'solutions' | 'resources' | null>(null);
   const [expandedMobileSection, setExpandedMobileSection] = useState<
     'product' | 'solutions' | 'resources' | null
-  >('product');
+  >(null);
   const navRef = useRef<HTMLElement | null>(null);
 
   const closeMobile = () => {
+    setExpandedMobileSection(null);
     if (onCloseMobileMenu) {
       onCloseMobileMenu();
     } else if (mobileMenuOpen) {
@@ -196,7 +197,7 @@ export function LandingNavbar({
         <nav
           ref={navRef}
           aria-label="Main navigation"
-          className="relative mx-auto flex h-[62px] w-full max-w-(--breakpoint-xl) items-center justify-between px-6 text-[var(--nav-text)] lg:h-auto lg:min-h-[60px] lg:py-3"
+          className="relative mx-auto flex h-[64px] w-full max-w-(--breakpoint-xl) items-center justify-between px-5 text-[var(--nav-text)] sm:px-6 lg:h-auto lg:min-h-[60px] lg:py-3"
         >
           <div className="flex items-center gap-4 xl:gap-8">
             <Link
@@ -404,14 +405,14 @@ export function LandingNavbar({
             role="dialog"
             aria-modal="true"
             aria-label="Mobile navigation menu"
-            initial={{ opacity: 0, y: -6 }}
+            initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed inset-0 z-50 flex flex-col bg-white text-gray-950 lg:hidden"
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed inset-0 z-[60] flex flex-col bg-white text-gray-950 lg:hidden"
           >
-            {/* Drawer Header aligned with sticky bar */}
-            <div className="flex h-[62px] shrink-0 items-center justify-between border-b border-gray-200 px-6">
+            {/* Drawer Header aligned identically with sticky bar */}
+            <div className="flex h-[64px] shrink-0 items-center justify-between border-b border-gray-200/80 px-5 sm:px-6">
               <Link
                 href="/"
                 onClick={closeMobile}
@@ -424,66 +425,78 @@ export function LandingNavbar({
                 type="button"
                 onClick={closeMobile}
                 aria-label="Close navigation menu"
-                className="-mr-2.5 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-900 transition-colors hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
+                className="-mr-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#1b1b1b] transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-[#ef0006] focus-visible:outline-offset-2"
               >
-                <X className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
+                <X className="h-5 w-5 stroke-[2]" aria-hidden="true" />
               </button>
             </div>
 
             {/* Scrollable Mobile Navigation Items */}
             <nav
               aria-label="Mobile menu"
-              className="flex-1 overflow-y-auto overscroll-contain px-6 py-2"
+              className="flex-1 overflow-y-auto overscroll-contain px-5 py-3 sm:px-6"
             >
-              <div className="divide-y divide-gray-200/80 border-b border-gray-200/80">
+              <div className="divide-y divide-gray-200/75 border-b border-gray-200/75">
                 {MOBILE_SECTIONS.map((section) => {
                   const isExpanded = expandedMobileSection === section.id;
                   return (
-                    <div key={section.id}>
+                    <div key={section.id} className="py-0.5">
                       <button
                         type="button"
                         aria-expanded={isExpanded}
+                        aria-controls={`mobile-section-${section.id}`}
                         onClick={() =>
                           setExpandedMobileSection((prev) =>
                             prev === section.id ? null : section.id
                           )
                         }
-                        className="flex min-h-[54px] w-full cursor-pointer items-center justify-between py-3.5 text-left text-[17px] font-medium text-gray-950 transition-colors active:text-blue-600"
+                        className="flex min-h-[58px] w-full cursor-pointer items-center justify-between py-3.5 text-left text-[17px] font-semibold tracking-[-0.01em] text-[#1b1b1b] transition-colors hover:text-[#ef0006] active:text-[#d40005]"
                       >
                         <span>{section.label}</span>
                         <ChevronDown
-                          className={`h-4 w-4 text-gray-500 transition-transform duration-200 ${
-                            isExpanded ? 'rotate-180 text-blue-600' : ''
+                          className={`h-4.5 w-4.5 shrink-0 text-gray-500 transition-transform duration-200 ${
+                            isExpanded ? 'rotate-180 text-[#ef0006]' : ''
                           }`}
                           aria-hidden="true"
                         />
                       </button>
 
-                      {isExpanded && (
-                        <div className="space-y-1 pb-3.5">
-                          {section.items.map((item) => (
-                            <Link
-                              key={item.href}
-                              href={item.href}
-                              onClick={closeMobile}
-                              className="flex min-h-[48px] items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-gray-100 active:bg-gray-200"
-                            >
-                              <div className="min-w-0">
-                                <p className="text-[15px] font-medium text-gray-900">
-                                  {item.label}
-                                </p>
-                                <p className="mt-0.5 text-[13px] leading-snug text-gray-500">
-                                  {item.description}
-                                </p>
-                              </div>
-                              <ChevronRight
-                                className="h-4 w-4 shrink-0 text-gray-400"
-                                aria-hidden="true"
-                              />
-                            </Link>
-                          ))}
-                        </div>
-                      )}
+                      <AnimatePresence initial={false}>
+                        {isExpanded && (
+                          <motion.div
+                            id={`mobile-section-${section.id}`}
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                            className="overflow-hidden"
+                          >
+                            <div className="space-y-2 pb-4 pt-1">
+                              {section.items.map((item) => (
+                                <Link
+                                  key={item.href}
+                                  href={item.href}
+                                  onClick={closeMobile}
+                                  className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50/75 px-4 py-3 transition-colors hover:border-gray-200 hover:bg-gray-100 active:bg-gray-200"
+                                >
+                                  <div className="min-w-0 space-y-1">
+                                    <p className="text-[15px] font-semibold leading-snug text-gray-900">
+                                      {item.label}
+                                    </p>
+                                    <p className="text-[13px] leading-[1.45] text-gray-600">
+                                      {item.description}
+                                    </p>
+                                  </div>
+                                  <ChevronRight
+                                    className="h-4 w-4 shrink-0 text-gray-400"
+                                    aria-hidden="true"
+                                  />
+                                </Link>
+                              ))}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   );
                 })}
@@ -491,39 +504,39 @@ export function LandingNavbar({
                 <Link
                   href="/#trusted"
                   onClick={closeMobile}
-                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-gray-600"
+                  className="flex min-h-[58px] w-full items-center justify-between py-3.5 text-[17px] font-semibold tracking-[-0.01em] text-[#1b1b1b] transition-colors hover:text-[#ef0006]"
                 >
                   <span>Customers</span>
-                  <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                  <ChevronRight className="h-4.5 w-4.5 text-gray-400" aria-hidden="true" />
                 </Link>
 
                 <Link
                   href="/chat-bubble"
                   onClick={closeMobile}
-                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-gray-600"
+                  className="flex min-h-[58px] w-full items-center justify-between py-3.5 text-[17px] font-semibold tracking-[-0.01em] text-[#1b1b1b] transition-colors hover:text-[#ef0006]"
                 >
                   <span>Chat Bubbles</span>
-                  <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                  <ChevronRight className="h-4.5 w-4.5 text-gray-400" aria-hidden="true" />
                 </Link>
 
                 <Link
                   href="/pricing"
                   onClick={closeMobile}
-                  className="flex min-h-[54px] w-full items-center justify-between py-3.5 text-[17px] font-medium text-gray-950 transition-colors hover:text-gray-600"
+                  className="flex min-h-[58px] w-full items-center justify-between py-3.5 text-[17px] font-semibold tracking-[-0.01em] text-[#1b1b1b] transition-colors hover:text-[#ef0006]"
                 >
                   <span>Pricing</span>
-                  <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                  <ChevronRight className="h-4.5 w-4.5 text-gray-400" aria-hidden="true" />
                 </Link>
               </div>
             </nav>
 
             {/* Thumb-Zone Bottom CTA Dock */}
-            <div className="shrink-0 border-t border-gray-200 bg-gray-50/80 px-6 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <div className="shrink-0 border-t border-gray-200/80 bg-white px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
               <div className="flex flex-col gap-3">
                 <Link
                   href="/signup"
                   onClick={closeMobile}
-                  className="flex h-12 w-full items-center justify-center rounded-[10px] bg-blue-600 px-5 text-[15px] font-medium text-white shadow-xs transition-colors hover:bg-blue-700 active:bg-blue-700"
+                  className="flex h-[52px] w-full items-center justify-center rounded-[10px] bg-[#ef0006] px-5 text-[16px] font-semibold tracking-[-0.01em] text-white shadow-[0_4px_12px_rgba(239,0,6,0.22)] transition-colors hover:bg-[#d40005] active:bg-[#b80004]"
                 >
                   Start free trial
                 </Link>

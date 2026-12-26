@@ -278,11 +278,11 @@ export function HeroSection() {
     <section id="platform" className="w-full bg-white overflow-visible">
       <div className="mx-auto max-w-[1240px] lg:border-x border-border-subtle-v2 lg:border-b bg-white">
         {/* Hero Layout */}
-        <div className="relative overflow-hidden bg-white pt-10 sm:pt-12 lg:pt-16">
+        <div className="relative overflow-hidden bg-white pt-10 sm:pt-14 lg:pt-16">
           {/* Centered Hero Copy Column */}
           <div className="relative mx-auto flex flex-col items-center px-5 text-center sm:px-8 lg:px-20">
             {/* Hero Headline */}
-            <h1 className="max-w-[360px] font-display text-[2.25rem] font-bold leading-[1.09] tracking-[-0.03em] text-[#1b1b1b] sm:max-w-[560px] sm:text-[3rem] lg:max-w-[780px] lg:text-[3.85rem] lg:leading-[1.06]">
+            <h1 className="max-w-[350px] font-display text-[2.25rem] font-bold leading-[1.15] tracking-[-0.028em] text-[#1b1b1b] sm:max-w-[560px] sm:text-[3rem] sm:leading-[1.1] lg:max-w-[780px] lg:text-[3.85rem] lg:leading-[1.06]">
               <span className="kF4GgG_word" style={{ animationDelay: '0.06s' }}>
                 AI
               </span>{' '}
@@ -317,7 +317,7 @@ export function HeroSection() {
 
             {/* Hero Subheading */}
             <p
-              className="kF4GgG_rowBlur mt-5 max-w-[355px] text-[1.125rem] font-normal leading-[1.45] tracking-[-0.012em] text-[#27272a] sm:mt-6 sm:max-w-[540px] sm:text-[1.25rem] lg:max-w-[650px] lg:text-[1.3125rem]"
+              className="kF4GgG_rowBlur mt-5 max-w-[345px] text-[1.0625rem] font-normal leading-[1.55] tracking-[-0.01em] text-[#27272a] sm:mt-6 sm:max-w-[540px] sm:text-[1.25rem] sm:leading-[1.48] lg:max-w-[650px] lg:text-[1.3125rem]"
               style={{ animationDelay: '0.16s' }}
             >
               Train it on your website. Deploy it in minutes. AI Agent answers
@@ -326,18 +326,18 @@ export function HeroSection() {
 
             {/* Primary CTA */}
             <div
-              className="kF4GgG_rowBlur mt-7 flex w-full flex-col items-center sm:mt-8"
+              className="kF4GgG_rowBlur mt-8 flex w-full flex-col items-center sm:mt-9"
               style={{ animationDelay: '0.22s' }}
             >
               <Link
                 href="/signup"
-                className="inline-flex h-[56px] w-full max-w-[390px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] bg-[#0035FB] px-8 text-[17px] font-semibold text-white shadow-[0_2px_6px_rgba(0,53,251,0.22)] transition-colors duration-150 ease-out hover:bg-[#0029cc] focus-visible:outline-2 focus-visible:outline-[#0035FB] focus-visible:outline-offset-2 active:bg-[#0022aa] sm:w-auto sm:min-w-[260px]"
+                className="inline-flex h-[56px] w-full max-w-[390px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] bg-[#ef0006] px-8 text-[17px] font-semibold tracking-[-0.01em] text-white shadow-[0_4px_14px_rgba(239,0,6,0.22)] transition-colors duration-150 ease-out hover:bg-[#d40005] focus-visible:outline-2 focus-visible:outline-[#ef0006] focus-visible:outline-offset-2 active:bg-[#b80004] sm:w-auto sm:min-w-[260px]"
               >
                 Start free trial
               </Link>
 
               {/* Trial Assurances */}
-              <ul className="mt-5 flex flex-col items-center gap-2.5 text-[15.5px] font-normal text-[#27272a] sm:mt-5 sm:flex-row sm:gap-7">
+              <ul className="mt-6 flex flex-col items-center gap-3 text-[15.5px] font-normal text-[#27272a] sm:mt-6 sm:flex-row sm:gap-8">
                 <li className="inline-flex items-center gap-2.5">
                   <Check className="h-[18px] w-[18px] shrink-0 text-[#1b1b1b]" strokeWidth={2.5} aria-hidden="true" />
                   <span>Free 14-day trial</span>
@@ -352,11 +352,11 @@ export function HeroSection() {
 
           {/* Hero Portrait & Live JWOKTA Chat Showcase */}
           <div
-            className="kF4GgG_rowBlur relative mx-auto mt-8 w-full max-w-[410px] px-2 sm:mt-10 sm:max-w-[580px] sm:px-4 lg:mt-12 lg:max-w-[700px]"
+            className="kF4GgG_rowBlur relative mx-auto mt-10 w-full max-w-[440px] px-4 pb-8 sm:mt-12 sm:max-w-[660px] sm:px-6 sm:pb-0 lg:mt-14 lg:max-w-[780px]"
             style={{ animationDelay: '0.28s' }}
           >
-            {/* Woman Portrait flush to bottom border */}
-            <div className="relative mx-auto w-[62%] sm:w-[58%] lg:w-[56%]">
+            {/* Woman Portrait */}
+            <div className="relative mx-auto w-[68%] max-w-[260px] sm:w-[50%] sm:max-w-none lg:w-[48%]">
               <Image
                 src="/images/hero/jwokta-hero-portrait.webp"
                 alt="Happy customer chatting with a JWOKTA AI agent on her phone"
@@ -365,85 +365,67 @@ export function HeroSection() {
                 priority
                 className="block h-auto w-full select-none object-contain object-bottom"
               />
-            </div>
-
-            {/* Right Top Customer Question Bubble */}
-            <div className="absolute right-1 top-[49%] z-10 flex max-w-[60%] items-center gap-1.5 sm:right-0 sm:top-[50%] sm:max-w-[270px] sm:gap-2.5 lg:max-w-[300px]">
-              <div className="rounded-2xl border border-gray-300/90 bg-white px-3 py-2 text-left text-[11px] leading-[1.32] font-normal text-[#1b1b1b] shadow-[0_6px_20px_rgba(15,23,42,0.08)] sm:px-4 sm:py-2.5 sm:text-[13.5px] lg:text-[15px]">
-                How much time do I have for my order return?
-              </div>
-              <Image
-                src="/images/hero/jwokta-hero-avatar.webp"
-                alt="Debra"
-                width={44}
-                height={44}
-                className="h-8 w-8 shrink-0 rounded-full border border-white bg-white object-cover object-top shadow-sm sm:h-11 sm:w-11"
+              {/* Soft bottom fade on mobile so stacked chat thread reads cleanly */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white via-white/85 to-transparent sm:hidden"
               />
             </div>
 
-            {/* Left JWOKTA Brand Badge + Blue Reply Bubble */}
-            <div className="absolute left-1 top-[65%] z-20 flex max-w-[58%] flex-col items-start sm:left-0 sm:top-[66%] sm:max-w-[285px] lg:max-w-[325px]">
-              {/* JWOKTA Bubble Icon with Radiating Lines + Wordmark */}
-              <div className="mb-1 flex items-end gap-1.5 pl-0.5 sm:mb-1.5 sm:gap-2">
-                <div className="relative h-9 w-9 shrink-0 sm:h-12 sm:w-12">
-                  {/* Three blue spark rays above top-right of speech bubble */}
-                  <svg
-                    viewBox="0 0 28 24"
-                    fill="none"
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-2.5 -right-2.5 h-5 w-6 text-[#0035FB] sm:-top-3.5 sm:-right-3 sm:h-7 sm:w-8"
-                  >
-                    <path
-                      d="M5 10L7 2"
-                      stroke="currentColor"
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M12 13L18 6"
-                      stroke="currentColor"
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M16 19L24 17"
-                      stroke="currentColor"
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/images/logos/jwokta-icon.png"
-                    alt=""
-                    aria-hidden="true"
-                    width={407}
-                    height={399}
-                    className="h-full w-full object-contain drop-shadow-sm"
-                  />
+            {/* Chat Conversation: non-overlapping vertical stack on mobile, spaced flanking bubbles on tablet/desktop */}
+            <div className="relative z-10 -mt-10 flex flex-col gap-3.5 sm:static sm:mt-0">
+              {/* Right Top Customer Question Bubble */}
+              <div className="flex max-w-[88%] items-end gap-2.5 self-end sm:absolute sm:right-2 sm:top-[26%] sm:z-10 sm:max-w-[255px] sm:items-center lg:right-0 lg:top-[30%] lg:max-w-[290px]">
+                <div className="rounded-2xl rounded-br-sm border border-gray-200/90 bg-white px-4 py-2.5 text-left text-[13.5px] leading-[1.4] font-normal text-[#1b1b1b] shadow-[0_6px_20px_rgba(15,23,42,0.08)] sm:rounded-2xl sm:py-2.5 lg:text-[14.5px]">
+                  How much time do I have for my order return?
                 </div>
-                <span className="pb-1 font-display text-[11px] font-bold tracking-[0.01em] text-[#111827] sm:text-[13.5px]">
-                  JWOKTA
-                </span>
+                <Image
+                  src="/images/hero/jwokta-hero-avatar.webp"
+                  alt="Debra"
+                  width={44}
+                  height={44}
+                  className="h-8 w-8 shrink-0 rounded-full border border-white bg-white object-cover object-top shadow-sm sm:h-10 sm:w-10 lg:h-11 lg:w-11"
+                />
               </div>
 
-              <div className="rounded-2xl bg-[#0035FB] px-3.5 py-2.5 text-left text-[11px] leading-[1.35] font-normal text-white shadow-[0_10px_28px_rgba(0,53,251,0.28)] sm:px-5 sm:py-3.5 sm:text-[13.5px] lg:text-[15px]">
-                Hi Debra! You can return your purchase within 7 days.
-              </div>
-            </div>
+              {/* Left JWOKTA Brand Badge + Blue Reply Bubble */}
+              <div className="flex max-w-[90%] flex-col items-start gap-2 self-start sm:absolute sm:left-2 sm:top-[48%] sm:z-20 sm:max-w-[260px] lg:left-0 lg:top-[50%] lg:max-w-[305px]">
+                {/* JWOKTA Pill Badge keeps logo and wordmark legible against portrait */}
+                <div className="inline-flex items-center gap-2 rounded-full border border-gray-200/80 bg-white/95 px-2.5 py-1 shadow-[0_4px_14px_rgba(15,23,42,0.07)] backdrop-blur-xs">
+                  <div className="relative h-6 w-6 shrink-0 sm:h-7 sm:w-7">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/logos/jwokta-icon.png"
+                      alt=""
+                      aria-hidden="true"
+                      width={407}
+                      height={399}
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                  <span className="font-display text-[12px] font-bold tracking-[0.02em] text-[#111827] sm:text-[12.5px]">
+                    JWOKTA
+                  </span>
+                </div>
 
-            {/* Right Bottom Customer Reply Bubble */}
-            <div className="absolute right-1 bottom-[4%] z-10 flex max-w-[58%] items-center gap-1.5 sm:right-0 sm:bottom-[5%] sm:max-w-[260px] sm:gap-2.5 lg:max-w-[290px]">
-              <div className="rounded-2xl border border-gray-300/90 bg-white px-3 py-2 text-left text-[11px] leading-[1.32] font-normal text-[#1b1b1b] shadow-[0_6px_20px_rgba(15,23,42,0.08)] sm:px-4 sm:py-2.5 sm:text-[13.5px] lg:text-[15px]">
-                That&apos;s what I needed! Thx
+                <div className="rounded-2xl rounded-bl-sm bg-[#0035FB] px-4 py-3 text-left text-[13.5px] leading-[1.42] font-normal text-white shadow-[0_10px_24px_rgba(0,53,251,0.24)] sm:rounded-2xl sm:px-4 sm:py-3 lg:px-5 lg:py-3.5 lg:text-[14.5px]">
+                  Hi Debra! You can return your purchase within 7 days.
+                </div>
               </div>
-              <Image
-                src="/images/hero/jwokta-hero-avatar.webp"
-                alt="Debra"
-                width={44}
-                height={44}
-                className="h-8 w-8 shrink-0 rounded-full border border-white bg-white object-cover object-top shadow-sm sm:h-11 sm:w-11"
-              />
+
+              {/* Right Bottom Customer Reply Bubble */}
+              <div className="flex max-w-[86%] items-end gap-2.5 self-end sm:absolute sm:right-2 sm:bottom-[6%] sm:z-10 sm:max-w-[245px] sm:items-center lg:right-0 lg:bottom-[8%] lg:max-w-[280px]">
+                <div className="rounded-2xl rounded-br-sm border border-gray-200/90 bg-white px-4 py-2.5 text-left text-[13.5px] leading-[1.4] font-normal text-[#1b1b1b] shadow-[0_6px_20px_rgba(15,23,42,0.08)] sm:rounded-2xl sm:py-2.5 lg:text-[14.5px]">
+                  That&apos;s what I needed! Thx
+                </div>
+                <Image
+                  src="/images/hero/jwokta-hero-avatar.webp"
+                  alt="Debra"
+                  width={44}
+                  height={44}
+                  className="h-8 w-8 shrink-0 rounded-full border border-white bg-white object-cover object-top shadow-sm sm:h-10 sm:w-10 lg:h-11 lg:w-11"
+                />
+              </div>
             </div>
           </div>
         </div>

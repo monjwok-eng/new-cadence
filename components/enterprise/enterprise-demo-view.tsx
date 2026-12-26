@@ -646,7 +646,7 @@ export function EnterpriseDemoView() {
                       <div className="flex flex-col gap-3 pt-1 sm:flex-row">
                         <Link
                           href="/signup?plan=Enterprise"
-                          className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-[calc(var(--cornerL)*1px)] border border-white/[0.24] bg-bg-inverse-v2 px-4 text-desktop-body-s-medium font-medium text-text-inverse-v2 shadow-xs transition-colors hover:bg-bg-brand-hover-v2 whitespace-nowrap"
+                          className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-[calc(var(--cornerL)*1px)] border border-[#b80004]/20 bg-[#ef0006] px-4 text-desktop-body-s-medium font-semibold text-white shadow-[0_2px_8px_rgba(239,0,6,0.2)] transition-colors hover:bg-[#d40005] active:bg-[#b80004] whitespace-nowrap"
                         >
                           Start free trial
                         </Link>
