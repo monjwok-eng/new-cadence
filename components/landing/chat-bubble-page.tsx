@@ -2,9 +2,20 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
-import { ArrowUpRight, Check, ChevronDown, Heart, Sparkles } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Bot,
+  Cat,
+  Check,
+  ChevronDown,
+  Heart,
+  LayoutGrid,
+  MessageCircle,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { CookieConsentBanner } from '@/components/ui/cookie-consent-banner';
 import { LandingNavbar } from '@/components/landing/landing-navbar';
+import { LandingFooter } from '@/components/landing/landing-footer';
 
 type DesignCategory = 'Cat' | 'Mascot';
 type SortOrder = 'featured' | 'price-low' | 'price-high';
@@ -167,8 +178,14 @@ export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
         ? [...filteredDesigns].sort((a, b) => b.price - a.price)
         : filteredDesigns;
 
+  const categoryIcons: Record<CategoryFilter, React.ReactNode> = {
+    'All designs': <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />,
+    Cat: <Cat className="h-3.5 w-3.5" aria-hidden="true" />,
+    Mascot: <Bot className="h-3.5 w-3.5" aria-hidden="true" />,
+  };
+
   return (
-    <div className={embedded ? 'bg-white text-[#22212b]' : 'min-h-screen bg-[#fafafa] text-[#22212b]'}>
+    <div className={embedded ? 'bg-white text-[#1b1b20]' : 'min-h-screen bg-white text-[#1b1b20]'}>
       {!embedded && (
         <LandingNavbar
           isScrolled={false}
@@ -183,24 +200,25 @@ export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
         className={
           embedded
             ? 'mx-auto max-w-[83rem] pb-16'
-            : 'mx-auto min-h-[calc(100vh-62px)] max-w-7xl px-5 py-9 sm:px-8 sm:py-14'
+            : 'mx-auto min-h-[calc(100vh-64px)] max-w-[1240px] px-5 py-10 sm:px-8 sm:py-14 lg:border-x lg:border-border-subtle-v2 lg:px-16'
         }
       >
-        <div className="flex flex-col gap-6 border-b border-[#e6e3df] pb-7 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-6 border-b border-gray-200 pb-8 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#77727e]">
-              <Sparkles className="h-3.5 w-3.5 text-[#8e6bd1]" aria-hidden="true" />
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-blue-600">
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
               JWOKTA design market
             </div>
-            <h1 className="mt-3 text-4xl font-semibold tracking-[-0.045em] text-[#24222c] sm:text-5xl">
+            <h1 className="mt-3 font-display text-[2.25rem] font-bold leading-[1.12] tracking-[-0.03em] text-[#1b1b20] sm:text-[3rem]">
               Chat bubble designs
             </h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-[#77727e] sm:text-base">
-              A tiny detail that makes your website feel more like you.
+            <p className="mt-3 max-w-xl text-[16px] leading-[1.55] text-gray-600">
+              Choose an animated floating launcher that matches your brand personality and welcomes visitors on every page.
             </p>
           </div>
-          <label className="relative flex h-11 w-full items-center rounded-xl border border-[#e4e0dc] bg-white/80 px-4 text-sm font-medium text-[#55515e] shadow-[0_2px_8px_rgba(30,26,40,0.03)] sm:w-auto">
-            <span className="mr-2 text-[#8a8590]">Sort:</span>
+          <label className="relative flex h-11 w-full items-center rounded-xl border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 shadow-2xs sm:w-auto">
+            <SlidersHorizontal className="mr-2 h-4 w-4 text-gray-400" aria-hidden="true" />
+            <span className="mr-2 text-gray-500">Sort:</span>
             <select
               value={sortOrder}
               onChange={(event) => {
@@ -213,7 +231,7 @@ export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
                   setSortOrder(value);
                 }
               }}
-              className="h-full min-w-24 appearance-none bg-transparent pr-6 text-sm font-semibold text-[#393641] outline-none"
+              className="h-full min-w-24 cursor-pointer appearance-none bg-transparent pr-6 text-sm font-semibold text-[#1b1b20] outline-none"
               aria-label="Sort designs"
             >
               <option value="featured">Featured</option>
@@ -221,7 +239,7 @@ export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
               <option value="price-high">Price: high to low</option>
             </select>
             <ChevronDown
-              className="pointer-events-none absolute right-3 h-4 w-4 text-[#8a8590]"
+              className="pointer-events-none absolute right-3 h-4 w-4 text-gray-400"
               aria-hidden="true"
             />
           </label>
@@ -244,36 +262,42 @@ export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
                         : DESIGNS.find((design) => design.category === item);
                     if (firstDesign) setSelectedDesignId(firstDesign.id);
                   }}
-                  className={`rounded-full px-4 py-2 text-[13px] font-medium transition-colors ${
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-medium transition-colors ${
                     isActive
-                      ? 'bg-[#292632] text-white shadow-sm'
-                      : 'bg-white/70 text-[#77727e] ring-1 ring-inset ring-[#e6e3df] hover:bg-white hover:text-[#292632]'
+                      ? 'bg-[#18181b] text-white shadow-xs'
+                      : 'bg-white text-gray-600 ring-1 ring-inset ring-gray-200 hover:bg-gray-50 hover:text-[#1b1b20]'
                   }`}
                 >
-                  {item}
+                  {categoryIcons[item]}
+                  <span>{item}</span>
                 </button>
               );
             })}
           </div>
-          <p className="text-xs font-medium tracking-wide text-[#85808a]">
-            {visibleDesigns.length} DESIGNS
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-gray-400">
+            {visibleDesigns.length} designs
           </p>
         </div>
 
-        <div className="mt-5 grid gap-5 md:grid-cols-2">
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
           {visibleDesigns.map((design) => {
             const isSelected = selectedDesignId === design.id;
             const isFavorite = favoriteDesignIds.includes(design.id);
             return (
               <article
                 key={design.id}
-                className={`group overflow-hidden rounded-[28px] border bg-white p-3 shadow-[0_8px_30px_rgba(33,28,44,0.045)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_42px_rgba(33,28,44,0.10)] sm:p-4 ${
-                  isSelected ? 'border-[#d3c4ef]' : 'border-[#ebe8e3]'
+                className={`group overflow-hidden rounded-[24px] border bg-white p-3.5 shadow-[0_6px_24px_rgba(15,23,42,0.04)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(15,23,42,0.09)] sm:p-4 ${
+                  isSelected ? 'border-blue-600 ring-1 ring-blue-600/20' : 'border-gray-200'
                 }`}
               >
                 <div className="relative">
                   <WebsitePreview design={design} />
-                  <span className="absolute left-5 top-5 rounded-full border border-white/80 bg-white/85 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6d6874] shadow-sm backdrop-blur">
+                  <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/90 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-gray-700 shadow-sm backdrop-blur">
+                    {design.category === 'Cat' ? (
+                      <Cat className="h-3 w-3 text-blue-600" aria-hidden="true" />
+                    ) : (
+                      <Bot className="h-3 w-3 text-blue-600" aria-hidden="true" />
+                    )}
                     {design.badge}
                   </span>
                   <button
@@ -287,8 +311,8 @@ export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
                           : [...current, design.id],
                       )
                     }
-                    className={`absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full border border-white/80 bg-white/85 shadow-sm backdrop-blur transition-colors ${
-                      isFavorite ? 'text-[#c65b84]' : 'text-[#6d6874] hover:text-[#c65b84]'
+                    className={`absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/80 bg-white/90 shadow-sm backdrop-blur transition-colors ${
+                      isFavorite ? 'text-rose-500' : 'text-gray-500 hover:text-rose-500'
                     }`}
                   >
                     <Heart
@@ -302,31 +326,31 @@ export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
                 <div className="flex flex-col gap-4 px-2 pb-2 pt-5 sm:flex-row sm:items-end sm:justify-between sm:px-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h2 className="truncate text-lg font-semibold tracking-tight text-[#292632]">
+                      <h2 className="truncate text-lg font-bold tracking-[-0.02em] text-[#1b1b20]">
                         {design.name}
                       </h2>
-                      <span className="rounded-full bg-[#f3eff9] px-2 py-0.5 text-[10px] font-medium text-[#79649a]">
+                      <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
                         {design.category}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-[#8a8590]">by {design.creator}</p>
-                    <p className="mt-2 max-w-md text-sm leading-5 text-[#6f6b75]">
+                    <p className="mt-1 text-xs text-gray-500">by {design.creator}</p>
+                    <p className="mt-2 max-w-md text-sm leading-5 text-gray-600">
                       {design.description}
                     </p>
                   </div>
 
                   <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
-                    <p className="text-xl font-semibold tracking-tight text-[#292632]">
+                    <p className="text-xl font-bold tracking-tight text-[#1b1b20] tabular-nums">
                       ${design.price}
                     </p>
                     <button
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => setSelectedDesignId(design.id)}
-                      className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors ${
+                      className={`inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors ${
                         isSelected
-                          ? 'bg-[#f1edf7] text-[#665486]'
-                          : 'bg-[#292632] text-white hover:bg-[#484451]'
+                          ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200'
+                          : 'bg-blue-600 text-white hover:bg-blue-700'
                       }`}
                     >
                       {isSelected ? (
@@ -348,6 +372,7 @@ export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
           })}
         </div>
       </main>
+      {!embedded && <LandingFooter />}
       {!embedded && <CookieConsentBanner />}
     </div>
   );

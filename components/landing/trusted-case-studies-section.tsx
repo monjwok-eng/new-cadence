@@ -124,7 +124,7 @@ export function TrustedCaseStudiesSection() {
   const translateX = containerOffset - activeIndex * (slideWidth + 20);
 
   return (
-    <section id="trusted" className="w-full bg-bg-surface-v2 overflow-clip border-y lg:border-y-0 border-border-subtle-v2">
+    <section id="trusted" className="w-full bg-white overflow-clip border-y lg:border-y-0 border-border-subtle-v2">
       <div className="mx-auto max-w-[1240px] lg:border border-border-subtle-v2">
         <div className="flex flex-col gap-10 py-12 lg:gap-16 lg:py-20">
           {/* Header Row */}

@@ -434,9 +434,9 @@ export function IndustryCarouselSection() {
   return (
     <section
       id="industries"
-      className="w-full bg-bg-surface-v2 overflow-visible border-y lg:border-y-0 border-border-subtle-v2"
+      className="w-full bg-white overflow-visible border-y lg:border-y-0 border-border-subtle-v2"
     >
-      <div className="mx-auto max-w-[1240px] lg:border border-border-subtle-v2 bg-bg-surface-v2">
+      <div className="mx-auto max-w-[1240px] lg:border border-border-subtle-v2 bg-white">
         <div className="flex flex-col gap-10 px-5 py-12 sm:px-6 lg:gap-16 lg:px-20 lg:py-20">
           <div className="flex items-end justify-between gap-6">
             <motion.div

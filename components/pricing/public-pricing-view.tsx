@@ -3,7 +3,18 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, Lock, Plus, ShieldCheck, KeyRound } from 'lucide-react';
+import {
+  ArrowRight,
+  Building2,
+  CreditCard,
+  KeyRound,
+  Layers,
+  Lock,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Zap,
+} from 'lucide-react';
 import { BillingCycle } from '@/lib/types';
 import { TrustedCaseStudiesSection } from '@/components/landing/trusted-case-studies-section';
 import {
@@ -201,7 +212,7 @@ function CrosshairDivider({
           <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t border-border-subtle-v2" />
         )}
         <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 border-l border-border-subtle-v2" />
-        <div className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-border-subtle-v2 bg-bg-surface-v2" />
+        <div className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-border-subtle-v2 bg-white" />
       </div>
     </div>
   );
@@ -227,8 +238,8 @@ function YearlyBillingSwitch({
         aria-checked={isYearly}
         aria-label="Switch between monthly and yearly billing"
         onClick={onToggle}
-        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent p-0.5 shadow-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 ${
-          isYearly ? 'bg-emerald-500' : 'bg-zinc-300'
+        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent p-0.5 shadow-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
+          isYearly ? 'bg-blue-600' : 'bg-zinc-300'
         }`}
       >
         <span
@@ -412,12 +423,21 @@ export function PublicPricingView({
   return (
     <div onClick={() => openTooltipKey && setOpenTooltipKey(null)}>
       {/* 1. Pricing Header Section */}
-      <section className="w-full overflow-visible bg-bg-surface-v2">
+      <section className="w-full overflow-visible bg-white">
         <div className="mx-auto max-w-[1240px] border-b border-border-subtle-v2 lg:border-x">
           <div className="flex flex-col gap-6 px-6 py-11 lg:flex-row lg:items-end lg:justify-between lg:gap-8 lg:px-20 lg:py-20">
-            <h1 className="text-mobile-h1-medium text-text-heading-v2 max-sm:text-[42px] lg:max-w-[631px] lg:text-desktop-h1-medium">
-              Pricing
-            </h1>
+            <div>
+              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-blue-600">
+                <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                Simple, transparent pricing
+              </div>
+              <h1 className="mt-3 text-mobile-h1-medium text-text-heading-v2 max-sm:text-[42px] lg:max-w-[631px] lg:text-desktop-h1-medium">
+                Pricing
+              </h1>
+              <p className="mt-3 max-w-xl text-[16px] leading-[1.55] text-gray-600">
+                Start free for 14 days with no credit card required. Scale seamlessly as your customer conversations grow.
+              </p>
+            </div>
             <div className="shrink-0">
               <YearlyBillingSwitch
                 id="hero-yearly-switch"
@@ -430,7 +450,7 @@ export function PublicPricingView({
       </section>
 
       {/* 2. 4-Column Connected Pricing Grid */}
-      <section className="w-full overflow-visible bg-bg-surface-v2">
+      <section className="w-full overflow-visible bg-white">
         <div className="mx-auto max-w-[1240px]">
           <div className="flex flex-col lg:grid lg:grid-cols-4 lg:grid-rows-[auto_auto_auto_1fr]">
             {PUBLIC_PLAN_CARDS.map((plan) => {
@@ -438,6 +458,14 @@ export function PublicPricingView({
               const trialHref = `/signup?plan=${encodeURIComponent(
                 plan.signupTier,
               )}&billing=${encodeURIComponent(billingCycle)}`;
+              const PlanIcon =
+                plan.id === 'Hobby'
+                  ? Sparkles
+                  : plan.id === 'Basic'
+                    ? Zap
+                    : plan.id === 'Business'
+                      ? Layers
+                      : Building2;
 
               return (
                 <div
@@ -454,11 +482,12 @@ export function PublicPricingView({
                       <div className="flex flex-col gap-6 p-5 lg:flex-1">
                         <div className="flex flex-col gap-3">
                           <div className="flex items-center justify-between">
-                            <span className="text-desktop-h7-medium text-text-heading-v2">
+                            <span className="inline-flex items-center gap-2 text-desktop-h7-medium text-text-heading-v2">
+                              <PlanIcon className="h-4 w-4 text-blue-600" aria-hidden="true" />
                               {plan.name}
                             </span>
                             {plan.popular && (
-                              <span className="inline-flex items-center whitespace-nowrap rounded-sm bg-zinc-900 px-1.5 py-0.5 text-[12px] font-medium text-white">
+                              <span className="inline-flex items-center whitespace-nowrap rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                                 Popular
                               </span>
                             )}
@@ -582,7 +611,7 @@ export function PublicPricingView({
       </section>
 
       {/* 3. Add-Ons Section */}
-      <section className="w-full overflow-visible border-y border-border-subtle-v2 bg-bg-surface-v2 lg:border-y-0">
+      <section className="w-full overflow-visible border-y border-border-subtle-v2 bg-white lg:border-y-0">
         <CrosshairDivider hideTopHairline />
         <div className="mx-auto max-w-[1240px] border-t border-border-subtle-v2 lg:border">
           <div className="flex flex-col gap-10 px-6 py-11 lg:gap-12 lg:px-20 lg:py-20">
@@ -646,7 +675,7 @@ export function PublicPricingView({
       </section>
 
       {/* 4. Enterprise Logo Wall */}
-      <section className="w-full overflow-visible border-y border-border-subtle-v2 bg-bg-surface-v2 lg:border-y-0">
+      <section className="w-full overflow-visible border-y border-border-subtle-v2 bg-white lg:border-y-0">
         <div className="mx-auto max-w-[1240px] lg:border-x border-border-subtle-v2">
           <div className="w-full">
             {/* Desktop 5x3 */}
@@ -717,7 +746,7 @@ export function PublicPricingView({
       </section>
 
       {/* 5. Compare Plans Header + Sticky Comparison Matrix */}
-      <section className="w-full overflow-visible bg-bg-surface-v2">
+      <section className="w-full overflow-visible bg-white">
         <CrosshairDivider withBorderTop />
         <div className="mx-auto max-w-[1240px] border-t border-border-subtle-v2 lg:border-x">
           <div className="px-6 py-11 lg:px-20 lg:py-20">
@@ -729,7 +758,7 @@ export function PublicPricingView({
       </section>
 
       {/* Mobile Comparison Matrix */}
-      <section className="w-full overflow-visible bg-bg-surface-v2 lg:hidden">
+      <section className="w-full overflow-visible bg-white lg:hidden">
         <div className="mx-auto max-w-[1240px]">
           <div className="flex flex-col border-t border-border-subtle-v2">
             {/* Sticky Mobile Plan Switcher Header */}
@@ -792,7 +821,7 @@ export function PublicPricingView({
             {/* Mobile Categories */}
             <div className="divide-y divide-border-subtle-v2">
               {COMPARISON_CATEGORIES.map((category) => (
-                <div key={category.id} className="bg-bg-surface-v2">
+                <div key={category.id} className="bg-white">
                   <div className="border-b border-border-subtle-v2 bg-zinc-100/60 px-4 py-3 text-desktop-body-m-medium font-medium text-text-heading-v2">
                     {category.title}
                   </div>
@@ -824,7 +853,7 @@ export function PublicPricingView({
       </section>
 
       {/* Desktop Sticky Comparison Matrix */}
-      <section className="hidden w-full overflow-visible bg-bg-surface-v2 lg:block">
+      <section className="hidden w-full overflow-visible bg-white lg:block">
         <div className="mx-auto max-w-[1240px]">
           <table className="w-full table-fixed border-collapse border border-border-subtle-v2 bg-bg-surface-raised-v2">
             <thead className="sticky top-[71px] z-20 bg-bg-surface-raised-v2 shadow-[0_1px_0_0_#e4e4e7]">
@@ -892,7 +921,7 @@ export function PublicPricingView({
             <tbody>
               {COMPARISON_CATEGORIES.map((category) => (
                 <React.Fragment key={category.id}>
-                  <tr className="bg-bg-surface-v2">
+                  <tr className="bg-white">
                     <td
                       colSpan={5}
                       className="border-y border-border-subtle-v2 px-6 py-4 text-desktop-body-m-medium font-medium text-text-heading-v2"
@@ -1053,7 +1082,7 @@ export function PublicPricingView({
 
       {/* 7. Frequently Asked Questions Accordion */}
       <CrosshairDivider hideTopHairline />
-      <section className="w-full overflow-visible border-y border-border-subtle-v2 bg-bg-surface-v2 lg:border-y-0">
+      <section className="w-full overflow-visible border-y border-border-subtle-v2 bg-white lg:border-y-0">
         <div className="mx-auto max-w-[1240px] border-t border-border-subtle-v2 lg:border">
           <div className="flex flex-col gap-10 px-6 py-11 lg:flex-row lg:gap-16 lg:px-20 lg:py-20">
             <div className="lg:w-[320px] lg:shrink-0">
@@ -1109,7 +1138,7 @@ export function PublicPricingView({
 
       {/* 9. Bottom Conversion CTA */}
       <CrosshairDivider hideTopHairline />
-      <section className="w-full overflow-visible bg-bg-surface-v2">
+      <section className="w-full overflow-visible bg-white">
         <div className="mx-auto max-w-[1240px] border-t border-border-subtle-v2 bg-bg-surface-raised-v2 lg:border">
           <div className="flex flex-col items-start px-6 py-14 sm:px-8 md:items-center md:py-20 lg:px-20 lg:py-24">
             <h2 className="max-w-[780px] text-balance text-mobile-h2-medium text-text-heading-v2 md:text-center lg:text-desktop-h1-medium">

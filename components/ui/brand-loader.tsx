@@ -43,7 +43,7 @@ export function CadenceLogo({ className = 'h-8 w-auto' }: { className?: string }
 
 export function BrandLoader({
   themeAware = false,
-  sizeClassName = 'h-10 w-12',
+  sizeClassName = 'h-9 w-auto sm:h-11',
 }: {
   themeAware?: boolean;
   sizeClassName?: string;
@@ -59,11 +59,11 @@ export function BrandLoader({
       }`}
     >
       <motion.div
-        animate={{ opacity: [0.4, 1, 0.4], scale: [0.95, 1.04, 0.95] }}
+        animate={{ opacity: [0.45, 1, 0.45], scale: [0.97, 1.03, 0.97] }}
         transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
         className="flex items-center justify-center"
       >
-        <BrandMark className={sizeClassName} />
+        <CadenceLogo className={sizeClassName} />
       </motion.div>
     </div>
   );

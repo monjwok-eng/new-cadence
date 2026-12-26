@@ -43,8 +43,8 @@ const AGENT_CARDS: AgentCard[] = [
 
 export function CustomerInteractionSection() {
   return (
-    <section className="w-full bg-bg-surface-v2 overflow-visible border-y lg:border-y-0 border-border-subtle-v2">
-      <div className="mx-auto max-w-[1240px] lg:border border-border-subtle-v2 bg-bg-surface-v2">
+    <section className="w-full bg-white overflow-visible border-y lg:border-y-0 border-border-subtle-v2">
+      <div className="mx-auto max-w-[1240px] lg:border border-border-subtle-v2 bg-white">
         <div className="flex flex-col gap-10 px-5 py-12 sm:px-6 lg:gap-16 lg:px-20 lg:py-20">
           <motion.div
             initial={{ opacity: 0, y: 16 }}

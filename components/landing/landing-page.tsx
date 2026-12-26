@@ -12,6 +12,7 @@ import { TrustedCaseStudiesSection } from '@/components/landing/trusted-case-stu
 import { IndustryCarouselSection } from '@/components/landing/industry-carousel-section';
 import { DirectIntegrationsSection } from '@/components/landing/direct-integrations-section';
 import { AgentLoopSection } from '@/components/landing/agent-loop-section';
+import { FaqSection } from '@/components/landing/faq-section';
 import { BottomCtaSection } from '@/components/landing/bottom-cta-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
 import { WIDGET_SCRIPT_ORIGIN } from '@/lib/widget-origins';
@@ -56,7 +57,7 @@ export function LandingPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-bg-surface-v2 text-gray-950 antialiased">
+      <div className="min-h-screen bg-white text-gray-950 antialiased">
         {/* Header — Static/Sticky top navbar matching Cadence Dashboard branding */}
         <LandingNavbar
           isScrolled={isScrolled}
@@ -82,6 +83,9 @@ export function LandingPage() {
 
         {/* Agent that answers questions, acts in your tools, and hands off cleanly */}
         <AgentLoopSection />
+
+        {/* Frequently Asked Questions */}
+        <FaqSection />
 
         {/* Bottom CTA — The world's best customer experiences run on Cadence */}
         <BottomCtaSection />

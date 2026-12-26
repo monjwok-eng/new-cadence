@@ -6,7 +6,7 @@ import { motion } from 'motion/react';
 
 export function BottomCtaSection() {
   return (
-    <section className="w-full bg-bg-surface-v2 overflow-visible border-y lg:border-y-0 border-border-subtle-v2 border-b-0 px-5 sm:px-6 lg:px-0">
+    <section className="w-full bg-white overflow-visible border-y lg:border-y-0 border-border-subtle-v2 border-b-0 px-5 sm:px-6 lg:px-0">
       <div className="relative mx-auto max-w-[1240px] overflow-hidden border border-border-subtle-v2 mt-10 bg-white lg:mt-0">
         <div
           aria-hidden="true"

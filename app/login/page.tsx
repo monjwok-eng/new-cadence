@@ -24,7 +24,6 @@ function LoginForm() {
     user,
     signInWithGoogle,
     signInWithEmail,
-    pushToast,
   } = useApp();
 
   const nextParam = searchParams.get('next');
@@ -83,7 +82,6 @@ function LoginForm() {
     signInWithEmail(email, password)
       .then(() => {
         setSuccessMsg('Signed in. Loading your workspace...');
-        pushToast({ title: 'Signed in', variant: 'success' });
       })
       .catch((err) => {
         setErrors({
@@ -100,7 +98,6 @@ function LoginForm() {
     try {
       await signInWithGoogle();
       setSuccessMsg('Signed in with Google. Redirecting...');
-      pushToast({ title: 'Signed in', variant: 'success' });
     } catch (err) {
       setErrors({
         form: err instanceof Error ? err.message : 'Google sign-in failed.',
@@ -240,14 +237,33 @@ function LoginForm() {
 
           <button
             type="submit"
-            disabled={submitting}
-            className="h-[52px] w-full rounded-[2px] bg-[#1c1714] text-[15px] font-normal text-white transition-colors hover:bg-[#2d2622] disabled:opacity-60"
+            disabled={submitting || googleSubmitting}
+            className="relative inline-flex h-[52px] w-full cursor-pointer items-center justify-center overflow-hidden rounded-[2px] bg-[#1c1714] text-[15px] font-normal text-white transition-colors hover:bg-[#2d2622] disabled:cursor-wait disabled:opacity-90"
           >
-            {submitting
-              ? 'Signing in...'
-              : showPasswordField
-                ? 'Sign in'
-                : 'Continue'}
+            {submitting && (
+              <span
+                aria-hidden="true"
+                className="btn-wave-shimmer pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent"
+              />
+            )}
+            {submitting ? (
+              <span className="relative z-10 inline-flex items-center gap-2.5">
+                <span className="inline-flex items-center gap-[3px]" aria-hidden="true">
+                  {[0, 1, 2, 3].map((bar) => (
+                    <span
+                      key={bar}
+                      className="wave-bar h-3.5 w-[2.5px] rounded-full bg-white"
+                      style={{ animationDelay: `${bar * 0.12}s` }}
+                    />
+                  ))}
+                </span>
+                <span>Signing in</span>
+              </span>
+            ) : showPasswordField ? (
+              'Sign in'
+            ) : (
+              'Continue'
+            )}
           </button>
         </form>
 
@@ -265,10 +281,29 @@ function LoginForm() {
           type="button"
           onClick={handleGoogleSignIn}
           disabled={googleSubmitting || submitting}
-          className="flex h-[52px] w-full items-center justify-start gap-4 rounded-[2px] border border-[#c9c6c0] bg-white px-5 text-[15px] font-normal text-[#1c1714] transition-colors hover:bg-[#faf9f7] disabled:opacity-60"
+          className="relative flex h-[52px] w-full cursor-pointer items-center justify-start gap-4 overflow-hidden rounded-[2px] border border-[#c9c6c0] bg-white px-5 text-[15px] font-normal text-[#1c1714] transition-colors hover:bg-[#faf9f7] disabled:cursor-wait disabled:opacity-85"
         >
-          <FcGoogle className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span>{googleSubmitting ? 'Connecting...' : 'Continue with Google'}</span>
+          {googleSubmitting && (
+            <span
+              aria-hidden="true"
+              className="btn-wave-shimmer pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-neutral-900/[0.06] to-transparent"
+            />
+          )}
+          <FcGoogle className="relative z-10 h-5 w-5 shrink-0" aria-hidden="true" />
+          <span className="relative z-10 inline-flex items-center gap-2.5">
+            <span>{googleSubmitting ? 'Connecting' : 'Continue with Google'}</span>
+            {googleSubmitting && (
+              <span className="inline-flex items-center gap-[3px]" aria-hidden="true">
+                {[0, 1, 2, 3].map((bar) => (
+                  <span
+                    key={bar}
+                    className="wave-bar h-3.5 w-[2.5px] rounded-full bg-[#1c1714]"
+                    style={{ animationDelay: `${bar * 0.12}s` }}
+                  />
+                ))}
+              </span>
+            )}
+          </span>
         </button>
 
         <p className="mt-6 text-center text-[13.5px] text-[#4a4540]">

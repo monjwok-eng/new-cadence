@@ -86,6 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [resendingEmail, setResendingEmail] = useState(false);
   const [verificationCode, setVerificationCode] = useState<string[]>(['', '', '', '', '', '']);
   const [verifyError, setVerifyError] = useState('');
+  const [verifySuccess, setVerifySuccess] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
   const codeSentForEmailRef = React.useRef<string | null>(null);
 
@@ -238,6 +239,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const codeToVerify = overrideCode ?? codeValue;
       if (codeToVerify.length !== 6 || !targetVerifyEmail || verifyingCheck) return;
       setVerifyError('');
+      setVerifySuccess('');
       setVerifyingCheck(true);
       try {
         const res = await fetch('/api/auth/verify-code', {
@@ -255,52 +257,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         };
         if (res.ok && data.verified) {
           await completeCodeVerification();
-          pushToast({ title: 'Email verified', variant: 'success' });
           return;
         }
         const msg = data.error || 'Incorrect or expired verification code.';
         setVerifyError(msg);
-        pushToast({
-          title: 'Invalid code',
-          description: msg,
-          variant: 'error',
-        });
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Unable to verify code.';
         setVerifyError(msg);
-        pushToast({
-          title: 'Verification failed',
-          description: msg,
-          variant: 'error',
-        });
       } finally {
         setVerifyingCheck(false);
       }
     };
 
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#fafafa] px-4 py-10 text-neutral-900">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-white px-4 py-10 text-[#1b1b20]">
         <div className="mb-8">
-          <CadenceLogo className="h-7 w-auto" />
+          <CadenceLogo className="h-8 w-auto" />
         </div>
 
-        <div className="w-full max-w-[420px] rounded-2xl border border-neutral-200 bg-white p-7 text-center shadow-[0_4px_24px_rgba(0,0,0,0.03)] sm:p-8">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-900">
-            <MailCheck className="h-5 w-5" />
+        <div className="w-full max-w-[440px] rounded-2xl border border-gray-200 bg-white p-7 text-center shadow-[0_8px_30px_rgba(15,23,42,0.06)] sm:p-9">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-100 bg-blue-50 text-blue-600">
+            <MailCheck className="h-6 w-6" />
           </div>
-          <h1 className="mt-4 text-xl font-semibold tracking-tight text-neutral-950">
-            Check your email
+          <h1 className="mt-5 text-[22px] font-bold tracking-[-0.02em] text-[#1b1b20]">
+            Verify your email
           </h1>
-          <p className="mt-1.5 text-sm text-neutral-500">
-            We sent a 6-digit verification code to{' '}
-            <span className="font-medium text-neutral-900">
+          <p className="mt-2 text-[14.5px] leading-[1.5] text-gray-500">
+            Enter the 6-digit verification code sent to{' '}
+            <span className="font-semibold text-[#1b1b20]">
               {targetVerifyEmail}
             </span>
-            .
           </p>
 
           {/* 6-digit verification code inputs */}
-          <div className="mt-6 flex items-center justify-center gap-2">
+          <div className="mt-7 flex items-center justify-center gap-2 sm:gap-2.5">
             {verificationCode.map((digit, idx) => (
               <input
                 key={idx}
@@ -317,6 +307,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   next[idx] = val;
                   setVerificationCode(next);
                   setVerifyError('');
+                  setVerifySuccess('');
                   if (val && idx < 5) {
                     document.getElementById(`verify-code-${idx + 1}`)?.focus();
                   }
@@ -342,30 +333,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   });
                   setVerificationCode(next);
                   setVerifyError('');
+                  setVerifySuccess('');
                   const focusIdx = Math.min(pasted.length, 5);
                   document.getElementById(`verify-code-${focusIdx}`)?.focus();
                   if (pasted.length === 6) {
                     void handleVerifyCheck(pasted);
                   }
                 }}
-                className="h-12 w-11 rounded-xl border border-neutral-200 bg-white text-center font-mono text-lg font-semibold text-neutral-900 transition focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 focus:outline-none"
+                className="h-13 w-11 rounded-xl border border-gray-200 bg-white text-center font-mono text-lg font-bold text-[#1b1b20] transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none sm:w-12"
               />
             ))}
           </div>
 
           {verifyError && (
-            <p className="mt-3 text-xs font-medium text-rose-600">{verifyError}</p>
+            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+              {verifyError}
+            </div>
           )}
 
-          <div className="mt-6 space-y-2.5">
+          {verifySuccess && (
+            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700">
+              {verifySuccess}
+            </div>
+          )}
+
+          <div className="mt-7 space-y-2.5">
             <button
               type="button"
               disabled={verifyingCheck || codeValue.length !== 6}
               onClick={() => void handleVerifyCheck()}
-              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#171717] px-4 text-sm font-medium text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="relative inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl bg-blue-600 px-4 text-[14.5px] font-semibold text-white shadow-[0_2px_8px_rgba(37,99,235,0.22)] transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {verifyingCheck && <RefreshCw className="h-4 w-4 animate-spin" />}
-              {verifyingCheck ? 'Verifying...' : 'Verify code'}
+              {verifyingCheck && (
+                <span
+                  aria-hidden="true"
+                  className="btn-wave-shimmer pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                />
+              )}
+              {verifyingCheck ? (
+                <span className="relative z-10 inline-flex items-center gap-2.5">
+                  <span className="inline-flex items-center gap-[3px]" aria-hidden="true">
+                    {[0, 1, 2, 3].map((bar) => (
+                      <span
+                        key={bar}
+                        className="wave-bar h-3.5 w-[2.5px] rounded-full bg-white"
+                        style={{ animationDelay: `${bar * 0.12}s` }}
+                      />
+                    ))}
+                  </span>
+                  <span>Verifying</span>
+                </span>
+              ) : (
+                'Verify code'
+              )}
             </button>
 
             <button
@@ -375,27 +395,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 if (!targetVerifyEmail) return;
                 setResendingEmail(true);
                 setVerifyError('');
+                setVerifySuccess('');
                 try {
                   await sendVerificationCode(targetVerifyEmail);
-                  pushToast({
-                    title: 'Verification code sent',
-                    description: `Check ${targetVerifyEmail} (including spam).`,
-                    variant: 'success',
-                  });
+                  setVerifySuccess(`A new code was sent to ${targetVerifyEmail}.`);
                 } catch (err) {
                   const msg = err instanceof Error ? err.message : 'Unable to send code.';
                   setVerifyError(msg);
-                  pushToast({
-                    title: 'Unable to send code',
-                    description: msg,
-                    variant: 'error',
-                  });
                 } finally {
                   setResendingEmail(false);
                 }
               }}
-              className="w-full cursor-pointer rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 text-[14px] font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
+              {resendingEmail && <RefreshCw className="h-4 w-4 animate-spin" />}
               {resendingEmail
                 ? 'Sending code...'
                 : resendCooldown > 0
@@ -409,7 +422,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 await logout();
                 router.push('/login');
               }}
-              className="w-full rounded-lg px-4 py-2 text-xs font-medium text-neutral-500 hover:text-neutral-800"
+              className="mt-1 w-full cursor-pointer rounded-lg px-4 py-2 text-xs font-medium text-gray-500 transition-colors hover:text-[#1b1b20]"
             >
               Sign out and use a different account
             </button>

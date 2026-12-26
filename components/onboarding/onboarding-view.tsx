@@ -47,9 +47,9 @@ function SelectableChip({
       onClick={onToggle}
       data-testid="onboarding-chip"
       data-chip-id={option.id}
-      className={`inline-flex h-10 max-w-full cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-[13.5px] font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-1 ${
+      className={`inline-flex min-h-[42px] max-w-full cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-[13.5px] font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 ${
         selected
-          ? 'border-neutral-900 bg-neutral-900/5 text-neutral-950 shadow-2xs'
+          ? 'border-blue-600 bg-blue-50/90 text-blue-950 shadow-2xs'
           : 'border-neutral-200 bg-white text-neutral-800 hover:border-neutral-300 hover:bg-neutral-50'
       }`}
     >
@@ -469,15 +469,15 @@ export function OnboardingView() {
     <main className="flex min-h-screen bg-white text-neutral-900 lg:h-screen lg:overflow-hidden">
       {/* Left Form Column */}
       <div className="flex flex-1 flex-col lg:h-full">
-        <section className="relative flex min-h-screen flex-1 flex-col items-center gap-8 bg-white pt-8 pb-8 lg:h-full lg:min-h-0 lg:gap-12 lg:border-r lg:border-neutral-200 lg:pt-12">
+        <section className="relative flex min-h-screen flex-1 flex-col items-center gap-6 bg-white pt-0 pb-8 lg:h-full lg:min-h-0 lg:gap-10 lg:border-r lg:border-neutral-200 lg:pt-12">
           {/* Header */}
-          <header className="sticky top-0 z-10 flex w-full max-w-[452px] items-center justify-between bg-white px-5 py-4 lg:static lg:h-8 lg:px-0 lg:py-0">
+          <header className="sticky top-0 z-10 flex h-16 w-full items-center justify-between border-b border-neutral-100 bg-white px-5 lg:static lg:h-8 lg:max-w-[452px] lg:border-b-0 lg:px-0 lg:py-0">
             <Link
               href="/"
               aria-label="JWOKTA home"
               className="flex items-center text-neutral-950 whitespace-nowrap"
             >
-              <CadenceLogo className="h-6 w-auto" />
+              <CadenceLogo className="h-7 w-auto" />
             </Link>
 
             <nav
@@ -502,10 +502,10 @@ export function OnboardingView() {
                     aria-label={`Step ${idx}`}
                     className={`h-1.5 rounded-full transition-all ${
                       isCurrent
-                        ? 'w-5 bg-neutral-900'
+                        ? 'w-5 bg-blue-600'
                         : isPast
-                          ? 'w-1.5 cursor-pointer bg-neutral-900 hover:bg-neutral-700'
-                          : 'w-1.5 cursor-default bg-neutral-300'
+                          ? 'w-1.5 cursor-pointer bg-blue-600 hover:bg-blue-700'
+                          : 'w-1.5 cursor-default bg-neutral-200'
                     }`}
                   />
                 );
@@ -517,13 +517,13 @@ export function OnboardingView() {
           <div className="flex w-full flex-1 flex-col items-center lg:min-h-0 lg:overflow-y-auto">
             <div className="flex w-full max-w-[452px] flex-1 flex-col px-5 lg:px-0">
               <div className="flex flex-1 flex-col gap-6">
-                <div className="flex flex-col gap-2">
-                  <h1 className="text-[28px] leading-[1.3] font-semibold tracking-[-0.02em] text-neutral-950">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-blue-600">
                     Welcome to JWOKTA
-                  </h1>
-                  <p className="text-[14px] leading-[1.4] text-neutral-500">
-                    I&apos;ll read your website and shape your AI agent from it while you answer a few quick questions.
-                  </p>
+                  </span>
+                  <span className="text-[12px] font-medium text-neutral-400">
+                    Step {step} of 6
+                  </span>
                 </div>
 
                 <AnimatePresence mode="wait">
@@ -539,11 +539,11 @@ export function OnboardingView() {
               {step === 1 && (
                 <>
                   <div className="flex flex-col gap-1.5">
-                    <h1 className="text-[24px] leading-snug font-medium tracking-tight text-neutral-950">
+                    <h1 className="text-[25px] leading-[1.2] font-bold tracking-[-0.025em] text-[#1b1b20]">
                       How did you hear about us?
                     </h1>
-                    <p className="text-sm text-neutral-500">
-                      Just a quick question before we begin.
+                    <p className="text-[14.5px] leading-[1.5] text-neutral-500">
+                      I&apos;ll read your website and shape your AI agent while you answer a few quick questions.
                     </p>
                   </div>
 
@@ -837,13 +837,13 @@ export function OnboardingView() {
                 </AnimatePresence>
 
                 {/* Bottom Card Action Bar */}
-                <div className="mt-auto flex items-center gap-3 pt-4">
+                <div className="mt-auto flex items-center gap-3 pt-6">
                   {step > 1 && (
                     <button
                       type="button"
                       onClick={() => setStep((s) => Math.max(1, s - 1))}
                       data-testid="onboarding-back"
-                      className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-50"
+                      className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl border border-neutral-200 bg-white px-5 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-50"
                     >
                       Back
                     </button>
@@ -853,7 +853,7 @@ export function OnboardingView() {
                     disabled={!canProceed || saving}
                     onClick={handleNext}
                     data-testid="onboarding-continue"
-                    className="ml-auto inline-flex h-10 w-1/2 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-[#171717] px-4 py-2 text-sm font-medium whitespace-nowrap text-white shadow-xs transition duration-200 hover:bg-neutral-800 disabled:pointer-events-none disabled:opacity-50"
+                    className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-[14.5px] font-semibold whitespace-nowrap text-white shadow-[0_2px_8px_rgba(37,99,235,0.22)] transition duration-200 hover:bg-blue-700 disabled:pointer-events-none disabled:opacity-50"
                   >
                     {saving
                       ? 'Building your agent...'

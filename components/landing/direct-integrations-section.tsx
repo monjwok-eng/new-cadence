@@ -126,9 +126,9 @@ export function DirectIntegrationsSection() {
   return (
     <section
       id="integrations"
-      className="w-full overflow-visible border-y border-border-subtle-v2 bg-bg-surface-v2 lg:border-y-0"
+      className="w-full overflow-visible border-y border-border-subtle-v2 bg-white lg:border-y-0"
     >
-      <div className="mx-auto max-w-[1240px] border-border-subtle-v2 bg-bg-surface-v2 lg:border-x lg:border-b">
+      <div className="mx-auto max-w-[1240px] border-border-subtle-v2 bg-white lg:border-x lg:border-b">
         <div className="mx-auto max-w-screen-xl px-5 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20 xl:py-32">
           <motion.div
             initial={{ opacity: 0, y: 16 }}

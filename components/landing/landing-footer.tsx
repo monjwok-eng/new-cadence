@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useApp } from '@/components/providers/app-provider';
 import { Plus, Sparkles } from 'lucide-react';
@@ -61,6 +60,7 @@ const BOTTOM_ROW_GROUPS: FooterGroup[] = [
     heading: 'Resources',
     links: [
       { label: 'Customers', href: '/#trusted' },
+      { label: 'FAQ', href: '/#faq' },
       { label: 'Blog', href: '/docs/changelog/2026-november' },
       { label: 'Pricing', href: '/pricing' },
       { label: 'Docs', href: '/docs/introduction/what-is-cadence' },
@@ -243,7 +243,7 @@ function ComplianceSealBadge({
   return (
     <div
       aria-label={code}
-      className={`flex select-none flex-col items-center justify-center rounded-full border border-white/80 bg-white/90 text-center shadow-[0_10px_28px_rgba(21,93,252,0.16)] backdrop-blur-md ${sizeClass}`}
+      className={`flex select-none flex-col items-center justify-center rounded-full border border-gray-200 bg-white text-center shadow-[0_8px_24px_rgba(15,23,42,0.08)] ${sizeClass}`}
     >
       <div
         className="flex h-[84%] w-[84%] flex-col items-center justify-center rounded-full border-2 border-dashed px-1"
@@ -271,25 +271,10 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
   const [showSummaryModal, setShowSummaryModal] = useState(false);
 
   return (
-    <footer className="relative isolate">
-      <div className="relative isolate">
-        {/* Soft Blue Textured Backdrop */}
-        <div
-          aria-hidden="true"
-          className="-z-10 pointer-events-none absolute inset-0 bg-blue-lighter-v2"
-        >
-          <Image
-            alt=""
-            src="/images/features/grain.2yo71lp6k8fnp.webp"
-            fill
-            referrerPolicy="no-referrer"
-            sizes="100vw"
-            className="object-cover opacity-55 mix-blend-color-dodge"
-          />
-        </div>
-
+    <footer className="relative isolate bg-white">
+      <div className="relative isolate bg-white">
         {/* Desktop Footer Card */}
-        <div className="relative z-10 mx-auto hidden max-w-[1240px] border-border-subtle-v2 border-x border-b bg-bg-surface-raised-v2 lg:block">
+        <div className="relative z-10 mx-auto hidden max-w-[1240px] border-border-subtle-v2 border-x border-b bg-white lg:block">
           <div className="px-20 pt-20 pb-12">
             <div className="flex flex-row">
               {/* Brand Column */}
@@ -307,15 +292,15 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
                 <div className="grid grid-cols-4 gap-12">
                   {TOP_ROW_GROUPS.map((group) => (
                     <div key={group.heading} className="flex flex-col gap-4">
-                      <h3 className="text-mobile-body-s-strong text-text-heading-v2">
+                      <h3 className="text-[14px] font-semibold text-[#1b1b20]">
                         {group.heading}
                       </h3>
-                      <ul className="flex flex-col gap-2">
+                      <ul className="flex flex-col gap-2.5">
                         {group.links.map((item) => (
                           <li key={item.label}>
                             <Link
                               href={item.href}
-                              className="text-desktop-body-s-medium text-text-paragraph-4-v2 transition-colors hover:text-text-heading-v2"
+                              className="text-[14px] font-normal text-gray-600 transition-colors hover:text-[#1b1b20]"
                             >
                               {item.label}
                             </Link>
@@ -329,15 +314,15 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
                 <div className="grid grid-cols-4 gap-12">
                   {BOTTOM_ROW_GROUPS.map((group) => (
                     <div key={group.heading} className="flex flex-col gap-4">
-                      <h3 className="text-mobile-body-s-strong text-text-heading-v2">
+                      <h3 className="text-[14px] font-semibold text-[#1b1b20]">
                         {group.heading}
                       </h3>
-                      <ul className="flex flex-col gap-2">
+                      <ul className="flex flex-col gap-2.5">
                         {group.links.map((item) => (
                           <li key={item.label}>
                             <Link
                               href={item.href}
-                              className="text-desktop-body-s-medium text-text-paragraph-4-v2 transition-colors hover:text-text-heading-v2"
+                              className="text-[14px] font-normal text-gray-600 transition-colors hover:text-[#1b1b20]"
                             >
                               {item.label}
                             </Link>
@@ -357,20 +342,20 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
 
           <div className="flex items-center justify-between border-border-subtle-v2 border-t px-20 py-5">
             <div className="flex items-center gap-5">
-              <p className="text-desktop-body-xs-medium text-text-paragraph-4-v2">
+              <p className="text-[13px] font-medium text-gray-500">
                 © 2026 JWOKTA Inc.
               </p>
               <button
                 type="button"
                 onClick={handleOpenCookieSettings}
-                className="cursor-pointer text-desktop-body-xs-medium text-text-paragraph-4-v2 underline decoration-[#d4d4d8] underline-offset-4 transition-colors hover:text-text-heading-v2"
+                className="cursor-pointer text-[13px] font-medium text-gray-500 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-[#1b1b20]"
               >
                 Cookie preferences
               </button>
             </div>
             <Link
               href="/docs/cli/use-with-ai-agents"
-              className="flex items-center gap-2 text-desktop-body-s-medium text-text-paragraph-4-v2 transition-colors hover:text-text-heading-v2"
+              className="flex items-center gap-2 text-[13px] font-medium text-gray-600 transition-colors hover:text-[#1b1b20]"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               Hey AI, learn about us
@@ -379,23 +364,20 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
         </div>
 
         {/* Mobile Footer Card + Accordions */}
-        <div className="relative z-10 mx-5 sm:mx-6 lg:hidden">
-          <div className="border border-border-subtle-v2 border-t-0 bg-bg-surface-raised-v2 p-5 sm:p-6">
-            <div className="flex flex-col gap-6">
+        <div className="relative z-10 mt-10 border-t border-border-subtle-v2 bg-white lg:hidden">
+          <div className="px-5 pt-8 pb-6 sm:px-6">
+            <div className="flex flex-col gap-5">
               <Link href="/" className="self-start">
                 <CadenceLogo className="h-9 w-auto" />
               </Link>
               <SocialLinksRow />
             </div>
 
-            <div className="-mx-6 mt-6 flex flex-col">
+            <div className="-mx-5 mt-7 divide-y divide-gray-200/80 border-y border-gray-200/80 sm:-mx-6">
               {ALL_GROUPS.map((group) => {
                 const isOpen = expandedGroup === group.heading;
                 return (
-                  <div
-                    key={group.heading}
-                    className="-mt-px border border-border-subtle-v2 last:border-b"
-                  >
+                  <div key={group.heading}>
                     <h3 className="flex">
                       <button
                         type="button"
@@ -405,11 +387,11 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
                             prev === group.heading ? null : group.heading
                           )
                         }
-                        className="flex flex-1 items-center justify-between gap-4 px-6 py-5 text-left text-sm font-medium text-text-heading-v2 outline-none transition-colors hover:bg-bg-surface-v2 cursor-pointer"
+                        className="flex flex-1 cursor-pointer items-center justify-between gap-4 px-5 py-4.5 text-left text-[16px] font-semibold text-[#1b1b20] outline-none transition-colors hover:bg-gray-50 sm:px-6"
                       >
                         <span>{group.heading}</span>
                         <Plus
-                          className={`h-5 w-5 shrink-0 text-icons-heading-v2 transition-transform duration-200 ${
+                          className={`h-5 w-5 shrink-0 text-[#1b1b20] transition-transform duration-200 ${
                             isOpen ? 'rotate-45' : ''
                           }`}
                           aria-hidden="true"
@@ -417,13 +399,13 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
                       </button>
                     </h3>
                     {isOpen && (
-                      <div className="px-6 pb-5">
+                      <div className="px-5 pb-5 sm:px-6">
                         <ul className="flex flex-col gap-2.5">
                           {group.links.map((item) => (
                             <li key={item.label}>
                               <Link
                                 href={item.href}
-                                className="text-desktop-body-s-medium text-text-paragraph-4-v2 transition-colors hover:text-text-heading-v2"
+                                className="text-[15px] font-normal text-gray-600 transition-colors hover:text-[#1b1b20]"
                               >
                                 {item.label}
                               </Link>
@@ -437,25 +419,25 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
               })}
             </div>
 
-            <div className="mt-6">
+            <div className="mt-7">
               <RequestAiSummaryRow onOpenCadenceSummary={() => setShowSummaryModal(true)} />
             </div>
           </div>
 
-          <div className="flex flex-col items-center gap-2 border border-border-subtle-v2 border-t-0 bg-bg-surface-raised-v2 px-6 py-4 text-center">
+          <div className="flex flex-col items-center gap-2.5 border-t border-gray-200/80 bg-white px-5 py-5 text-center sm:px-6">
             <Link
               href="/docs/cli/use-with-ai-agents"
-              className="flex items-center gap-2 text-desktop-body-s-medium text-text-paragraph-4-v2 transition-colors hover:text-text-heading-v2"
+              className="flex items-center gap-2 text-[14px] font-medium text-gray-600 transition-colors hover:text-[#1b1b20]"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               Hey AI, learn about us
             </Link>
-            <div className="flex flex-wrap items-center justify-center gap-4 text-desktop-body-xs-medium text-text-paragraph-4-v2">
+            <div className="flex flex-wrap items-center justify-center gap-4 text-[13px] font-medium text-gray-500">
               <p>© 2026 JWOKTA Inc.</p>
               <button
                 type="button"
                 onClick={handleOpenCookieSettings}
-                className="cursor-pointer underline decoration-[#d4d4d8] underline-offset-4 transition-colors hover:text-text-heading-v2"
+                className="cursor-pointer underline decoration-gray-300 underline-offset-4 transition-colors hover:text-[#1b1b20]"
               >
                 Cookie preferences
               </button>
@@ -464,7 +446,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
         </div>
 
         {/* Desktop Oversized Wordmark + Compliance Badges */}
-        <div className="relative hidden overflow-hidden lg:block">
+        <div className="relative hidden overflow-hidden bg-white lg:block">
           <div className="relative mx-auto max-w-[1240px]" style={{ aspectRatio: '1240 / 250' }}>
             <div className="-translate-x-1/2 pointer-events-none absolute bottom-[-10%] left-1/2 flex w-[99%] select-none items-end justify-center">
               <span className="font-display text-[215px] font-bold leading-[0.82] tracking-[-0.055em] text-[#18181b]">
@@ -500,7 +482,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
         </div>
 
         {/* Mobile Oversized Wordmark + Compliance Badges */}
-        <div className="relative overflow-hidden pt-8 lg:hidden">
+        <div className="relative overflow-hidden bg-white pt-6 lg:hidden">
           <div className="mb-4 flex items-center justify-center gap-4 px-5">
             <ComplianceSealBadge
               code="GDPR"

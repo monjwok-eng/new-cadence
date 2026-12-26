@@ -498,7 +498,7 @@ export function HeroSection() {
         {/* Enterprise Logo Grid */}
         <section
           aria-label="Enterprise customers"
-          className="-mt-px relative z-[1] w-full border-border-subtle-v2 border-t bg-bg-surface-v2"
+          className="-mt-px relative z-[1] w-full border-border-subtle-v2 border-t bg-white"
         >
           <div className="w-full">
             {/* Desktop 5x3 Grid */}
