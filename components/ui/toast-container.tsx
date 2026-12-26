@@ -1,12 +1,18 @@
 'use client';
 
 import React from 'react';
+import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, Check, Info, X } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 
 export function ToastContainer() {
+  const pathname = usePathname();
   const { toasts, dismissToast } = useApp();
+
+  if (pathname === '/login' || pathname === '/signup') {
+    return null;
+  }
 
   return (
     <div

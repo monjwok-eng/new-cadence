@@ -4,6 +4,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 
 const CADENCE_LOGO_SRC = '/images/logos/jwokta-logo.png';
+const CADENCE_ICON_SRC = '/images/logos/jwokta-icon.png';
 
 export function BrandMark({ className = 'h-7 w-8' }: { className?: string }) {
   return (
@@ -43,7 +44,7 @@ export function CadenceLogo({ className = 'h-8 w-auto' }: { className?: string }
 
 export function BrandLoader({
   themeAware = false,
-  sizeClassName = 'h-9 w-auto sm:h-11',
+  sizeClassName = 'h-11 w-11 sm:h-12 sm:w-12',
 }: {
   themeAware?: boolean;
   sizeClassName?: string;
@@ -63,7 +64,16 @@ export function BrandLoader({
         transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
         className="flex items-center justify-center"
       >
-        <CadenceLogo className={sizeClassName} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={CADENCE_ICON_SRC}
+          alt="JWOKTA"
+          width={407}
+          height={399}
+          decoding="async"
+          style={{ aspectRatio: '407 / 399' }}
+          className={`block shrink-0 select-none object-contain ${sizeClassName}`}
+        />
       </motion.div>
     </div>
   );

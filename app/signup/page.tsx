@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
-  CheckCircle2,
   Eye,
   EyeOff,
 } from 'lucide-react';
@@ -40,7 +39,6 @@ function SignupForm() {
     password?: string;
     form?: string;
   }>({});
-  const [successMsg, setSuccessMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
@@ -97,7 +95,6 @@ function SignupForm() {
         password,
         workspaceName.trim() || undefined
       );
-      setSuccessMsg('Account created. Redirecting to setup...');
       router.push(`/onboarding${pricingQuery}`);
     } catch (err) {
       setErrors({
@@ -109,11 +106,9 @@ function SignupForm() {
 
   const handleGoogleSignUp = async () => {
     setErrors({});
-    setSuccessMsg('');
     setGoogleSubmitting(true);
     try {
       await signInWithGoogle();
-      setSuccessMsg('Connected with Google. Preparing onboarding...');
     } catch (err) {
       setErrors({
         form: err instanceof Error ? err.message : 'Google sign-up failed.',
@@ -145,13 +140,6 @@ function SignupForm() {
           <div className="mt-5 flex items-center gap-2 rounded-[2px] border border-rose-300 bg-rose-50 px-3.5 py-3 text-xs text-rose-700">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{errors.form}</span>
-          </div>
-        )}
-
-        {successMsg && (
-          <div className="mt-5 flex items-center gap-2 rounded-[2px] border border-emerald-300 bg-emerald-50 px-3.5 py-3 text-xs text-emerald-700">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{successMsg}</span>
           </div>
         )}
 
@@ -254,6 +242,7 @@ function SignupForm() {
           <button
             type="submit"
             disabled={submitting || googleSubmitting}
+            aria-label={submitting ? 'Creating account' : undefined}
             className="relative inline-flex h-[52px] w-full cursor-pointer items-center justify-center overflow-hidden rounded-[2px] bg-[#1c1714] text-[15px] font-normal text-white transition-colors hover:bg-[#2d2622] disabled:cursor-wait disabled:opacity-90"
           >
             {submitting && (
@@ -263,17 +252,14 @@ function SignupForm() {
               />
             )}
             {submitting ? (
-              <span className="relative z-10 inline-flex items-center gap-2.5">
-                <span className="inline-flex items-center gap-[3px]" aria-hidden="true">
-                  {[0, 1, 2, 3].map((bar) => (
-                    <span
-                      key={bar}
-                      className="wave-bar h-3.5 w-[2.5px] rounded-full bg-white"
-                      style={{ animationDelay: `${bar * 0.12}s` }}
-                    />
-                  ))}
-                </span>
-                <span>Creating account</span>
+              <span className="relative z-10 inline-flex items-center gap-[3px]" aria-hidden="true">
+                {[0, 1, 2, 3].map((bar) => (
+                  <span
+                    key={bar}
+                    className="wave-bar h-3.5 w-[2.5px] rounded-full bg-white"
+                    style={{ animationDelay: `${bar * 0.12}s` }}
+                  />
+                ))}
               </span>
             ) : (
               'Create account'
@@ -293,7 +279,10 @@ function SignupForm() {
           type="button"
           onClick={handleGoogleSignUp}
           disabled={googleSubmitting || submitting}
-          className="relative flex h-[52px] w-full cursor-pointer items-center justify-start gap-4 overflow-hidden rounded-[2px] border border-[#c9c6c0] bg-white px-5 text-[15px] font-normal text-[#1c1714] transition-colors hover:bg-[#faf9f7] disabled:cursor-wait disabled:opacity-85"
+          aria-label={googleSubmitting ? 'Connecting with Google' : undefined}
+          className={`relative flex h-[52px] w-full cursor-pointer items-center overflow-hidden rounded-[2px] border border-[#c9c6c0] bg-white px-5 text-[15px] font-normal text-[#1c1714] transition-colors hover:bg-[#faf9f7] disabled:cursor-wait disabled:opacity-85 ${
+            googleSubmitting ? 'justify-center' : 'justify-start gap-4'
+          }`}
         >
           {googleSubmitting && (
             <span
@@ -301,21 +290,22 @@ function SignupForm() {
               className="btn-wave-shimmer pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-neutral-900/[0.06] to-transparent"
             />
           )}
-          <FcGoogle className="relative z-10 h-5 w-5 shrink-0" aria-hidden="true" />
-          <span className="relative z-10 inline-flex items-center gap-2.5">
-            <span>{googleSubmitting ? 'Connecting' : 'Continue with Google'}</span>
-            {googleSubmitting && (
-              <span className="inline-flex items-center gap-[3px]" aria-hidden="true">
-                {[0, 1, 2, 3].map((bar) => (
-                  <span
-                    key={bar}
-                    className="wave-bar h-3.5 w-[2.5px] rounded-full bg-[#1c1714]"
-                    style={{ animationDelay: `${bar * 0.12}s` }}
-                  />
-                ))}
-              </span>
-            )}
-          </span>
+          {googleSubmitting ? (
+            <span className="relative z-10 inline-flex items-center gap-[3px]" aria-hidden="true">
+              {[0, 1, 2, 3].map((bar) => (
+                <span
+                  key={bar}
+                  className="wave-bar h-3.5 w-[2.5px] rounded-full bg-[#1c1714]"
+                  style={{ animationDelay: `${bar * 0.12}s` }}
+                />
+              ))}
+            </span>
+          ) : (
+            <>
+              <FcGoogle className="relative z-10 h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className="relative z-10">Continue with Google</span>
+            </>
+          )}
         </button>
 
         <p className="mt-6 text-center text-[13.5px] text-[#4a4540]">
