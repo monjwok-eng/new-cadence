@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { motion } from 'motion/react';
-import { BrandMark } from '@/components/ui/brand-loader';
 
 type IntegrationId =
   | 'all'
@@ -214,58 +213,8 @@ export function DirectIntegrationsSection() {
             transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             className="mx-auto mt-12 max-w-5xl sm:mt-16"
           >
-            {/* Mobile Circular Orbs Grid */}
-            <div className="flex flex-col items-center gap-8 md:hidden">
-              <button
-                type="button"
-                onClick={() => setSelectedId('all')}
-                aria-label="JWOKTA integrations hub"
-                className="flex h-24 w-24 cursor-pointer items-center justify-center rounded-full border border-[#528BFF] bg-white text-[#155EEF] shadow-[0_18px_36px_-10px_rgba(16,24,40,0.14)] transition-transform hover:scale-105"
-              >
-                <BrandMark className="h-12 w-12" />
-              </button>
-              <div className="grid w-full grid-cols-4 gap-x-3 gap-y-6">
-                {ORBITAL_NODES.map((node) => {
-                  const isSelected = selectedId === node.id;
-                  const isHighlighted = selectedId === 'all' || isSelected;
-                  return (
-                    <button
-                      key={node.id}
-                      type="button"
-                      onClick={() => toggleNode(node.id)}
-                      className={`flex cursor-pointer flex-col items-center gap-2 transition-all duration-150 ${
-                        isSelected
-                          ? 'scale-105'
-                          : isHighlighted
-                            ? 'opacity-100'
-                            : 'opacity-40 hover:opacity-100'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-full shadow-[0_10px_24px_-6px_rgba(16,24,40,0.12)] ${node.bgClass} ${
-                          node.borderClass ?? ''
-                        } ${isSelected ? 'ring-4 ring-blue-500/25' : ''}`}
-                      >
-                        <Image
-                          src={node.iconSrc}
-                          alt={node.name}
-                          width={56}
-                          height={56}
-                          unoptimized
-                          className={node.imgClass}
-                        />
-                      </span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {node.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Desktop 1002x432 Concentric Rings + Floating Circular Orbs */}
-            <div className="relative hidden aspect-[1002/432] w-full overflow-hidden md:block">
+            {/* Responsive 1002x432 Concentric Rings + Floating Circular Orbs (Mobile & Desktop) */}
+            <div className="relative -mx-3 aspect-[1002/432] w-[calc(100%+1.5rem)] overflow-hidden sm:mx-0 sm:w-full">
               <svg
                 viewBox="0 0 1002 432"
                 fill="none"
@@ -317,7 +266,7 @@ export function DirectIntegrationsSection() {
                 </g>
               </svg>
 
-              {/* Center White Cadence Hub Orb (176x176 at 413, 130) */}
+              {/* Center White JWOKTA Hub Orb (176x176 at 413, 130) */}
               <button
                 type="button"
                 onClick={() => setSelectedId('all')}
@@ -327,9 +276,16 @@ export function DirectIntegrationsSection() {
                   top: '30.093%',
                   width: '17.565%',
                 }}
-                className="absolute z-10 flex aspect-square cursor-pointer items-center justify-center rounded-full border border-[#528BFF] bg-white text-[#155EEF] shadow-[0_24px_48px_-12px_rgba(16,24,40,0.14),0_8px_18px_-4px_rgba(16,24,40,0.06)] transition-transform duration-200 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-4"
+                className="absolute z-10 flex aspect-square cursor-pointer items-center justify-center rounded-full border border-[#528BFF] bg-white shadow-[0_14px_28px_-8px_rgba(16,24,40,0.14),0_4px_12px_-3px_rgba(16,24,40,0.06)] transition-transform duration-200 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-4 sm:shadow-[0_24px_48px_-12px_rgba(16,24,40,0.14),0_8px_18px_-4px_rgba(16,24,40,0.06)]"
               >
-                <BrandMark className="h-[52%] w-[52%]" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/logos/jwokta-icon.png"
+                  alt="JWOKTA"
+                  width={407}
+                  height={399}
+                  className="h-[52%] w-[52%] select-none object-contain"
+                />
               </button>
 
               {/* 8 Asymmetric Floating Circular Tool Orbs */}

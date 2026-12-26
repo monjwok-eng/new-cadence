@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { Check } from 'lucide-react';
 
 interface LogoItem {
   name: string;
@@ -274,66 +275,176 @@ function SimpleLogoCell({
 
 export function HeroSection() {
   return (
-    <section id="platform" className="w-full bg-bg-surface-v2 overflow-visible">
-      <div className="mx-auto max-w-[1240px] lg:border-x border-border-subtle-v2 lg:border-b bg-bg-surface-v2">
+    <section id="platform" className="w-full bg-white overflow-visible">
+      <div className="mx-auto max-w-[1240px] lg:border-x border-border-subtle-v2 lg:border-b bg-white">
         {/* Hero Layout */}
-        <div className="relative overflow-hidden">
-          {/* Hero Copy Column */}
-          <div className="relative flex flex-col items-start justify-center px-6 py-12 text-left lg:px-20 lg:py-24">
+        <div className="relative overflow-hidden bg-white pt-10 sm:pt-12 lg:pt-16">
+          {/* Centered Hero Copy Column */}
+          <div className="relative mx-auto flex flex-col items-center px-5 text-center sm:px-8 lg:px-20">
             {/* Hero Headline */}
-            <div className="xl:w-[680px]">
-              <h1 className="max-w-[345px] text-mobile-h1-medium text-text-heading-v2 sm:max-w-[400px] md:max-w-[440px] lg:max-w-none lg:text-desktop-h1-medium">
-                <span className="kF4GgG_word" style={{ animationDelay: '0.08s' }}>
-                  Conversational
-                </span>
-                <span className="lg:hidden"> </span>
-                <br className="hidden lg:block" />
-                <span className="kF4GgG_word" style={{ animationDelay: '0.12s' }}>
-                  agents
-                </span>{' '}
-                <span className="kF4GgG_word" style={{ animationDelay: '0.16s' }}>
-                  for
-                </span>{' '}
-                <span className="kF4GgG_word" style={{ animationDelay: '0.2s' }}>
-                  customer
-                </span>
-                <span className="lg:hidden"> </span>
-                <br className="hidden lg:block" />
-                <span className="kF4GgG_word" style={{ animationDelay: '0.24s' }}>
-                  experience
-                </span>
-              </h1>
-            </div>
+            <h1 className="max-w-[360px] font-display text-[2.25rem] font-bold leading-[1.09] tracking-[-0.03em] text-[#1b1b1b] sm:max-w-[560px] sm:text-[3rem] lg:max-w-[780px] lg:text-[3.85rem] lg:leading-[1.06]">
+              <span className="kF4GgG_word" style={{ animationDelay: '0.06s' }}>
+                AI
+              </span>{' '}
+              <span className="kF4GgG_word" style={{ animationDelay: '0.09s' }}>
+                chatbot
+              </span>{' '}
+              <span className="kF4GgG_word" style={{ animationDelay: '0.12s' }}>
+                that
+              </span>{' '}
+              <span className="kF4GgG_word" style={{ animationDelay: '0.15s' }}>
+                helps
+              </span>{' '}
+              <span className="kF4GgG_word" style={{ animationDelay: '0.18s' }}>
+                your
+              </span>{' '}
+              <span className="kF4GgG_word" style={{ animationDelay: '0.21s' }}>
+                customers
+              </span>{' '}
+              <span className="kF4GgG_word" style={{ animationDelay: '0.24s' }}>
+                and
+              </span>{' '}
+              <span className="kF4GgG_word" style={{ animationDelay: '0.27s' }}>
+                grows
+              </span>{' '}
+              <span className="kF4GgG_word" style={{ animationDelay: '0.3s' }}>
+                your
+              </span>{' '}
+              <span className="kF4GgG_word" style={{ animationDelay: '0.33s' }}>
+                sales
+              </span>
+            </h1>
 
             {/* Hero Subheading */}
             <p
-              className="kF4GgG_rowBlur mt-6 max-w-[530px] text-[17.5px] leading-[1.5] tracking-[-0.012em] text-text-paragraph-4-v2 md:max-w-none lg:max-w-[560px] lg:text-desktop-h7-medium"
+              className="kF4GgG_rowBlur mt-5 max-w-[355px] text-[1.125rem] font-normal leading-[1.45] tracking-[-0.012em] text-[#27272a] sm:mt-6 sm:max-w-[540px] sm:text-[1.25rem] lg:max-w-[650px] lg:text-[1.3125rem]"
               style={{ animationDelay: '0.16s' }}
             >
-              Build, deploy, and optimize conversational agents across{' '}
-              <span className="text-text-paragraph-1-v2 font-medium">chat, email, and voice</span>{' '}
-              that solve your customers&apos; issues and grow your revenue.
+              Train it on your website. Deploy it in minutes. AI Agent answers
+              questions, recommends products, and closes sales 24/7.
             </p>
 
-            {/* Primary & Secondary CTAs */}
+            {/* Primary CTA */}
             <div
-              className="kF4GgG_rowBlur mt-8 flex w-full flex-col gap-3 md:w-auto md:flex-row md:items-center"
-              style={{ animationDelay: '0.24s' }}
+              className="kF4GgG_rowBlur mt-7 flex w-full flex-col items-center sm:mt-8"
+              style={{ animationDelay: '0.22s' }}
             >
               <Link
                 href="/signup"
-                className="inline-flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-white/[0.24] bg-bg-inverse-v2 bg-[image:linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.048)_100%)] px-5 py-3 text-[15.5px] font-medium text-text-inverse-v2 shadow-[0_1px_2px_rgba(0,0,0,0.1),0_1px_3px_rgba(0,0,0,0.1)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out hover:[@media(hover:hover)]:bg-bg-brand-hover-v2 focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-bg-inverse-v2 disabled:pointer-events-none disabled:opacity-50 md:h-12 md:w-auto lg:text-desktop-body-m-medium"
+                className="inline-flex h-[56px] w-full max-w-[390px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] bg-[#0035FB] px-8 text-[17px] font-semibold text-white shadow-[0_2px_6px_rgba(0,53,251,0.22)] transition-colors duration-150 ease-out hover:bg-[#0029cc] focus-visible:outline-2 focus-visible:outline-[#0035FB] focus-visible:outline-offset-2 active:bg-[#0022aa] sm:w-auto sm:min-w-[260px]"
               >
                 Start free trial
               </Link>
-              <Link
-                href="/enterprise"
-                className="inline-flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-border-subtle-v2 bg-bg-surface-raised-v2 bg-[image:linear-gradient(0deg,rgba(228,228,231,0)_50%,rgba(228,228,231,0.2)_100%)] px-5 py-3 text-[15.5px] font-medium text-black shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out hover:[@media(hover:hover)]:bg-bg-brand-subtler-v2 focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-bg-surface-raised-v2 disabled:pointer-events-none disabled:opacity-50 md:h-12 md:w-auto lg:text-desktop-body-m-medium"
-              >
-                Get a demo
-              </Link>
+
+              {/* Trial Assurances */}
+              <ul className="mt-5 flex flex-col items-center gap-2.5 text-[15.5px] font-normal text-[#27272a] sm:mt-5 sm:flex-row sm:gap-7">
+                <li className="inline-flex items-center gap-2.5">
+                  <Check className="h-[18px] w-[18px] shrink-0 text-[#1b1b1b]" strokeWidth={2.5} aria-hidden="true" />
+                  <span>Free 14-day trial</span>
+                </li>
+                <li className="inline-flex items-center gap-2.5">
+                  <Check className="h-[18px] w-[18px] shrink-0 text-[#1b1b1b]" strokeWidth={2.5} aria-hidden="true" />
+                  <span>No credit card required</span>
+                </li>
+              </ul>
             </div>
-            <div className="kF4GgG_rowBlur" style={{ animationDelay: '0.24s' }} />
+          </div>
+
+          {/* Hero Portrait & Live JWOKTA Chat Showcase */}
+          <div
+            className="kF4GgG_rowBlur relative mx-auto mt-8 w-full max-w-[410px] px-2 sm:mt-10 sm:max-w-[580px] sm:px-4 lg:mt-12 lg:max-w-[700px]"
+            style={{ animationDelay: '0.28s' }}
+          >
+            {/* Woman Portrait flush to bottom border */}
+            <div className="relative mx-auto w-[62%] sm:w-[58%] lg:w-[56%]">
+              <Image
+                src="/images/hero/jwokta-hero-portrait.webp"
+                alt="Happy customer chatting with a JWOKTA AI agent on her phone"
+                width={644}
+                height={993}
+                priority
+                className="block h-auto w-full select-none object-contain object-bottom"
+              />
+            </div>
+
+            {/* Right Top Customer Question Bubble */}
+            <div className="absolute right-1 top-[49%] z-10 flex max-w-[60%] items-center gap-1.5 sm:right-0 sm:top-[50%] sm:max-w-[270px] sm:gap-2.5 lg:max-w-[300px]">
+              <div className="rounded-2xl border border-gray-300/90 bg-white px-3 py-2 text-left text-[11px] leading-[1.32] font-normal text-[#1b1b1b] shadow-[0_6px_20px_rgba(15,23,42,0.08)] sm:px-4 sm:py-2.5 sm:text-[13.5px] lg:text-[15px]">
+                How much time do I have for my order return?
+              </div>
+              <Image
+                src="/images/hero/jwokta-hero-avatar.webp"
+                alt="Debra"
+                width={44}
+                height={44}
+                className="h-8 w-8 shrink-0 rounded-full border border-white bg-white object-cover object-top shadow-sm sm:h-11 sm:w-11"
+              />
+            </div>
+
+            {/* Left JWOKTA Brand Badge + Blue Reply Bubble */}
+            <div className="absolute left-1 top-[65%] z-20 flex max-w-[58%] flex-col items-start sm:left-0 sm:top-[66%] sm:max-w-[285px] lg:max-w-[325px]">
+              {/* JWOKTA Bubble Icon with Radiating Lines + Wordmark */}
+              <div className="mb-1 flex items-end gap-1.5 pl-0.5 sm:mb-1.5 sm:gap-2">
+                <div className="relative h-9 w-9 shrink-0 sm:h-12 sm:w-12">
+                  {/* Three blue spark rays above top-right of speech bubble */}
+                  <svg
+                    viewBox="0 0 28 24"
+                    fill="none"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-2.5 -right-2.5 h-5 w-6 text-[#0035FB] sm:-top-3.5 sm:-right-3 sm:h-7 sm:w-8"
+                  >
+                    <path
+                      d="M5 10L7 2"
+                      stroke="currentColor"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M12 13L18 6"
+                      stroke="currentColor"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M16 19L24 17"
+                      stroke="currentColor"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/logos/jwokta-icon.png"
+                    alt=""
+                    aria-hidden="true"
+                    width={407}
+                    height={399}
+                    className="h-full w-full object-contain drop-shadow-sm"
+                  />
+                </div>
+                <span className="pb-1 font-display text-[11px] font-bold tracking-[0.01em] text-[#111827] sm:text-[13.5px]">
+                  JWOKTA
+                </span>
+              </div>
+
+              <div className="rounded-2xl bg-[#0035FB] px-3.5 py-2.5 text-left text-[11px] leading-[1.35] font-normal text-white shadow-[0_10px_28px_rgba(0,53,251,0.28)] sm:px-5 sm:py-3.5 sm:text-[13.5px] lg:text-[15px]">
+                Hi Debra! You can return your purchase within 7 days.
+              </div>
+            </div>
+
+            {/* Right Bottom Customer Reply Bubble */}
+            <div className="absolute right-1 bottom-[4%] z-10 flex max-w-[58%] items-center gap-1.5 sm:right-0 sm:bottom-[5%] sm:max-w-[260px] sm:gap-2.5 lg:max-w-[290px]">
+              <div className="rounded-2xl border border-gray-300/90 bg-white px-3 py-2 text-left text-[11px] leading-[1.32] font-normal text-[#1b1b1b] shadow-[0_6px_20px_rgba(15,23,42,0.08)] sm:px-4 sm:py-2.5 sm:text-[13.5px] lg:text-[15px]">
+                That&apos;s what I needed! Thx
+              </div>
+              <Image
+                src="/images/hero/jwokta-hero-avatar.webp"
+                alt="Debra"
+                width={44}
+                height={44}
+                className="h-8 w-8 shrink-0 rounded-full border border-white bg-white object-cover object-top shadow-sm sm:h-11 sm:w-11"
+              />
+            </div>
           </div>
         </div>
 

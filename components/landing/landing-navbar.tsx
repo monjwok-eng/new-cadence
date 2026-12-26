@@ -186,10 +186,10 @@ export function LandingNavbar({
     <>
       <header
         data-static-navbar="true"
-        className="sticky top-0 z-[45] border-[var(--nav-border)] border-b bg-[#fafafa]/95 backdrop-blur-md transition-colors duration-300 ease-out"
+        className="sticky top-0 z-[45] border-b border-gray-200/80 bg-white transition-shadow duration-200 ease-out"
         style={
           isScrolled
-            ? ({ backgroundColor: 'rgba(250, 250, 250, 0.98)' } as React.CSSProperties)
+            ? ({ boxShadow: '0 1px 0 rgba(0,0,0,0.03), 0 4px 12px rgba(0,0,0,0.03)' } as React.CSSProperties)
             : undefined
         }
       >
@@ -320,7 +320,7 @@ export function LandingNavbar({
             </div>
           </div>
 
-          {/* Mobile Accessible 44x44px 2-Line Hamburger Toggle */}
+          {/* Mobile Accessible 44x44px 3-Line Hamburger Toggle */}
           <div className="flex items-center lg:hidden">
             <button
               type="button"
@@ -328,31 +328,41 @@ export function LandingNavbar({
               aria-controls="mobile-nav-menu"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               onClick={mobileMenuOpen ? closeMobile : onOpenMobileMenu}
-              className="-mr-2.5 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--nav-text)] transition-colors duration-150 hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2"
+              className="-mr-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#1b1b1b] transition-colors duration-150 hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
             >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
-                  d="M3 8.5L21 8.5"
+                  d="M3.5 6.5H20.5"
                   stroke="currentColor"
-                  strokeWidth="1.7"
+                  strokeWidth="2.3"
                   strokeLinecap="round"
                   style={{
                     transformOrigin: '12px 12px',
                     transform: mobileMenuOpen
-                      ? 'translateY(3.5px) rotate(45deg)'
+                      ? 'translateY(5.5px) rotate(45deg)'
                       : 'translateY(0) rotate(0deg)',
                     transition: 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)',
                   }}
                 />
                 <path
-                  d="M3 15.5L21 15.5"
+                  d="M3.5 12H20.5"
                   stroke="currentColor"
-                  strokeWidth="1.7"
+                  strokeWidth="2.3"
+                  strokeLinecap="round"
+                  style={{
+                    opacity: mobileMenuOpen ? 0 : 1,
+                    transition: 'opacity 150ms ease',
+                  }}
+                />
+                <path
+                  d="M3.5 17.5H20.5"
+                  stroke="currentColor"
+                  strokeWidth="2.3"
                   strokeLinecap="round"
                   style={{
                     transformOrigin: '12px 12px',
                     transform: mobileMenuOpen
-                      ? 'translateY(-3.5px) rotate(-45deg)'
+                      ? 'translateY(-5.5px) rotate(-45deg)'
                       : 'translateY(0) rotate(0deg)',
                     transition: 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)',
                   }}
