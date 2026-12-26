@@ -501,37 +501,30 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
 
         {/* Mobile Oversized Wordmark + Compliance Badges */}
         <div className="relative overflow-hidden pt-8 lg:hidden">
-          <div className="relative h-[120px]">
-            <div className="-translate-x-1/2 pointer-events-none absolute bottom-[-8%] left-1/2 flex w-full select-none items-end justify-center">
-              <span className="font-display text-[82px] sm:text-[108px] font-bold leading-[0.82] tracking-[-0.05em] text-[#18181b]">
-                JWOKTA
-              </span>
-            </div>
-
-            <div className="absolute" style={{ left: '24px', bottom: '22px' }}>
-              <ComplianceSealBadge
-                code="GDPR"
-                subtitle="Ready"
-                ringColor="#155dfc"
-                sizeClass="h-16 w-16"
-              />
-            </div>
-            <div className="absolute" style={{ left: '104px', bottom: '36px' }}>
-              <ComplianceSealBadge
-                code="SOC 2"
-                subtitle="Type II"
-                ringColor="#18181b"
-                sizeClass="h-16 w-16"
-              />
-            </div>
-            <div className="absolute" style={{ right: '32px', bottom: '34px' }}>
-              <ComplianceSealBadge
-                code="HIPAA"
-                subtitle="Ready"
-                ringColor="#0f766e"
-                sizeClass="h-16 w-16"
-              />
-            </div>
+          <div className="mb-4 flex items-center justify-center gap-4 px-5">
+            <ComplianceSealBadge
+              code="GDPR"
+              subtitle="Ready"
+              ringColor="#155dfc"
+              sizeClass="h-16 w-16 shrink-0"
+            />
+            <ComplianceSealBadge
+              code="SOC 2"
+              subtitle="Type II"
+              ringColor="#18181b"
+              sizeClass="h-16 w-16 shrink-0"
+            />
+            <ComplianceSealBadge
+              code="HIPAA"
+              subtitle="Ready"
+              ringColor="#0f766e"
+              sizeClass="h-16 w-16 shrink-0"
+            />
+          </div>
+          <div className="flex w-full select-none items-end justify-center pb-1 pointer-events-none">
+            <span className="font-display text-[clamp(3.75rem,19vw,6.75rem)] font-bold leading-[0.86] tracking-[-0.05em] text-[#18181b]">
+              JWOKTA
+            </span>
           </div>
         </div>
       </div>
