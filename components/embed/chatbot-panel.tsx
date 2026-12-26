@@ -3126,7 +3126,7 @@ export function ChatbotPanel({
                     isDark ? 'text-zinc-200' : 'text-zinc-900'
                   }`}
                 >
-                  Cadence
+                  JWOKTA
                 </span>
               </span>
             </div>
@@ -3844,7 +3844,7 @@ export function ChatbotPanel({
                       isDark ? 'text-zinc-200' : 'text-zinc-900'
                     }`}
                   >
-                    Cadence
+                    JWOKTA
                   </span>
                 </span>
               </p>

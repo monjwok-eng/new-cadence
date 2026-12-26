@@ -20,7 +20,7 @@ const INDUSTRY_PAGES: Record<string, IndustryDetails> = {
     badge: 'Technology',
     headline: 'Resolve developer, billing, and API configuration inquiries in seconds',
     summary:
-      'Cadence indexes SDK guides, release notes, and API schemas so technical users get accurate code examples and account actions without waiting on support queues.',
+      'JWOKTA indexes SDK guides, release notes, and API schemas so technical users get accurate code examples and account actions without waiting on support queues.',
     accentColor: '#155dfc',
     userPrompt: 'How do I rotate my API key?',
     agentReply: 'Rotated and copied to your clipboard. The old key stays valid for 24 hours.',
@@ -252,7 +252,7 @@ const INDUSTRY_PAGES: Record<string, IndustryDetails> = {
     badge: 'Fitness & wellness',
     headline: 'Automate membership freezes, class bookings, and studio onboarding',
     summary:
-      'Keep front-desk teams focused on members in the studio while Cadence handles schedule questions, membership pauses, and guest passes automatically.',
+      'Keep front-desk teams focused on members in the studio while JWOKTA handles schedule questions, membership pauses, and guest passes automatically.',
     accentColor: '#155dfc',
     userPrompt: 'Can I freeze my membership?',
     agentReply: 'Frozen for August at no charge. Billing restarts 1 September on your usual date.',
@@ -301,7 +301,7 @@ export default async function IndustryPage({
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#18181b] text-white">
               <Compass className="h-4 w-4" />
             </span>
-            <span>Cadence</span>
+            <span>JWOKTA</span>
           </Link>
           <div className="flex shrink-0 items-center gap-3 sm:gap-4">
             <Link
@@ -371,7 +371,7 @@ export default async function IndustryPage({
                 <p>{industry.agentReply}</p>
                 <div className="mt-2.5 flex items-center gap-1.5 text-xs text-[#71717a]">
                   <MessageSquare className="h-3.5 w-3.5" />
-                  <span>Cadence AI Agent</span>
+                  <span>JWOKTA AI Agent</span>
                 </div>
               </div>
             </div>

@@ -1113,10 +1113,10 @@ export function PublicPricingView({
         <div className="mx-auto max-w-[1240px] border-t border-border-subtle-v2 bg-bg-surface-raised-v2 lg:border">
           <div className="flex flex-col items-start px-6 py-14 sm:px-8 md:items-center md:py-20 lg:px-20 lg:py-24">
             <h2 className="max-w-[780px] text-balance text-mobile-h2-medium text-text-heading-v2 md:text-center lg:text-desktop-h1-medium">
-              The world’s best customer experiences run on Cadence
+              The world’s best customer experiences run on JWOKTA
             </h2>
             <p className="mt-4 max-w-[680px] text-[17px] leading-[1.5] text-text-paragraph-4-v2 md:mt-6 md:text-center md:text-desktop-h7-regular">
-              Join thousands of teams using Cadence to build AI agents that deliver exceptional
+              Join thousands of teams using JWOKTA to build AI agents that deliver exceptional
               support at scale — across chat, email, and voice.
             </p>
             <div className="mt-8 flex w-full flex-col gap-3 md:w-auto md:flex-row">

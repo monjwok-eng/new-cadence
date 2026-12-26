@@ -742,7 +742,7 @@ export function CreateChatbotPage() {
               <p className="flex items-start gap-2 text-sm text-gray-700">
                 <Lock className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" />
                 <span>
-                  Watermark settings need the Remove &lsquo;Powered by Cadence&rsquo;
+                  Watermark settings need the Remove &lsquo;Powered by JWOKTA&rsquo;
                   add-on on the chatbot owner&rsquo;s account. The chatbot owner can add
                   it on the{' '}
                   <Link
@@ -770,7 +770,7 @@ export function CreateChatbotPage() {
                     name="watermarkText"
                     aria-label="Watermark Text"
                     type="text"
-                    placeholder="Powered by Cadence"
+                    placeholder="Powered by JWOKTA"
                     form="create-chatbot-form"
                     disabled
                     value=""
@@ -808,8 +808,8 @@ export function CreateChatbotPage() {
               <SettingToggle
                 id="hideWatermark"
                 name="hideWatermark"
-                title="Hide Powered By (Cadence Branding)"
-                description="Do not show the Cadence watermark."
+                title="Hide Powered By (JWOKTA Branding)"
+                description="Do not show the JWOKTA watermark."
                 checked={false}
                 onChange={() => {}}
                 disabled

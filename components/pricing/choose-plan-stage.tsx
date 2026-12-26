@@ -518,7 +518,7 @@ export function ChoosePlanStage({
       <div className="mx-auto flex w-[1160px] max-w-full flex-col gap-6 px-4 lg:px-0">
         {/* Header Logo */}
         <header className="flex items-center justify-between">
-          <Link aria-label="Cadence home" href="/" className="inline-flex items-center">
+          <Link aria-label="JWOKTA home" href="/" className="inline-flex items-center">
             <CadenceLogo className="h-7 w-auto" />
           </Link>
           {isBusy && (

@@ -24,7 +24,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
     tagline: 'Public Infrastructure & Global Design Engineering',
     headline: 'How Arcadis built a repeatable AI communication model for public infrastructure projects',
     summary:
-      'Arcadis leveraged Cadence to transform thousands of pages of municipal engineering blueprints, environmental assessments, and traffic detour plans into an instant, multi-lingual conversational AI agent for civic stakeholders.',
+      'Arcadis leveraged JWOKTA to transform thousands of pages of municipal engineering blueprints, environmental assessments, and traffic detour plans into an instant, multi-lingual conversational AI agent for civic stakeholders.',
     metrics: [
       { value: '100%', label: 'Officially sourced answers' },
       { value: '24/7', label: 'Citizen access to project info' },
@@ -51,7 +51,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
     tagline: 'Immersive Social Virtual Reality Experiences',
     headline: 'How Sandbox VR gives 1,000+ employees instant operational answers across 90 locations',
     summary:
-      'Operating holodeck-style VR arenas across North America, Europe, and Asia requires precise hardware troubleshooting and customer safety procedures. Sandbox VR uses Cadence as an internal AI co-pilot for arena staff.',
+      'Operating holodeck-style VR arenas across North America, Europe, and Asia requires precise hardware troubleshooting and customer safety procedures. Sandbox VR uses JWOKTA as an internal AI co-pilot for arena staff.',
     metrics: [
       { value: '93%', label: 'Resolution accuracy' },
       { value: '1000+', label: 'Questions resolved per week' },
@@ -63,7 +63,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
       'Fragmented operational manuals spread across Notion, Google Docs, and training videos.',
     ],
     results: [
-      'Unified all gear maintenance guides, safety protocols, and SOPs into a single voice-enabled Cadence agent.',
+      'Unified all gear maintenance guides, safety protocols, and SOPs into a single voice-enabled JWOKTA agent.',
       'Arena managers and floor staff ask spoken questions from floor tablets and get instant fix steps.',
       'Weekend guest downtime decreased by 60%, resulting in higher arena throughput and guest NPS.',
     ],
@@ -78,7 +78,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
     tagline: 'Higher Education Guidance & Media Platform',
     headline: 'How Thotis Media guides 7 million French students with a constellation of 18 AI agents',
     summary:
-      'Thotis Media deployed an ecosystem of 18 specialized Cadence agents across university admission programs, trade schools, and financial aid guides to advise millions of prospective college students.',
+      'Thotis Media deployed an ecosystem of 18 specialized JWOKTA agents across university admission programs, trade schools, and financial aid guides to advise millions of prospective college students.',
     metrics: [
       { value: '7M', label: 'Students guided per year' },
       { value: '18', label: 'Specialized AI agents deployed' },
@@ -105,7 +105,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
     tagline: 'Precision Timepieces & Global Consumer Retail',
     headline: 'How Citizen delivers instant watch care, warranty, and Eco-Drive guidance worldwide',
     summary:
-      'Citizen Watch uses Cadence across global e-commerce storefronts to help shoppers compare Eco-Drive calibers, register warranties, and troubleshoot timepiece settings instantaneously.',
+      'Citizen Watch uses JWOKTA across global e-commerce storefronts to help shoppers compare Eco-Drive calibers, register warranties, and troubleshoot timepiece settings instantaneously.',
     metrics: [
       { value: '64%', label: 'Support ticket deflection' },
       { value: '< 1.5s', label: 'Average response latency' },
@@ -144,7 +144,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
       'Creators wanting interactive step-by-step guidance while adjusting live studio gear.',
     ],
     results: [
-      'Deployed Cadence directly inside Opal’s help portal and onboarding flow.',
+      'Deployed JWOKTA directly inside Opal’s help portal and onboarding flow.',
       'Resolved 72% of pre-purchase compatibility and post-purchase setup questions automatically.',
       'Freed engineering and CX specialists to focus on complex studio integrations.',
     ],
@@ -159,7 +159,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
     tagline: 'Developer Web Data & Crawling Infrastructure',
     headline: 'How Firecrawl turns API docs and SDK specs into instant developer answers',
     summary:
-      'Firecrawl embedded a documentation-trained Cadence agent inside its developer portal so engineers can generate scraping schemas, debug rate limits, and copy working code snippets immediately.',
+      'Firecrawl embedded a documentation-trained JWOKTA agent inside its developer portal so engineers can generate scraping schemas, debug rate limits, and copy working code snippets immediately.',
     metrics: [
       { value: '81%', label: 'Developer docs queries resolved' },
       { value: '3.2x', label: 'Faster time to first API call' },
@@ -171,7 +171,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
       'High Discord and support inbox volume around crawling parameters and markdown extraction.',
     ],
     results: [
-      'Connected Cadence directly to Firecrawl’s docs, OpenAPI schema, and changelog.',
+      'Connected JWOKTA directly to Firecrawl’s docs, OpenAPI schema, and changelog.',
       'Developers receive copy-ready code snippets calibrated to the latest SDK release.',
       'Significantly reduced repetitive developer support tickets while accelerating API adoption.',
     ],
@@ -198,7 +198,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
       'Long phone queues at regional tax offices during legislative changes.',
     ],
     results: [
-      'Trained a strictly grounded Cadence assistant exclusively on official public tax regulations.',
+      'Trained a strictly grounded JWOKTA assistant exclusively on official public tax regulations.',
       'Citizens receive immediate clarity on required forms and filing timelines at any hour.',
       'Dramatically reduced strain on regional call centers during peak filing months.',
     ],
@@ -252,7 +252,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
       'Scaling support coverage sustainably without proportional headcount growth.',
     ],
     results: [
-      'Deployed Cadence across web chat and portal channels tailored to each market’s policies.',
+      'Deployed JWOKTA across web chat and portal channels tailored to each market’s policies.',
       'Half of all inbound J Force inquiries are resolved instantly without reaching human agents.',
       'Agents receive real-time answers on order status and procedures on the go.',
     ],
@@ -279,7 +279,7 @@ const CASE_STUDIES: Record<string, CaseStudyDetails> = {
       'Ensuring compliant, clear financial explanations in natural conversational Spanish.',
     ],
     results: [
-      'Embedded Cadence as the first-line assistant across Aplazo’s web and help center experiences.',
+      'Embedded JWOKTA as the first-line assistant across Aplazo’s web and help center experiences.',
       'Automated 68% of recurring payment and onboarding questions with accurate policy grounding.',
       'Reduced wait times while allowing support specialists to focus on complex account cases.',
     ],
@@ -312,7 +312,7 @@ export default async function CustomerCaseStudyPage({ params }: PageProps) {
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#18181b] text-white">
               <Compass className="h-4 w-4" />
             </span>
-            <span>Cadence</span>
+            <span>JWOKTA</span>
           </Link>
           <div className="flex shrink-0 items-center gap-3 sm:gap-4">
             <Link
@@ -409,7 +409,7 @@ export default async function CustomerCaseStudyPage({ params }: PageProps) {
               <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#18181b] text-white">
                 <CheckCircle2 className="h-3.5 w-3.5 text-white" />
               </span>
-              <span>The Cadence Outcome</span>
+              <span>The JWOKTA Outcome</span>
             </h2>
             <ul className="flex flex-col gap-3 text-sm text-[#52525b] leading-relaxed">
               {study.results.map((r, i) => (
@@ -425,7 +425,7 @@ export default async function CustomerCaseStudyPage({ params }: PageProps) {
         {/* CTA Card */}
         <div className="mt-12 rounded-lg border border-[#e4e4e7] bg-[#18181b] p-8 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="max-w-lg">
-            <h3 className="text-xl font-medium">Ready to scale customer resolution with Cadence?</h3>
+            <h3 className="text-xl font-medium">Ready to scale customer resolution with JWOKTA?</h3>
             <p className="mt-1 text-xs text-[#a1a1aa] leading-relaxed">
               Train your first agent on your website or support knowledge base in minutes.
             </p>
@@ -443,7 +443,7 @@ export default async function CustomerCaseStudyPage({ params }: PageProps) {
       {/* Footer */}
       <footer className="border-t border-[#e4e4e7] bg-white py-8 mt-16">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 text-xs text-[#71717a]">
-          <p>© {new Date().getFullYear()} Cadence. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} JWOKTA. All rights reserved.</p>
           <div className="flex items-center gap-4">
             <Link href="/" className="hover:text-[#18181b] transition-colors">Home</Link>
             <Link href="/pricing" className="hover:text-[#18181b] transition-colors">Pricing</Link>

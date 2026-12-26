@@ -53,7 +53,7 @@ const CHAT_BUBBLES: ChatBubblePreset[] = [
   },
   {
     id: 'brand-blue',
-    name: 'Cadence Blue Pill',
+    name: 'JWOKTA Blue Pill',
     description: 'High-contrast blue pill launcher with label and online status dot.',
     renderBubble: () => (
       <div className="inline-flex items-center gap-2.5 rounded-full bg-blue-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg">

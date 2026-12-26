@@ -431,7 +431,7 @@ function AgentsViewContent() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">Agents</h1>
           <p className="mt-1 text-sm font-normal text-gray-500">
-            Manage CLI, API, and MCP access for your Cadence account.
+            Manage CLI, API, and MCP access for your JWOKTA account.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -479,10 +479,10 @@ function AgentsViewContent() {
             </div>
             <div>
               <h2 className="text-lg font-semibold text-gray-950">
-                Use Cadence CLI with AI agents
+                Use JWOKTA CLI with AI agents
               </h2>
               <p className="mt-1 text-sm text-gray-600">
-                Give your personal AI assistant a scoped CLI profile and the Cadence skill file
+                Give your personal AI assistant a scoped CLI profile and the JWOKTA skill file
                 so it can manage chatbots, knowledge, settings, conversations, and account tasks
                 safely.
               </p>
@@ -967,7 +967,7 @@ function AgentsViewContent() {
                   Connect an MCP app
                 </h2>
                 <p className="mt-1 text-xs text-gray-500">
-                  Add the Cadence MCP server to Claude Desktop, Cursor, or any MCP client.
+                  Add the JWOKTA MCP server to Claude Desktop, Cursor, or any MCP client.
                 </p>
               </div>
               <button

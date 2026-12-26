@@ -10,7 +10,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const page = getDocsPageBySlug(slug.join('/'));
   return {
-    title: `${page.title} - Cadence Docs`,
+    title: `${page.title} - JWOKTA Docs`,
     description: page.description,
   };
 }

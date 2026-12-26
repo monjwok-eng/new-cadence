@@ -67,12 +67,12 @@ export async function sendResendEmail(params: {
   }
 
   const fromAddress =
-    process.env.RESEND_FROM_EMAIL?.trim() || 'Cadence <onboarding@resend.dev>';
+    process.env.RESEND_FROM_EMAIL?.trim() || 'JWOKTA <onboarding@resend.dev>';
 
   const payload: Record<string, unknown> = {
     from: fromAddress,
     to: recipients,
-    subject: sanitizeHeaderText(params.subject, 200) || 'Notification from Cadence',
+    subject: sanitizeHeaderText(params.subject, 200) || 'Notification from JWOKTA',
     html: params.html,
     text: params.text,
   };
@@ -158,7 +158,7 @@ export async function sendLeadNotificationEmail(params: {
       <p style="margin:0 0 16px;font-size:14px;color:#4b5563;">${intro}</p>
       <table style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">${htmlRows}</table>
       <div style="margin-top:20px;">
-        <a href="${escapeHtml(leadsUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 18px;border-radius:8px;">View Leads in Cadence</a>
+        <a href="${escapeHtml(leadsUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 18px;border-radius:8px;">View Leads in JWOKTA</a>
       </div>
     </div>
   `;
@@ -264,7 +264,7 @@ export async function sendWorkspaceInviteEmail(params: {
   replyTo?: string;
 }) {
   const joinUrl = `${DEFAULT_APP_ORIGIN}/signup`;
-  const subject = `You're invited to join ${sanitizeHeaderText(params.workspaceName, 80)} on Cadence`;
+  const subject = `You're invited to join ${sanitizeHeaderText(params.workspaceName, 80)} on JWOKTA`;
 
   const html = `
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;">
@@ -277,7 +277,7 @@ export async function sendWorkspaceInviteEmail(params: {
   `;
 
   const text = [
-    `${params.inviterName} invited you to join ${params.workspaceName} on Cadence as a ${params.role}.`,
+    `${params.inviterName} invited you to join ${params.workspaceName} on JWOKTA as a ${params.role}.`,
     `Sign up or sign in here: ${joinUrl}`,
   ].join('\n');
 

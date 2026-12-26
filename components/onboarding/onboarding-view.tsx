@@ -474,7 +474,7 @@ export function OnboardingView() {
           <header className="sticky top-0 z-10 flex w-full max-w-[452px] items-center justify-between bg-white px-5 py-4 lg:static lg:h-8 lg:px-0 lg:py-0">
             <Link
               href="/"
-              aria-label="Cadence home"
+              aria-label="JWOKTA home"
               className="flex items-center text-neutral-950 whitespace-nowrap"
             >
               <CadenceLogo className="h-6 w-auto" />
@@ -519,7 +519,7 @@ export function OnboardingView() {
               <div className="flex flex-1 flex-col gap-6">
                 <div className="flex flex-col gap-2">
                   <h1 className="text-[28px] leading-[1.3] font-semibold tracking-[-0.02em] text-neutral-950">
-                    Welcome to Cadence
+                    Welcome to JWOKTA
                   </h1>
                   <p className="text-[14px] leading-[1.4] text-neutral-500">
                     I&apos;ll read your website and shape your AI agent from it while you answer a few quick questions.
@@ -868,7 +868,7 @@ export function OnboardingView() {
 
           {/* Footer */}
           <footer className="hidden w-[452px] items-center justify-between text-sm text-neutral-500 lg:flex">
-            <span>© 2026 Cadence Inc.</span>
+            <span>© 2026 JWOKTA Inc.</span>
             <nav className="flex items-center gap-3">
               <button
                 type="button"
@@ -918,7 +918,7 @@ export function OnboardingView() {
               </span>
               <div className="flex min-h-0 flex-col gap-6 overflow-hidden">
                 <p className="text-[18px] leading-[1.2] font-semibold tracking-[-0.02em] text-neutral-950">
-                  “Cadence is a strong signal of how customer support will evolve. It is an early adopter of the agentic approach, which will become increasingly effective, trusted, and prominent.”
+                  “JWOKTA is a strong signal of how customer support will evolve. It is an early adopter of the agentic approach, which will become increasingly effective, trusted, and prominent.”
                 </p>
                 <p className="shrink-0 text-[16px] leading-[1.4] text-neutral-500">
                   <strong className="font-semibold text-neutral-950">Marc Manara</strong>, Head of Startups
@@ -1028,7 +1028,7 @@ export function OnboardingView() {
           <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-neutral-950">
-                {legalDialog === 'terms' ? 'Cadence Terms of Service' : 'Cadence Privacy Notice'}
+                {legalDialog === 'terms' ? 'JWOKTA Terms of Service' : 'JWOKTA Privacy Notice'}
               </h2>
               <button
                 type="button"
@@ -1041,8 +1041,8 @@ export function OnboardingView() {
             </div>
             <p className="mt-3 text-sm leading-relaxed text-neutral-600">
               {legalDialog === 'terms'
-                ? 'Your Cadence workspace, voice chatbots, and indexed knowledge sources belong exclusively to your organization. You control allowed domains and agent activation at all times.'
-                : 'Cadence stores workspace profiles and knowledge snippets inside isolated tenant databases. Visitor transcripts and leads are readable only by verified workspace members.'}
+                ? 'Your JWOKTA workspace, voice chatbots, and indexed knowledge sources belong exclusively to your organization. You control allowed domains and agent activation at all times.'
+                : 'JWOKTA stores workspace profiles and knowledge snippets inside isolated tenant databases. Visitor transcripts and leads are readable only by verified workspace members.'}
             </p>
             <div className="mt-5 flex justify-end">
               <button

@@ -844,7 +844,7 @@ export function EnterpriseDemoView() {
                         <textarea
                           id={messageId}
                           name="message"
-                          placeholder="We want to deploy Cadence across 12 different products."
+                          placeholder="We want to deploy JWOKTA across 12 different products."
                           value={message}
                           onChange={(e) => setMessage(e.target.value)}
                           className="h-[104px] w-full resize-none rounded-[8px] border border-border-subtle-v2 bg-bg-surface-raised-v2 px-3 py-3 text-desktop-body-s-medium text-text-heading-v2 shadow-xs outline-none placeholder:text-[#a1a1aa] focus-visible:border-zinc-900"

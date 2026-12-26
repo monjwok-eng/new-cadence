@@ -4,15 +4,15 @@ export async function GET() {
   const spec = {
     openapi: '3.1.0',
     info: {
-      title: 'Cadence API v2',
+      title: 'JWOKTA API v2',
       version: '2.0.0',
       description:
-        'REST API for managing Cadence voice & text chatbots, knowledge sources, leads, and agent tokens.',
+        'REST API for managing JWOKTA voice & text chatbots, knowledge sources, leads, and agent tokens.',
     },
     servers: [
       {
         url: 'https://api.cadence.ai/v2',
-        description: 'Cadence Production API',
+        description: 'JWOKTA Production API',
       },
     ],
     security: [{ bearerAuth: [] }],
@@ -21,7 +21,7 @@ export async function GET() {
         bearerAuth: {
           type: 'http',
           scheme: 'bearer',
-          bearerFormat: 'Cadence API Token',
+          bearerFormat: 'JWOKTA API Token',
         },
       },
     },

@@ -61,7 +61,7 @@ export const PUBLIC_PLAN_CARDS: PublicPlanCard[] = [
     monthlyPrice: '$40',
     yearlyPrice: '$32',
     yearlySavingsLabel: 'Save $96 yearly',
-    description: 'The ideal entry point to Cadence.',
+    description: 'The ideal entry point to JWOKTA.',
     creditsLabel: '700 message credits/month',
     ctaLabel: 'Start 7-day trial',
     ctaVariant: 'secondary',
@@ -127,7 +127,7 @@ export const PUBLIC_PLAN_CARDS: PublicPlanCard[] = [
         tooltip: 'Connect external Model Context Protocol tools and servers securely.',
       },
       {
-        label: 'Cadence Helpdesk inbox',
+        label: 'JWOKTA Helpdesk inbox',
         icon: 'headset',
         tooltip: 'Shared inbox, ticketing, routing, shifts, triggers, macros, and human handoff.',
       },
@@ -185,7 +185,7 @@ export const PUBLIC_PLAN_CARDS: PublicPlanCard[] = [
     ctaVariant: 'secondary',
     features: [
       {
-        label: 'Cadence Enterprise agent',
+        label: 'JWOKTA Enterprise agent',
         icon: 'enterpriseAgent',
         tooltip: 'Dedicated high-throughput agent architecture built for enterprise scale.',
       },
@@ -239,8 +239,8 @@ export const PLAN_ADDONS: AddOnItem[] = [
   },
   {
     id: 'remove-branding',
-    title: "Remove 'Powered By Cadence'",
-    description: 'Remove the Cadence branding from your deployed agents.',
+    title: "Remove 'Powered By JWOKTA'",
+    description: 'Remove the JWOKTA branding from your deployed agents.',
     price: '$99',
     unit: '/month',
     icon: 'whiteLabel',
@@ -357,7 +357,7 @@ export const COMPARISON_CATEGORIES: ComparisonCategory[] = [
   },
   {
     id: 'helpdesk',
-    title: 'Cadence Helpdesk',
+    title: 'JWOKTA Helpdesk',
     rows: [
       {
         label: 'Shared inbox & ticketing',
@@ -533,7 +533,7 @@ export const PRICING_FAQS: FaqItem[] = [
   {
     question: 'How do I know the final size of my document?',
     paragraphs: [
-      'Once you attach your document(s) for upload, Cadence will show you the extracted data size of all the attached documents.',
+      'Once you attach your document(s) for upload, JWOKTA will show you the extracted data size of all the attached documents.',
     ],
   },
   {
@@ -550,27 +550,27 @@ export const PRICING_FAQS: FaqItem[] = [
     ],
   },
   {
-    question: 'Does Cadence support custom integrations?',
+    question: 'Does JWOKTA support custom integrations?',
     paragraphs: [
-      "Yes. On Enterprise, Cadence's team works directly with you to build custom integrations and Actions for internal systems beyond the standard integration library.",
+      "Yes. On Enterprise, JWOKTA's team works directly with you to build custom integrations and Actions for internal systems beyond the standard integration library.",
     ],
   },
   {
-    question: 'What does working with Cadence look like for enterprises?',
+    question: 'What does working with JWOKTA look like for enterprises?',
     paragraphs: [
       'A named team helps scope, build, test, and launch your agent, then stays involved after go-live, including custom integrations, SSO, SLAs, a HIPAA Business Associate Agreement with zero data retention, and pricing modeled on your actual volumes.',
     ],
   },
   {
-    question: 'Does Cadence train AI models on customer data?',
+    question: 'Does JWOKTA train AI models on customer data?',
     paragraphs: [
-      'No. Cadence does not use customer data to train, retrain, fine-tune, or otherwise improve any AI model, and this applies to all accounts regardless of plan. Customer data is used solely to deliver the service to that customer. In addition, HIPAA-enabled accounts are covered by our zero data retention policy.',
+      'No. JWOKTA does not use customer data to train, retrain, fine-tune, or otherwise improve any AI model, and this applies to all accounts regardless of plan. Customer data is used solely to deliver the service to that customer. In addition, HIPAA-enabled accounts are covered by our zero data retention policy.',
     ],
   },
   {
-    question: 'How does Cadence pricing compare with Fin, Zendesk and Gorgias?',
+    question: 'How does JWOKTA pricing compare with Fin, Zendesk and Gorgias?',
     paragraphs: [
-      'Cadence has no seat fees on Basic and Business, and the Helpdesk is included. Fin, Zendesk and Gorgias charge per outcome, resolution or AI interaction on top of seats or ticket volume, whereas Cadence keeps pricing predictable as your team scales.',
+      'JWOKTA has no seat fees on Basic and Business, and the Helpdesk is included. Fin, Zendesk and Gorgias charge per outcome, resolution or AI interaction on top of seats or ticket volume, whereas JWOKTA keeps pricing predictable as your team scales.',
     ],
   },
 ];

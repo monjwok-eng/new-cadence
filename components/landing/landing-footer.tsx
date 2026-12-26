@@ -17,7 +17,7 @@ const TOP_ROW_GROUPS: FooterGroup[] = [
     heading: 'Product',
     links: [
       { label: 'Security', href: '/docs/legal/privacy' },
-      { label: 'Cadence Experts', href: '/agents' },
+      { label: 'JWOKTA Experts', href: '/agents' },
       { label: 'Hire an Expert', href: '/create-chatbot' },
       { label: 'Affiliates', href: '/signup' },
     ],
@@ -35,7 +35,7 @@ const TOP_ROW_GROUPS: FooterGroup[] = [
   {
     heading: 'Compare',
     links: [
-      { label: 'Switch to Cadence', href: '/signup' },
+      { label: 'Switch to JWOKTA', href: '/signup' },
       { label: 'AI agent benchmark', href: '/#trusted' },
       { label: 'Switch from Fin', href: '/use-cases/customer-support-agent' },
       { label: 'Switch from Decagon', href: '/use-cases/sales-agent' },
@@ -92,7 +92,7 @@ const BOTTOM_ROW_GROUPS: FooterGroup[] = [
 const ALL_GROUPS: FooterGroup[] = [...TOP_ROW_GROUPS, ...BOTTOM_ROW_GROUPS];
 
 const AI_SUMMARY_PROMPT = encodeURIComponent(
-  "Explain what it's actually like to use Cadence as a customer support team building an AI voice and chat agent. Walk through how teams train Cadence on docs and URLs, monitor conversation logs and analytics, deploy across voice, chat, email, and Slack, and escalate smoothly to human teams."
+  "Explain what it's actually like to use JWOKTA as a customer support team building an AI voice and chat agent. Walk through how teams train JWOKTA on docs and URLs, monitor conversation logs and analytics, deploy across voice, chat, email, and Slack, and escalate smoothly to human teams."
 );
 
 function CadenceIconGlyph() {
@@ -121,7 +121,7 @@ function SocialLinksRow() {
     <div className="flex items-center gap-3">
       <Link
         href="/#platform"
-        aria-label="Cadence on X"
+        aria-label="JWOKTA on X"
         className="text-icons-paragraph-3-v2 transition-colors hover:text-icons-paragraph-4-v2"
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -133,7 +133,7 @@ function SocialLinksRow() {
       </Link>
       <Link
         href="/#industries"
-        aria-label="Cadence on Instagram"
+        aria-label="JWOKTA on Instagram"
         className="text-icons-paragraph-3-v2 transition-colors hover:text-icons-paragraph-4-v2"
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -153,7 +153,7 @@ function SocialLinksRow() {
       </Link>
       <Link
         href="/docs/introduction/quickstart"
-        aria-label="Cadence on YouTube"
+        aria-label="JWOKTA on YouTube"
         className="text-icons-paragraph-3-v2 transition-colors hover:text-icons-paragraph-4-v2"
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -175,7 +175,7 @@ function RequestAiSummaryRow({ onOpenCadenceSummary }: { onOpenCadenceSummary: (
         <button
           type="button"
           onClick={onOpenCadenceSummary}
-          aria-label="Ask Cadence to summarize Cadence"
+          aria-label="Ask JWOKTA to summarize JWOKTA"
           className="inline-flex cursor-pointer items-center justify-center transition-colors hover:text-icons-heading-v2"
         >
           <CadenceIconGlyph />
@@ -184,7 +184,7 @@ function RequestAiSummaryRow({ onOpenCadenceSummary }: { onOpenCadenceSummary: (
           href={`https://www.perplexity.ai/?q=${AI_SUMMARY_PROMPT}`}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Ask Perplexity to summarize Cadence"
+          aria-label="Ask Perplexity to summarize JWOKTA"
           className="inline-flex transition-colors hover:text-icons-heading-v2"
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -200,7 +200,7 @@ function RequestAiSummaryRow({ onOpenCadenceSummary }: { onOpenCadenceSummary: (
           href={`https://chatgpt.com/?q=${AI_SUMMARY_PROMPT}&hints=search`}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Ask ChatGPT to summarize Cadence"
+          aria-label="Ask ChatGPT to summarize JWOKTA"
           className="inline-flex transition-colors hover:text-icons-heading-v2"
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -214,7 +214,7 @@ function RequestAiSummaryRow({ onOpenCadenceSummary }: { onOpenCadenceSummary: (
           href={`https://claude.ai/new?q=${AI_SUMMARY_PROMPT}`}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Ask Claude to summarize Cadence"
+          aria-label="Ask Claude to summarize JWOKTA"
           className="inline-flex transition-colors hover:text-icons-heading-v2"
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -358,7 +358,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
           <div className="flex items-center justify-between border-border-subtle-v2 border-t px-20 py-5">
             <div className="flex items-center gap-5">
               <p className="text-desktop-body-xs-medium text-text-paragraph-4-v2">
-                © 2026 Cadence Inc.
+                © 2026 JWOKTA Inc.
               </p>
               <button
                 type="button"
@@ -451,7 +451,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
               Hey AI, learn about us
             </Link>
             <div className="flex flex-wrap items-center justify-center gap-4 text-desktop-body-xs-medium text-text-paragraph-4-v2">
-              <p>© 2026 Cadence Inc.</p>
+              <p>© 2026 JWOKTA Inc.</p>
               <button
                 type="button"
                 onClick={handleOpenCookieSettings}
@@ -468,7 +468,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
           <div className="relative mx-auto max-w-[1240px]" style={{ aspectRatio: '1240 / 250' }}>
             <div className="-translate-x-1/2 pointer-events-none absolute bottom-[-10%] left-1/2 flex w-[99%] select-none items-end justify-center">
               <span className="font-display text-[215px] font-bold leading-[0.82] tracking-[-0.055em] text-[#18181b]">
-                Cadence
+                JWOKTA
               </span>
             </div>
 
@@ -504,7 +504,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
           <div className="relative h-[120px]">
             <div className="-translate-x-1/2 pointer-events-none absolute bottom-[-8%] left-1/2 flex w-full select-none items-end justify-center">
               <span className="font-display text-[82px] sm:text-[108px] font-bold leading-[0.82] tracking-[-0.05em] text-[#18181b]">
-                Cadence
+                JWOKTA
               </span>
             </div>
 
@@ -541,7 +541,7 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Cadence AI summary"
+          aria-label="JWOKTA AI summary"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
           onClick={() => setShowSummaryModal(false)}
         >
@@ -561,10 +561,10 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
             </div>
             <div className="mt-4 space-y-3 text-sm leading-relaxed text-text-paragraph-2-v2">
               <p className="font-medium text-text-heading-v2">
-                Cadence Platform Summary
+                JWOKTA Platform Summary
               </p>
               <p>
-                Cadence is an enterprise AI voice and chat agent platform built for customer support, sales qualification, and product guidance. Teams train agents directly from website URLs, PDFs, DOCX files, and help centers in minutes.
+                JWOKTA is an enterprise AI voice and chat agent platform built for customer support, sales qualification, and product guidance. Teams train agents directly from website URLs, PDFs, DOCX files, and help centers in minutes.
               </p>
               <p>
                 Every deployment supports low-latency browser voice conversations, embeddable website widgets, lead capture workflows, conversation analytics, and strict domain security controls.

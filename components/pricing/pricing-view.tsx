@@ -630,11 +630,11 @@ export function PricingView() {
     subscriptionStatus: string;
   }) => {
     const content = [
-      'CADENCE BILLING RECEIPT',
+      'JWOKTA BILLING RECEIPT',
       '=======================',
       `Invoice ID: ${invoice.id}`,
       `Account: ${email || 'Workspace Owner'}`,
-      `Workspace: ${activeWorkspace?.name || 'Cadence Workspace'}`,
+      `Workspace: ${activeWorkspace?.name || 'JWOKTA Workspace'}`,
       businessDetails
         ? `Business: ${businessDetails.companyName} (Tax ID: ${businessDetails.taxId})`
         : 'Business: N/A',
@@ -929,10 +929,10 @@ export function PricingView() {
             <div className="bg-blue-50 shadow-sm transition-all duration-150 rounded-xl border border-blue-200 hover:shadow-md">
               <div className="p-6">
                 <p className="text-base font-semibold text-gray-900">
-                  Remove &apos;Powered by Cadence&apos; (Addon)
+                  Remove &apos;Powered by JWOKTA&apos; (Addon)
                 </p>
                 <p className="text-sm font-medium text-gray-600 mt-1">
-                  You can purchase this addon to edit/remove &apos;Powered by Cadence&apos; branding.
+                  You can purchase this addon to edit/remove &apos;Powered by JWOKTA&apos; branding.
                 </p>
                 <div className="mt-5">
                   <button
@@ -1784,7 +1784,7 @@ export function PricingView() {
                   Change your plan
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Choose a Cadence tier and billing cadence for{' '}
+                  Choose a JWOKTA tier and billing cadence for{' '}
                   {activeWorkspace?.name || 'your workspace'}.
                 </p>
               </div>
@@ -2017,7 +2017,7 @@ export function PricingView() {
                   Business details
                 </h2>
                 <p className="text-xs text-gray-500">
-                  Shown on your downloadable Cadence invoices.
+                  Shown on your downloadable JWOKTA invoices.
                 </p>
               </div>
             </div>

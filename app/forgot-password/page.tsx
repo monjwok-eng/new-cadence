@@ -155,7 +155,7 @@ export default function ForgotPasswordPage() {
             href="/login"
             className="text-[14px] font-medium text-[#1c1714] underline underline-offset-4 hover:opacity-75"
           >
-            Back to Cadence Studio
+            Back to JWOKTA Studio
           </Link>
         </div>
       </div>

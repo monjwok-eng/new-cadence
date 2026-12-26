@@ -49,7 +49,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
 
   function renderInlineContainers(cfg, baseOrigin, hostName, pageUrl) {
     var agentId = cfg.id;
-    var agentName = (cfg.name || 'Cadence Chatbot').trim();
+    var agentName = (cfg.name || 'JWOKTA Chatbot').trim();
     whenDomReady(function () {
       var selector = '.cadence-chat-widget[data-chatbot-id="' + agentId + '"]';
       var containers = document.querySelectorAll(selector);
@@ -69,7 +69,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
           encodeURIComponent(hostName) +
           '&page=' +
           encodeURIComponent(pageUrl);
-        iframe.title = agentName + ' - Powered by Cadence';
+        iframe.title = agentName + ' - Powered by JWOKTA';
         iframe.setAttribute('allow', 'microphone; autoplay; clipboard-write');
         iframe.style.width = '100%';
         iframe.style.height = '100%';
@@ -109,7 +109,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
     var welcomeMessage = (cfg.welcomeMessage || 'Hello! How can I assist you today?').trim();
     var tooltipText = (wc.tooltip || welcomeMessage).trim();
     var hideTooltip = Boolean(wc.hideTooltip);
-    var agentName = (cfg.name || 'Cadence Chatbot').trim();
+    var agentName = (cfg.name || 'JWOKTA Chatbot').trim();
 
     var isOpen = false;
     var isExpanded = false;
@@ -421,7 +421,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
           encodeURIComponent(hostName) +
           '&page=' +
           encodeURIComponent(pageUrl);
-        iframeEl.title = agentName + ' - Powered by Cadence';
+        iframeEl.title = agentName + ' - Powered by JWOKTA';
         iframeEl.setAttribute('allow', 'microphone; autoplay; clipboard-write');
         iframeEl.style.width = '100%';
         iframeEl.style.height = '100%';

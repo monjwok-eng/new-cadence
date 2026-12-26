@@ -276,53 +276,12 @@ export function HeroSection() {
   return (
     <section id="platform" className="w-full bg-bg-surface-v2 overflow-visible">
       <div className="mx-auto max-w-[1240px] lg:border-x border-border-subtle-v2 lg:border-b bg-bg-surface-v2">
-        {/* Hero Two-Column Layout */}
-        <div className="relative overflow-hidden lg:flex">
-          {/* Left Hero Copy Column */}
-          <div className="relative flex flex-col items-start justify-center px-6 pt-11 pb-11 text-left lg:min-h-[720px] lg:flex-1 lg:px-20 lg:pt-12 lg:pb-28">
-            {/* G2 Rating Kicker */}
-            <div className="kF4GgG_rowBlur" style={{ animationDelay: '0s' }}>
-              <div className="flex flex-row items-center gap-3">
-                <div className="flex flex-row items-center gap-2">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      fillRule="evenodd"
-                      clipRule="evenodd"
-                      d="M24 12C24 18.6274 18.6274 24 12 24C5.37264 24 0 18.6274 0 12C0 5.37264 5.37264 0 12 0C18.6274 0 24 5.37264 24 12Z"
-                      fill="#FF492C"
-                    />
-                    <path
-                      fillRule="evenodd"
-                      clipRule="evenodd"
-                      d="M17.2007 9.18926H15.1499C15.2056 8.86785 15.4038 8.68857 15.8067 8.48457L16.1846 8.29291C16.86 7.94688 17.2193 7.55741 17.2193 6.92064C17.2193 6.51883 17.0645 6.20347 16.7546 5.97489C16.4511 5.74613 16.0793 5.63477 15.6517 5.63477C15.311 5.63477 15.0011 5.72136 14.7162 5.90059C14.4374 6.07377 14.2267 6.2963 14.0966 6.57441L14.6915 7.16793C14.9206 6.7043 15.2552 6.47553 15.6951 6.47553C16.0669 6.47553 16.2962 6.66725 16.2962 6.93293C16.2962 7.1556 16.1846 7.34093 15.7571 7.55741L15.5154 7.67481C14.9888 7.94064 14.6233 8.24352 14.4126 8.58969C14.202 8.92968 14.0966 9.36849 14.0966 9.89409V10.0363H17.2007V9.18926Z"
-                      fill="white"
-                    />
-                    <path
-                      fillRule="evenodd"
-                      clipRule="evenodd"
-                      d="M16.922 11.0195H13.5315L11.8364 13.9563H15.2269L16.922 16.8931L18.6171 13.9563L16.922 11.0195Z"
-                      fill="white"
-                    />
-                    <path
-                      fillRule="evenodd"
-                      clipRule="evenodd"
-                      d="M12.1236 15.9167C9.9622 15.9167 8.20377 14.1596 8.20377 11.9996C8.20377 9.83975 9.9622 8.08252 12.1236 8.08252L13.4656 5.276C13.0317 5.18994 12.583 5.14453 12.1236 5.14453C8.33515 5.14453 5.26392 8.2137 5.26392 11.9996C5.26392 15.7856 8.33515 18.8546 12.1236 18.8546C13.6341 18.8546 15.0303 18.3664 16.1636 17.5398L14.6774 14.9676C13.9909 15.5583 13.0986 15.9167 12.1236 15.9167Z"
-                      fill="white"
-                    />
-                  </svg>
-                  <span className="text-[15.5px] font-medium text-text-heading-v2 tabular-nums">
-                    4.8
-                  </span>
-                </div>
-                <span className="h-4 w-px bg-border-mid-v2" aria-hidden="true" />
-                <span className="text-[15.5px] font-normal text-text-paragraph-4-v2">
-                  The leading AI Agent for CX
-                </span>
-              </div>
-            </div>
-
+        {/* Hero Layout */}
+        <div className="relative overflow-hidden">
+          {/* Hero Copy Column */}
+          <div className="relative flex flex-col items-start justify-center px-6 py-12 text-left lg:px-20 lg:py-24">
             {/* Hero Headline */}
-            <div className="mt-7 xl:w-[564px]">
+            <div className="xl:w-[680px]">
               <h1 className="max-w-[345px] text-mobile-h1-medium text-text-heading-v2 sm:max-w-[400px] md:max-w-[440px] lg:max-w-none lg:text-desktop-h1-medium">
                 <span className="kF4GgG_word" style={{ animationDelay: '0.08s' }}>
                   Conversational
@@ -348,7 +307,7 @@ export function HeroSection() {
 
             {/* Hero Subheading */}
             <p
-              className="kF4GgG_rowBlur mt-6 max-w-[530px] text-[17.5px] leading-[1.5] tracking-[-0.012em] text-text-paragraph-4-v2 md:max-w-none lg:max-w-[530px] lg:text-desktop-h7-medium"
+              className="kF4GgG_rowBlur mt-6 max-w-[530px] text-[17.5px] leading-[1.5] tracking-[-0.012em] text-text-paragraph-4-v2 md:max-w-none lg:max-w-[560px] lg:text-desktop-h7-medium"
               style={{ animationDelay: '0.16s' }}
             >
               Build, deploy, and optimize conversational agents across{' '}
@@ -375,30 +334,6 @@ export function HeroSection() {
               </Link>
             </div>
             <div className="kF4GgG_rowBlur" style={{ animationDelay: '0.24s' }} />
-          </div>
-
-          {/* Right Hero Visual Panel — Looping Hero Data Sources Video with Poster Fallback */}
-          <div className="relative min-h-[460px] w-full overflow-hidden bg-[#0f172a] sm:min-h-[520px] lg:min-h-[720px] lg:w-[44%] lg:shrink-0 lg:border-l lg:border-border-subtle-v2">
-            <Image
-              alt=""
-              aria-hidden="true"
-              fill
-              priority
-              referrerPolicy="no-referrer"
-              src="/images/hero/hero-bg.webp"
-              className="pointer-events-none object-cover object-top lg:object-center"
-            />
-            <video
-              className="absolute inset-0 h-full w-full object-cover object-top opacity-100 transition-opacity duration-700 ease-out lg:object-center"
-              src="https://backend.chatbase.co/storage/v1/object/public/chatbase/homepage/hero-data-sources.mp4"
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="auto"
-              poster="/images/hero/hero-bg.webp"
-              aria-hidden="true"
-            />
           </div>
         </div>
 

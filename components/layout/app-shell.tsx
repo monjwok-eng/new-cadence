@@ -591,7 +591,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     Contact Support
                   </h2>
                   <p className="text-xs text-gray-500">
-                    Get help from the Cadence team
+                    Get help from the JWOKTA team
                   </p>
                 </div>
               </div>
@@ -682,7 +682,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     Share Feedback
                   </h2>
                   <p className="text-xs text-gray-500">
-                    Tell us what you&apos;d like to see next in Cadence
+                    Tell us what you&apos;d like to see next in JWOKTA
                   </p>
                 </div>
               </div>
@@ -703,7 +703,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 if (!feedbackMessage.trim()) return;
                 pushToast({
                   title: 'Feedback received',
-                  description: 'Thank you for helping us improve Cadence.',
+                  description: 'Thank you for helping us improve JWOKTA.',
                   variant: 'success',
                 });
                 setFeedbackMessage('');

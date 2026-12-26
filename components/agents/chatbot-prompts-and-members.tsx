@@ -461,7 +461,7 @@ export function ChatbotPromptsView({
                           ? 'We have escalated the conversation to human support. Please share any additional details you want to include in the support request.'
                           : actionType === 'link'
                             ? 'https://yourcompany.com/pricing'
-                            : 'What is the pricing of Cadence?'
+                            : 'What is the pricing of JWOKTA?'
                       }
                       rows={3}
                       value={messageText}

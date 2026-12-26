@@ -126,7 +126,7 @@ function LoginForm() {
             Welcome
           </h1>
           <p className="mt-3 text-[14.5px] leading-snug text-[#2b2623]">
-            Log in to Cadence to continue to Cadence Studio.
+            Log in to JWOKTA to continue to JWOKTA Studio.
           </p>
         </div>
 

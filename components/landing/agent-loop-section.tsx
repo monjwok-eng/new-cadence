@@ -195,7 +195,7 @@ export function AgentLoopSection() {
               viewBox="0 0 425 400"
               className="mx-auto block h-auto w-full max-w-[425px] overflow-visible select-none"
               role="img"
-              aria-label="The Cadence agent at the center of six customers, reaching each of them in turn."
+              aria-label="The JWOKTA agent at the center of six customers, reaching each of them in turn."
             >
               <defs>
                 {VERTICES.map((v) => (

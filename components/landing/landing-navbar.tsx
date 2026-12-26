@@ -20,7 +20,7 @@ const PRODUCT_ITEMS: NavDropdownItem[] = [
   },
   {
     label: 'Voice Agents Guide',
-    description: 'Learn how Cadence handles natural, low-latency conversational voice interactions.',
+    description: 'Learn how JWOKTA handles natural, low-latency conversational voice interactions.',
     href: '/docs/guides/voice-agents',
   },
   {
@@ -66,12 +66,12 @@ const RESOURCES_ITEMS: NavDropdownItem[] = [
   },
   {
     label: 'Industries & Systems',
-    description: 'See how Cadence adapts across retail, healthcare, finance, and SaaS.',
+    description: 'See how JWOKTA adapts across retail, healthcare, finance, and SaaS.',
     href: '/#industries',
   },
   {
     label: 'Customer Stories',
-    description: 'Explore how teams resolve millions of conversations with Cadence.',
+    description: 'Explore how teams resolve millions of conversations with JWOKTA.',
     href: '/#trusted',
   },
 ];

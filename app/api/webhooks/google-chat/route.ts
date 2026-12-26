@@ -329,7 +329,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            'No Cadence chatbot is linked to this Google Cloud project number.',
+            'No JWOKTA chatbot is linked to this Google Cloud project number.',
         },
         { status: 403 }
       );
@@ -431,7 +431,7 @@ export async function POST(req: NextRequest) {
     if (isExplicitAppHome || isImplicitAddonAppHome) {
       const homeCard = {
         header: {
-          title: (widget.name || 'Cadence').slice(0, 80),
+          title: (widget.name || 'JWOKTA').slice(0, 80),
           subtitle: (widget.businessName || 'AI Assistant').slice(0, 80),
         },
         sections: [

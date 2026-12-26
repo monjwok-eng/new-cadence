@@ -50,12 +50,12 @@ export async function POST(req: NextRequest) {
 
       const emailResult = await sendResendEmail({
         to: [email],
-        subject: `${code} is your Cadence verification code`,
+        subject: `${code} is your JWOKTA verification code`,
         html: `
           <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #171717;">
             <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 600;">Verify your email</h2>
             <p style="margin: 0 0 20px; font-size: 14px; color: #525252; line-height: 1.5;">
-              Enter this 6-digit verification code in Cadence to continue to your workspace:
+              Enter this 6-digit verification code in JWOKTA to continue to your workspace:
             </p>
             <div style="background: #f5f5f5; border: 1px solid #e5e5e5; border-radius: 10px; padding: 16px; text-align: center; font-size: 28px; font-weight: 700; letter-spacing: 6px; font-family: monospace; color: #171717;">
               ${code}
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
             </p>
           </div>
         `,
-        text: `Your Cadence verification code is: ${code}\n\nThis code expires in 10 minutes.`,
+        text: `Your JWOKTA verification code is: ${code}\n\nThis code expires in 10 minutes.`,
       });
 
       if (!emailResult.sent) {

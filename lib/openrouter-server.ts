@@ -377,7 +377,7 @@ export async function generateOpenRouterChatReply(params: {
     Authorization: `Bearer ${apiKey}`,
     'Content-Type': 'application/json',
     'HTTP-Referer': getAppReferer(),
-    'X-Title': 'Cadence',
+    'X-Title': 'JWOKTA',
   };
 
   try {
@@ -753,7 +753,7 @@ export async function streamOpenRouterChatReply(params: {
     Authorization: `Bearer ${apiKey}`,
     'Content-Type': 'application/json',
     'HTTP-Referer': getAppReferer(),
-    'X-Title': 'Cadence',
+    'X-Title': 'JWOKTA',
   };
 
   try {

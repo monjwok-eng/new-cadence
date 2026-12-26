@@ -1574,7 +1574,7 @@ export function ChatbotSettingsView({
                     </div>
                     <p className="flex items-start gap-2 text-sm text-gray-700">
                       <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-gray-500 mt-0.5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z"></path></svg>
-                      <span>Watermark settings need the Remove &lsquo;Powered by Cadence&rsquo; add-on on the chatbot owner&apos;s account. The chatbot owner can add it on the <Link href="/pricing" className="font-medium text-blue-700 underline underline-offset-2 rounded hover:text-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Billing page</Link>.</span>
+                      <span>Watermark settings need the Remove &lsquo;Powered by JWOKTA&rsquo; add-on on the chatbot owner&apos;s account. The chatbot owner can add it on the <Link href="/pricing" className="font-medium text-blue-700 underline underline-offset-2 rounded hover:text-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Billing page</Link>.</span>
                     </p>
                     <div>
                       <div className="flex justify-between"><label htmlFor="watermarkText" className="block text-sm font-medium leading-6 text-gray-900">Watermark Text</label></div>
@@ -1585,7 +1585,7 @@ export function ChatbotSettingsView({
                           id="watermarkText"
                           aria-label="Watermark Text"
                           type="text"
-                          placeholder="Powered by Cadence"
+                          placeholder="Powered by JWOKTA"
                           form="update-appearance-form"
                           disabled
                           value=""
@@ -1610,13 +1610,13 @@ export function ChatbotSettingsView({
                     </div>
                     <div className="flex items-start justify-between gap-6 cursor-not-allowed opacity-75">
                       <label htmlFor="hideWatermark" className="min-w-0 flex-1 cursor-not-allowed">
-                        <p className="text-base font-medium text-gray-900">Hide Powered By (Cadence Branding)</p>
-                        <p className="text-sm font-normal text-gray-600 mt-1">Do not show the Cadence watermark.</p>
+                        <p className="text-base font-medium text-gray-900">Hide Powered By (JWOKTA Branding)</p>
+                        <p className="text-sm font-normal text-gray-600 mt-1">Do not show the JWOKTA watermark.</p>
                       </label>
                       <ToggleSwitch
                         id="hideWatermark"
                         name="hideWatermark"
-                        label="Hide Powered By (Cadence Branding)"
+                        label="Hide Powered By (JWOKTA Branding)"
                         formId="update-appearance-form"
                         checked={false}
                         onChange={() => {}}
@@ -2552,7 +2552,7 @@ export function ChatbotSettingsView({
                           subdomains. Leave empty to allow the widget on any website.
                           With a domain set, the chatbot&apos;s own chat link opens only
                           from these websites: a shared link, QR code or bookmark shows
-                          that the chat is not available there. Your Cadence dashboard
+                          that the chat is not available there. Your JWOKTA dashboard
                           preview always keeps working.
                         </p>
                       </div>
@@ -2627,7 +2627,7 @@ export function ChatbotSettingsView({
                             Disable smart follow up questions
                           </span>
                           <span className="mt-1 block text-sm font-normal text-gray-600">
-                            Cadence suggests smart follow up questions to help the user
+                            JWOKTA suggests smart follow up questions to help the user
                             get required information faster. Click this toggle to
                             disable it.
                           </span>

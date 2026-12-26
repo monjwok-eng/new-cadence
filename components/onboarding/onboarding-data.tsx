@@ -60,7 +60,7 @@ export const REFERRAL_OPTIONS: ChipOption[] = [
   },
   {
     id: 'website',
-    label: 'Another website using Cadence',
+    label: 'Another website using JWOKTA',
     renderIcon: () => <BrandMark className="h-4 w-4 text-neutral-900" />,
   },
   {
@@ -180,7 +180,7 @@ export const ACTION_STACK_OPTIONS: ChipOption[] = [
 export const HELPDESK_STACK_OPTIONS: ChipOption[] = [
   {
     id: 'cadence',
-    label: 'Cadence',
+    label: 'JWOKTA',
     renderIcon: () => <BrandMark className="h-4 w-4 text-neutral-900" />,
   },
   {

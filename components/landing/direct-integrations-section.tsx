@@ -219,7 +219,7 @@ export function DirectIntegrationsSection() {
               <button
                 type="button"
                 onClick={() => setSelectedId('all')}
-                aria-label="Cadence integrations hub"
+                aria-label="JWOKTA integrations hub"
                 className="flex h-24 w-24 cursor-pointer items-center justify-center rounded-full border border-[#528BFF] bg-white text-[#155EEF] shadow-[0_18px_36px_-10px_rgba(16,24,40,0.14)] transition-transform hover:scale-105"
               >
                 <BrandMark className="h-12 w-12" />
@@ -321,7 +321,7 @@ export function DirectIntegrationsSection() {
               <button
                 type="button"
                 onClick={() => setSelectedId('all')}
-                aria-label="Show all Cadence direct integrations"
+                aria-label="Show all JWOKTA direct integrations"
                 style={{
                   left: '41.218%',
                   top: '30.093%',

@@ -5,18 +5,18 @@ import { AppShell } from '@/components/layout/app-shell';
 import { ToastContainer } from '@/components/ui/toast-container';
 
 export const metadata: Metadata = {
-  title: 'Cadence — AI Voice Agent Platform',
+  title: 'JWOKTA — AI Voice Agent Platform',
   description:
     'Create, train, and manage AI voice and chat agents for automated website customer conversations.',
   openGraph: {
-    title: 'Cadence — AI Voice Agent Platform',
+    title: 'JWOKTA — AI Voice Agent Platform',
     description:
       'Create, train, and manage AI voice and chat agents for automated website customer conversations.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Cadence — AI Voice Agent Platform',
+    title: 'JWOKTA — AI Voice Agent Platform',
     description:
       'Create, train, and manage AI voice and chat agents for automated website customer conversations.',
   },

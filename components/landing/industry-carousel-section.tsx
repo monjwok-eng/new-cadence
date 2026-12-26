@@ -399,7 +399,7 @@ function IndustryCard({ tile, hiddenOnTab }: { tile: IndustryTile; hiddenOnTab?:
                 <div className="mt-3 flex items-center gap-1.5 text-blue-600">
                   <BrandMark className="h-4 w-5 shrink-0 text-blue-600" />
                   <span className="font-medium text-[13px] leading-[1.5] tracking-[-0.02em]">
-                    Cadence Agent
+                    JWOKTA Agent
                   </span>
                 </div>
               </div>

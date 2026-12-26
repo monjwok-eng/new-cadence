@@ -51,7 +51,7 @@ const USE_CASES: Record<string, UseCaseData> = {
     title: 'Sales Agent',
     tagline: 'Engage prospects, answer product questions, and guide conversations toward revenue.',
     description:
-      'Turn casual website visitors into qualified pipeline. Cadence greets high-intent prospects, qualifies budget and timeline, and captures contact information directly into your CRM.',
+      'Turn casual website visitors into qualified pipeline. JWOKTA greets high-intent prospects, qualifies budget and timeline, and captures contact information directly into your CRM.',
     badge: 'Sales & Revenue',
     stats: [
       { value: '+42%', label: 'Conversion rate improvement' },
@@ -101,7 +101,7 @@ const USE_CASES: Record<string, UseCaseData> = {
       },
       {
         title: 'Continuous Sync & Auto-Update',
-        desc: 'Whenever your product catalog or release notes change, Cadence updates its internal index automatically.',
+        desc: 'Whenever your product catalog or release notes change, JWOKTA updates its internal index automatically.',
       },
     ],
     previewImage: '/images/features/feature-smarter.1j0gv02lsnr5_.webp',
@@ -134,7 +134,7 @@ export default async function UseCasePage({ params }: PageProps) {
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#18181b] text-white">
               <Compass className="h-4 w-4" />
             </span>
-            <span>Cadence</span>
+            <span>JWOKTA</span>
           </Link>
           <div className="flex shrink-0 items-center gap-3 sm:gap-4">
             <Link
@@ -258,7 +258,7 @@ export default async function UseCasePage({ params }: PageProps) {
                 </div>
               ))}
               <div className="mt-4 pt-4 border-t border-[#e4e4e7] flex items-center justify-between text-xs text-[#71717a]">
-                <span>Cadence Voice &amp; Chat Engine</span>
+                <span>JWOKTA Voice &amp; Chat Engine</span>
                 <span className="font-mono text-[11px] text-[#18181b]">Zero hallucination</span>
               </div>
             </div>
@@ -282,7 +282,7 @@ export default async function UseCasePage({ params }: PageProps) {
       {/* Footer mirror */}
       <footer className="border-t border-[#e4e4e7] bg-white py-8">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 text-xs text-[#71717a]">
-          <p>© {new Date().getFullYear()} Cadence. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} JWOKTA. All rights reserved.</p>
           <div className="flex items-center gap-4">
             <Link href="/" className="hover:text-[#18181b] transition-colors">Home</Link>
             <Link href="/pricing" className="hover:text-[#18181b] transition-colors">Pricing</Link>

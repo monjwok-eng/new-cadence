@@ -30,7 +30,7 @@ function renderCallbackHtml(payload: Record<string, unknown>, message: string) {
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Connection Status — Cadence</title>
+    <title>Connection Status — JWOKTA</title>
     <style>
       body { font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #f8fafc; color: #0f172a; }
       .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 24px 28px; max-width: 420px; text-align: center; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08); }

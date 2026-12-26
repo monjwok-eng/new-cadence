@@ -51,7 +51,7 @@ export function BrandLoader({
   return (
     <div
       role="status"
-      aria-label="Loading Cadence"
+      aria-label="Loading JWOKTA"
       className={`flex min-h-screen items-center justify-center ${
         themeAware
           ? 'bg-neutral-50 text-[#14110f] dark:bg-neutral-950 dark:text-white'

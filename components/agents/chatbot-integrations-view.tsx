@@ -271,7 +271,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     name: 'Email',
     subtitle: 'AI email support',
     description:
-      "Give your chatbot an email address. Cadence answers your customers' emails, or drafts replies for your team to approve.",
+      "Give your chatbot an email address. JWOKTA answers your customers' emails, or drafts replies for your team to approve.",
     showPlusOnAction: false,
     iconBgClass: 'bg-blue-50 ring-1 ring-inset ring-blue-100',
     iconTextClass: 'text-blue-600',
@@ -281,11 +281,11 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     inputType: 'email',
     inputMode: 'email',
     helperText:
-      'Forward inbound support emails to your Cadence routing address or configure auto-draft mode.',
+      'Forward inbound support emails to your JWOKTA routing address or configure auto-draft mode.',
     docsHref: '/docs/introduction/quickstart',
     tutorialSteps: [
       'Enter the support email address where customer inquiries arrive.',
-      'Set up mail forwarding from your inbox provider to route new threads through Cadence.',
+      'Set up mail forwarding from your inbox provider to route new threads through JWOKTA.',
       'Review drafted responses or switch to automated replies anytime from your workspace.',
     ],
     billingHref: '/pricing',
@@ -296,7 +296,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     domainLabel: 'calendly.com',
     externalUrl: 'https://calendly.com',
     description:
-      'Connect Calendly with Cadence so visitors can schedule appointments directly inside chat and lead forms.',
+      'Connect Calendly with JWOKTA so visitors can schedule appointments directly inside chat and lead forms.',
     showPlusOnAction: true,
     LogoSvg: CalendlyLogoSvg,
     hasLightTileRing: true,
@@ -319,7 +319,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     domainLabel: 'google.com',
     externalUrl: 'https://google.com/chat',
     description:
-      'Connect Google Chat with Cadence and chat with your bot directly from Google Chat.',
+      'Connect Google Chat with JWOKTA and chat with your bot directly from Google Chat.',
     showPlusOnAction: true,
     LogoSvg: GoogleChatLogoSvg,
     hasLightTileRing: true,
@@ -328,7 +328,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     inputType: 'text',
     inputMode: 'numeric',
     helperText:
-      'The number of the Google Cloud project your Chat app belongs to: Google Cloud console -> Project settings. Cadence verifies every incoming Google Chat request against this project number.',
+      'The number of the Google Cloud project your Chat app belongs to: Google Cloud console -> Project settings. JWOKTA verifies every incoming Google Chat request against this project number.',
     docsHref: '/docs/guides/embed-sdk',
     tutorialSteps: [
       'Open Google Cloud Console, enable the Google Chat API, and open its Configuration tab.',
@@ -342,7 +342,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     domainLabel: 'messenger.com',
     externalUrl: 'https://messenger.com',
     description:
-      'Connect Messenger with Cadence and chat with your bot directly from Messenger.',
+      'Connect Messenger with JWOKTA and chat with your bot directly from Messenger.',
     showPlusOnAction: true,
     LogoSvg: MessengerLogoSvg,
     fieldLabel: 'Facebook Page ID',
@@ -355,7 +355,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     tutorialSteps: [
       'Locate your Facebook Page ID under Page Settings -> About.',
       'Paste the Page ID above and link your Messenger app webhook inside Meta for Developers.',
-      'Send a test message to your Facebook Page to confirm Cadence replies automatically.',
+      'Send a test message to your Facebook Page to confirm JWOKTA replies automatically.',
     ],
   },
   {
@@ -364,7 +364,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     domainLabel: 'whatsapp.com',
     externalUrl: 'https://whatsapp.com',
     description:
-      'Connect WhatsApp Business with Cadence and chat with your customers directly via WhatsApp.',
+      'Connect WhatsApp Business with JWOKTA and chat with your customers directly via WhatsApp.',
     showPlusOnAction: true,
     LogoSvg: WhatsappLogoSvg,
     fieldLabel: 'WhatsApp Phone Number ID',
@@ -386,7 +386,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     domainLabel: 'crisp.chat',
     externalUrl: 'https://crisp.chat',
     description:
-      'Connect Crisp Chat with Cadence and chat with your bot directly from Crisp Chat.',
+      'Connect Crisp Chat with JWOKTA and chat with your bot directly from Crisp Chat.',
     showPlusOnAction: true,
     LogoSvg: CrispLogoSvg,
     fieldLabel: 'Crisp Website ID',
@@ -398,7 +398,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     tutorialSteps: [
       'Open Crisp Dashboard -> Settings -> Website Settings and copy your Website ID.',
       'Paste the Website ID above and save your connection.',
-      'Enable the Cadence responder in Crisp so live chat inquiries receive instant knowledge-grounded answers.',
+      'Enable the JWOKTA responder in Crisp so live chat inquiries receive instant knowledge-grounded answers.',
     ],
   },
   {
@@ -407,7 +407,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     domainLabel: 'slack.com',
     externalUrl: 'https://slack.com',
     description:
-      'Connect Slack Chat with Cadence and chat with your bot directly from Slack.',
+      'Connect Slack Chat with JWOKTA and chat with your bot directly from Slack.',
     showPlusOnAction: true,
     LogoSvg: SlackLogoSvg,
     hasLightTileRing: true,
@@ -415,12 +415,12 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     fieldPlaceholder: '#customer-support',
     inputType: 'text',
     helperText:
-      'Mention @Cadence in any linked Slack channel to answer team or customer questions automatically.',
+      'Mention @JWOKTA in any linked Slack channel to answer team or customer questions automatically.',
     docsHref: '/docs/introduction/quickstart',
     tutorialSteps: [
       'Choose the Slack channel or paste your Slack App Bot Token to authorize workspace access.',
-      'Invite @Cadence to the channels where your team wants instant answers.',
-      'Mention @Cadence in any thread to query your synced knowledge base.',
+      'Invite @JWOKTA to the channels where your team wants instant answers.',
+      'Mention @JWOKTA in any thread to query your synced knowledge base.',
     ],
   },
   {
@@ -429,7 +429,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     domainLabel: 'freshdesk.com',
     externalUrl: 'https://freshdesk.com/freshdesk',
     description:
-      'Connect Freshdesk Chat with Cadence and chat with your bot directly from Freshdesk.',
+      'Connect Freshdesk Chat with JWOKTA and chat with your bot directly from Freshdesk.',
     showPlusOnAction: true,
     LogoSvg: FreshdeskLogoSvg,
     hasLightTileRing: true,
@@ -437,7 +437,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     fieldPlaceholder: 'yourcompany.freshdesk.com',
     inputType: 'text',
     helperText:
-      'Link your Freshdesk helpdesk portal so Cadence can respond inside Freshchat and ticket threads.',
+      'Link your Freshdesk helpdesk portal so JWOKTA can respond inside Freshchat and ticket threads.',
     docsHref: '/docs/guides/knowledge-sync',
     tutorialSteps: [
       'Enter your Freshdesk portal domain (e.g., yourcompany.freshdesk.com).',
@@ -451,14 +451,14 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     domainLabel: 'zendesk.com',
     externalUrl: 'https://zendesk.com',
     description:
-      'Install Cadence as a Zendesk AI Agent. One-click setup, no API keys needed.',
+      'Install JWOKTA as a Zendesk AI Agent. One-click setup, no API keys needed.',
     showPlusOnAction: true,
     LogoSvg: ZendeskLogoSvg,
     fieldLabel: 'Zendesk Subdomain',
     fieldPlaceholder: 'yourcompany.zendesk.com',
     inputType: 'text',
     helperText:
-      'Install the Cadence Zendesk app and paste your Chatbot ID below to authorize your subdomain.',
+      'Install the JWOKTA Zendesk app and paste your Chatbot ID below to authorize your subdomain.',
     docsHref: '/docs/guides/embed-sdk',
     tutorialSteps: [
       'Enter your Zendesk subdomain (e.g., yourcompany.zendesk.com).',
@@ -472,7 +472,7 @@ const INTEGRATIONS: IntegrationDefinition[] = [
     domainLabel: 'www.zoho.com',
     externalUrl: 'https://www.zoho.com/salesiq',
     description:
-      'Connect Zoho SalesIQ Chat with Cadence and chat with your bot directly from Zoho SalesIQ.',
+      'Connect Zoho SalesIQ Chat with JWOKTA and chat with your bot directly from Zoho SalesIQ.',
     showPlusOnAction: true,
     LogoSvg: ZohoSalesIqLogoSvg,
     fieldLabel: 'Zoho SalesIQ Screen Name',
@@ -1509,7 +1509,7 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
                 <div className="flex items-center justify-center gap-4">
                   <div
                     className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-gray-900 text-white shadow-xs"
-                    aria-label="Cadence"
+                    aria-label="JWOKTA"
                   >
                     <BrandMark className="h-8 w-9" />
                   </div>
@@ -1545,7 +1545,7 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
                   id="integration-modal-title"
                   className="mt-6 text-lg font-bold text-gray-900"
                 >
-                  Connecting {activeIntegration.name} to Cadence
+                  Connecting {activeIntegration.name} to JWOKTA
                 </p>
 
                 <Link

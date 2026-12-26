@@ -721,7 +721,7 @@ function DocsShellInner({ page }: { page: DocsPageEntry }) {
                 <div className="flex items-center gap-5 text-gray-400">
                   <Link
                     href="/dashboard"
-                    aria-label="Cadence Website"
+                    aria-label="JWOKTA Website"
                     className="hover:text-gray-700"
                   >
                     <Globe className="h-5 w-5" />
@@ -753,7 +753,7 @@ function DocsShellInner({ page }: { page: DocsPageEntry }) {
                 </div>
 
                 <div className="flex items-center gap-1.5 text-sm text-gray-400">
-                  <span>Cadence Documentation</span>
+                  <span>JWOKTA Documentation</span>
                 </div>
               </footer>
             </div>

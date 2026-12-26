@@ -110,7 +110,7 @@ const MONTHLY_CHANGELOGS: MonthlyChangelogSeed[] = [
     year: '2026',
     title: 'October 2026',
     summary:
-      'Working hours for new conversations, lead emails for returning visitors, a clear invitation email that you can send again, locking a conversation from the menu, a Cadence home view, settings tools that show working hours, replies to visitors, and read-only connections in the MCP server, chatbot lists without a 100 cap, conversations and leads closed on the MCP servers in HIPAA workspaces, the source of each conversation in Chat History, sign-in links that email security tools cannot use up, a Chat Modes option that lets the visitor choose the AI or a person, accepting or declining invites on the dashboard, answers that no longer wait for follow-up suggestions, a length limit with a count in the chat, Allowed Domains for the hosted chat page, a hand-off to your team that follows your team’s hours, AI answers by email with drafts for your team, replies from the dashboard to Messenger, your own footer for AI email replies, a list of the emails that the AI did not answer, pasted link lists that repair themselves, Messenger messages that Facebook refused marked in Chat History, Messenger connections that check each message, sign-in help for your mailbox, API v2 content errors with their real status, and a new sign-in link from the check-your-email page.',
+      'Working hours for new conversations, lead emails for returning visitors, a clear invitation email that you can send again, locking a conversation from the menu, a JWOKTA home view, settings tools that show working hours, replies to visitors, and read-only connections in the MCP server, chatbot lists without a 100 cap, conversations and leads closed on the MCP servers in HIPAA workspaces, the source of each conversation in Chat History, sign-in links that email security tools cannot use up, a Chat Modes option that lets the visitor choose the AI or a person, accepting or declining invites on the dashboard, answers that no longer wait for follow-up suggestions, a length limit with a count in the chat, Allowed Domains for the hosted chat page, a hand-off to your team that follows your team’s hours, AI answers by email with drafts for your team, replies from the dashboard to Messenger, your own footer for AI email replies, a list of the emails that the AI did not answer, pasted link lists that repair themselves, Messenger messages that Facebook refused marked in Chat History, Messenger connections that check each message, sign-in help for your mailbox, API v2 content errors with their real status, and a new sign-in link from the check-your-email page.',
     highlights: {
       features: [
         'Working hours schedule for live agent handoff and new conversation routing.',
@@ -210,12 +210,12 @@ const MONTHLY_CHANGELOGS: MonthlyChangelogSeed[] = [
     year: '2026',
     title: 'May 2026',
     summary:
-      'A new API, the Cadence CLI, and an MCP server so AI agents can build and manage chatbots.',
+      'A new API, the JWOKTA CLI, and an MCP server so AI agents can build and manage chatbots.',
     highlights: {
       features: [
         'Launched API v2 with scoped personal access tokens and OpenAPI 3.1 specification.',
-        'Released the Cadence CLI for terminal-based chatbot creation, training, and sync automation.',
-        'Introduced the Cadence MCP server for programmatic chatbot orchestration.',
+        'Released the JWOKTA CLI for terminal-based chatbot creation, training, and sync automation.',
+        'Introduced the JWOKTA MCP server for programmatic chatbot orchestration.',
       ],
       improvements: [
         'Unified error envelope across all API v2 routes with structured `requestId` diagnostics.',
@@ -229,7 +229,7 @@ const MONTHLY_CHANGELOGS: MonthlyChangelogSeed[] = [
     slug: 'changelog/2026-april',
     year: '2026',
     title: 'April 2026',
-    summary: 'Cadence on the Zendesk Marketplace and a new SDK command to open a fresh chat.',
+    summary: 'JWOKTA on the Zendesk Marketplace and a new SDK command to open a fresh chat.',
     highlights: {
       features: [
         'Official Zendesk Marketplace integration for seamless ticket creation and context sync.',
@@ -446,7 +446,7 @@ const MONTHLY_CHANGELOGS: MonthlyChangelogSeed[] = [
     summary: 'Open and close the chat from your own code, and hide the chat button.',
     highlights: {
       features: [
-        'Headless launcher mode allowing custom site buttons to trigger the Cadence widget.',
+        'Headless launcher mode allowing custom site buttons to trigger the JWOKTA widget.',
       ],
       improvements: [
         'Added `hideLauncher` embed configuration flag.',
@@ -744,10 +744,10 @@ const MONTHLY_CHANGELOGS: MonthlyChangelogSeed[] = [
     slug: 'changelog/2023-march',
     year: '2023',
     title: 'March 2023',
-    summary: 'Cadence launched: create an AI voice & chat agent from your website, add it to your site, and read its conversations.',
+    summary: 'JWOKTA launched: create an AI voice & chat agent from your website, add it to your site, and read its conversations.',
     highlights: {
       features: [
-        'Initial public launch of Cadence: crawl any website URL to build an instant AI chatbot.',
+        'Initial public launch of JWOKTA: crawl any website URL to build an instant AI chatbot.',
         'One-line JavaScript embed script and live Conversation Logs.',
       ],
       improvements: ['Fast onboarding from URL paste to live test chat in under 60 seconds.'],
@@ -774,7 +774,7 @@ function buildChangelogOverviewMarkdown(): string {
   const lines = [
     '# Changelog',
     '',
-    'Find what changed in Cadence each month since March 2023.',
+    'Find what changed in JWOKTA each month since March 2023.',
     '',
     'This page lists every monthly changelog page, newest first. Each entry gives a short summary of that month. Open a month to see the full list of new features, improvements, and fixes. Each page lists only changes you could see or use, based on what shipped that month.',
   ];
@@ -795,7 +795,7 @@ const MONTHLY_PAGES: DocsPageEntry[] = MONTHLY_CHANGELOGS.map((month) => ({
   title: month.title,
   description: month.summary,
   icon: 'calendar',
-  intro: `Full release summary for ${month.title}, covering new capabilities, platform improvements, and bug fixes shipped across Cadence.`,
+  intro: `Full release summary for ${month.title}, covering new capabilities, platform improvements, and bug fixes shipped across JWOKTA.`,
   sections: [
     {
       id: 'new-features',
@@ -835,11 +835,11 @@ const DOCUMENTATION_PAGES: DocsPageEntry[] = [
     tab: 'documentation',
     eyebrow: 'Get Started',
     sidebarGroup: 'Get Started',
-    title: 'What is Cadence?',
+    title: 'What is JWOKTA?',
     description: 'Build grounded AI voice and chat agents trained on your website, docs, and files.',
     icon: 'book',
     intro:
-      'Cadence transforms your help center, product documentation, PDFs, and web pages into an interactive AI voice and chat agent you can test in real time and embed on any website in minutes.',
+      'JWOKTA transforms your help center, product documentation, PDFs, and web pages into an interactive AI voice and chat agent you can test in real time and embed on any website in minutes.',
     sections: [
       {
         id: 'core-capabilities',
@@ -867,7 +867,7 @@ const DOCUMENTATION_PAGES: DocsPageEntry[] = [
         ],
       },
     ],
-    markdown: `# What is Cadence?\n\nBuild grounded AI voice and chat agents trained on your website, docs, and files.\n\n## Core capabilities\n- Grounded Website & File Training\n- Real-Time Voice & Text Chat\n- Lead Capture & Analytics`,
+    markdown: `# What is JWOKTA?\n\nBuild grounded AI voice and chat agents trained on your website, docs, and files.\n\n## Core capabilities\n- Grounded Website & File Training\n- Real-Time Voice & Text Chat\n- Lead Capture & Analytics`,
   },
   {
     slug: 'introduction/quickstart',
@@ -875,7 +875,7 @@ const DOCUMENTATION_PAGES: DocsPageEntry[] = [
     eyebrow: 'Get Started',
     sidebarGroup: 'Get Started',
     title: 'Quickstart',
-    description: 'Create, train, test, and embed your first Cadence chatbot in under five minutes.',
+    description: 'Create, train, test, and embed your first JWOKTA chatbot in under five minutes.',
     icon: 'rocket',
     intro: 'Follow these four steps to go from an empty workspace to a live embedded agent on your site.',
     sections: [
@@ -924,7 +924,7 @@ const DOCUMENTATION_PAGES: DocsPageEntry[] = [
     description: 'Configure speech responsiveness, custom system prompts, and conversational guardrails.',
     icon: 'mic',
     intro:
-      'Fine-tune how your Cadence agent greets callers, handles uncertain questions, and escalates complex tickets to human teammates.',
+      'Fine-tune how your JWOKTA agent greets callers, handles uncertain questions, and escalates complex tickets to human teammates.',
     sections: [
       {
         id: 'system-instructions',
@@ -952,7 +952,7 @@ const DOCUMENTATION_PAGES: DocsPageEntry[] = [
     description: 'Keep your chatbot up to date with automated website crawling and file indexing.',
     icon: 'layers',
     intro:
-      'Cadence supports single URLs, XML sitemaps, raw text snippets, and file uploads. Configure scheduled syncs so your documentation stays accurate automatically.',
+      'JWOKTA supports single URLs, XML sitemaps, raw text snippets, and file uploads. Configure scheduled syncs so your documentation stays accurate automatically.',
     sections: [
       {
         id: 'supported-sources',
@@ -972,9 +972,9 @@ const DOCUMENTATION_PAGES: DocsPageEntry[] = [
     eyebrow: 'Guides',
     sidebarGroup: 'Guides',
     title: 'Website Widget & SDK',
-    description: 'Programmatically open, close, and listen to events from the embedded Cadence widget.',
+    description: 'Programmatically open, close, and listen to events from the embedded JWOKTA widget.',
     icon: 'code',
-    intro: 'Control the Cadence chat widget from your own React, Next.js, or vanilla JavaScript application.',
+    intro: 'Control the JWOKTA chat widget from your own React, Next.js, or vanilla JavaScript application.',
     sections: [
       {
         id: 'sdk-methods',
@@ -986,7 +986,7 @@ const DOCUMENTATION_PAGES: DocsPageEntry[] = [
         },
       },
     ],
-    markdown: `# Website Widget & SDK\n\nProgrammatically open, close, and listen to events from the embedded Cadence widget.`,
+    markdown: `# Website Widget & SDK\n\nProgrammatically open, close, and listen to events from the embedded JWOKTA widget.`,
   },
   {
     slug: 'legal/privacy',
@@ -995,17 +995,17 @@ const DOCUMENTATION_PAGES: DocsPageEntry[] = [
     sidebarGroup: 'Legal',
     title: 'Privacy Policy',
     description:
-      'Learn how Cadence handles workspace data, voice and chat conversations, and embedded website widgets.',
+      'Learn how JWOKTA handles workspace data, voice and chat conversations, and embedded website widgets.',
     icon: 'lock',
     intro:
-      'Cadence Platform · Last updated November 2026 — This Privacy Policy explains how Cadence collects, processes, and protects information across our dashboard, APIs, and embeddable voice chatbots.',
+      'JWOKTA Platform · Last updated November 2026 — This Privacy Policy explains how JWOKTA collects, processes, and protects information across our dashboard, APIs, and embeddable voice chatbots.',
     sections: [
       {
         id: 'information-we-collect',
         heading: '01. Information We Collect',
         paragraphs: [
-          'When you create a Cadence account, we collect your name, email address, workspace details, and optional profile avatar to authenticate you and organize your voice chatbots.',
-          'When visitors interact with an embedded Cadence voice or chat widget, the messages, transcripts, and optional lead capture fields (such as name, email, phone number, or company) submitted by the visitor are stored on behalf of that workspace owner.',
+          'When you create a JWOKTA account, we collect your name, email address, workspace details, and optional profile avatar to authenticate you and organize your voice chatbots.',
+          'When visitors interact with an embedded JWOKTA voice or chat widget, the messages, transcripts, and optional lead capture fields (such as name, email, phone number, or company) submitted by the visitor are stored on behalf of that workspace owner.',
         ],
       },
       {
@@ -1020,7 +1020,7 @@ const DOCUMENTATION_PAGES: DocsPageEntry[] = [
         id: 'cookies-and-preferences',
         heading: '03. Cookies & Preferences',
         paragraphs: [
-          'Cadence uses essential session cookies to keep your authentication active, along with optional preference cookies to remember your active workspace and theme settings.',
+          'JWOKTA uses essential session cookies to keep your authentication active, along with optional preference cookies to remember your active workspace and theme settings.',
           'You can update or decline non-essential cookie preferences at any time from the homepage cookie banner.',
         ],
       },
@@ -1040,7 +1040,7 @@ const DOCUMENTATION_PAGES: DocsPageEntry[] = [
         ],
       },
     ],
-    markdown: `# Privacy Policy\n\nCadence Platform · Last updated November 2026\n\nThis Privacy Policy explains how Cadence collects, processes, and protects information across our dashboard, APIs, and embeddable voice chatbots.\n\n## 01. Information We Collect\nWhen you create a Cadence account, we collect your name, email address, workspace details, and optional profile avatar to authenticate you and organize your voice chatbots.\n\nWhen visitors interact with an embedded Cadence voice or chat widget, the messages, transcripts, and optional lead capture fields (such as name, email, phone number, or company) submitted by the visitor are stored on behalf of that workspace owner.\n\n## 02. How Voice & Chat Conversations Are Processed\nCustomer queries sent through the Voice Chat Test console or embedded widgets are grounded against the website pages, documents, and text sources configured for that chatbot.\n\nBrowser microphone audio is used only after explicit user interaction and permission, and is processed solely to transcribe your query and deliver a spoken or text response.\n\n## 03. Cookies & Preferences\nCadence uses essential session cookies to keep your authentication active, along with optional preference cookies to remember your active workspace and theme settings.\n\nYou can update or decline non-essential cookie preferences at any time from the homepage cookie banner.\n\n## 04. Third-Party Infrastructure\nWe rely on trusted cloud infrastructure providers for authentication, encrypted database storage, website crawling, and AI response generation. Data is shared with these subprocessors strictly as required to operate the service.\n\nWorkspace owners control which domains are permitted to embed their widgets and can delete chatbots, knowledge sources, leads, or conversation records at any time.\n\n## 05. Contact & Data Requests\nIf you have questions about privacy, data retention, or would like to request deletion or export of your account data, reach out to our team at support@cadence.ai.`,
+    markdown: `# Privacy Policy\n\nJWOKTA Platform · Last updated November 2026\n\nThis Privacy Policy explains how JWOKTA collects, processes, and protects information across our dashboard, APIs, and embeddable voice chatbots.\n\n## 01. Information We Collect\nWhen you create a JWOKTA account, we collect your name, email address, workspace details, and optional profile avatar to authenticate you and organize your voice chatbots.\n\nWhen visitors interact with an embedded JWOKTA voice or chat widget, the messages, transcripts, and optional lead capture fields (such as name, email, phone number, or company) submitted by the visitor are stored on behalf of that workspace owner.\n\n## 02. How Voice & Chat Conversations Are Processed\nCustomer queries sent through the Voice Chat Test console or embedded widgets are grounded against the website pages, documents, and text sources configured for that chatbot.\n\nBrowser microphone audio is used only after explicit user interaction and permission, and is processed solely to transcribe your query and deliver a spoken or text response.\n\n## 03. Cookies & Preferences\nJWOKTA uses essential session cookies to keep your authentication active, along with optional preference cookies to remember your active workspace and theme settings.\n\nYou can update or decline non-essential cookie preferences at any time from the homepage cookie banner.\n\n## 04. Third-Party Infrastructure\nWe rely on trusted cloud infrastructure providers for authentication, encrypted database storage, website crawling, and AI response generation. Data is shared with these subprocessors strictly as required to operate the service.\n\nWorkspace owners control which domains are permitted to embed their widgets and can delete chatbots, knowledge sources, leads, or conversation records at any time.\n\n## 05. Contact & Data Requests\nIf you have questions about privacy, data retention, or would like to request deletion or export of your account data, reach out to our team at support@cadence.ai.`,
   },
 ];
 
@@ -1049,12 +1049,12 @@ const CLI_PAGES: DocsPageEntry[] = [
     slug: 'cli/overview',
     tab: 'cli',
     eyebrow: 'CLI',
-    sidebarGroup: 'Cadence CLI',
+    sidebarGroup: 'JWOKTA CLI',
     title: 'CLI Overview',
-    description: 'Build, train, and manage your Cadence chatbots and knowledge sources from the terminal.',
+    description: 'Build, train, and manage your JWOKTA chatbots and knowledge sources from the terminal.',
     icon: 'terminal',
     intro:
-      'The Cadence CLI brings chatbot creation, sitemap synchronization, and conversation exports directly into your CI/CD pipelines and local workflow.',
+      'The JWOKTA CLI brings chatbot creation, sitemap synchronization, and conversation exports directly into your CI/CD pipelines and local workflow.',
     sections: [
       {
         id: 'installation',
@@ -1075,13 +1075,13 @@ const CLI_PAGES: DocsPageEntry[] = [
         },
       },
     ],
-    markdown: `# CLI Overview\n\nBuild, train, and manage your Cadence chatbots from the terminal.\n\n\`\`\`bash\nnpm install -g @cadence-ai/cli\ncadence login --token cad_live_xxx\n\`\`\``,
+    markdown: `# CLI Overview\n\nBuild, train, and manage your JWOKTA chatbots from the terminal.\n\n\`\`\`bash\nnpm install -g @cadence-ai/cli\ncadence login --token cad_live_xxx\n\`\`\``,
   },
   {
     slug: 'cli/sync-and-deploy',
     tab: 'cli',
     eyebrow: 'CLI',
-    sidebarGroup: 'Cadence CLI',
+    sidebarGroup: 'JWOKTA CLI',
     title: 'Syncing Knowledge & CI',
     description: 'Trigger automated doc re-indexing whenever your repository merges to main.',
     icon: 'terminal',
@@ -1102,13 +1102,13 @@ const CLI_PAGES: DocsPageEntry[] = [
     slug: 'cli/use-with-ai-agents',
     tab: 'cli',
     eyebrow: 'CLI',
-    sidebarGroup: 'Cadence CLI',
+    sidebarGroup: 'JWOKTA CLI',
     title: 'Use with AI Agents',
     description:
       'Give Claude, Codex, Cursor, or any CLI-capable AI assistant a scoped profile and skill file.',
     icon: 'bot',
     intro:
-      'Pair a least-privilege API token with the Cadence CLI skill file so personal coding agents can inspect chatbots, sync docs, and export leads safely.',
+      'Pair a least-privilege API token with the JWOKTA CLI skill file so personal coding agents can inspect chatbots, sync docs, and export leads safely.',
     sections: [
       {
         id: 'scoped-profile',
@@ -1123,7 +1123,7 @@ const CLI_PAGES: DocsPageEntry[] = [
       },
       {
         id: 'skill-file',
-        heading: '2. Share the Cadence skill file',
+        heading: '2. Share the JWOKTA skill file',
         paragraphs: [
           'Download or reference /cadence-cli-skill.md in your assistant workspace so your agent knows safe JSON flags, pagination, and chatbot-scoped workflows.',
         ],
@@ -1133,25 +1133,25 @@ const CLI_PAGES: DocsPageEntry[] = [
         },
       },
     ],
-    markdown: `# Use Cadence CLI with AI Agents\n\nPair a least-privilege API token with the Cadence skill file (\`/cadence-cli-skill.md\`).`,
+    markdown: `# Use JWOKTA CLI with AI Agents\n\nPair a least-privilege API token with the JWOKTA skill file (\`/cadence-cli-skill.md\`).`,
   },
   {
     slug: 'cli/mcp-server',
     tab: 'cli',
     eyebrow: 'CLI',
-    sidebarGroup: 'Cadence CLI',
+    sidebarGroup: 'JWOKTA CLI',
     title: 'MCP Server',
     description:
-      'Connect Claude Desktop, Cursor, and MCP-compatible assistants directly to your Cadence workspace.',
+      'Connect Claude Desktop, Cursor, and MCP-compatible assistants directly to your JWOKTA workspace.',
     icon: 'layers',
     intro:
-      'The Cadence Model Context Protocol (MCP) server exposes tools for querying chatbots, managing knowledge sources, and inspecting conversations without leaving your AI app.',
+      'The JWOKTA Model Context Protocol (MCP) server exposes tools for querying chatbots, managing knowledge sources, and inspecting conversations without leaving your AI app.',
     sections: [
       {
         id: 'claude-desktop-config',
         heading: 'Claude Desktop configuration',
         paragraphs: [
-          'Add the Cadence MCP server entry to your claude_desktop_config.json file using a scoped API token from the Agents page:',
+          'Add the JWOKTA MCP server entry to your claude_desktop_config.json file using a scoped API token from the Agents page:',
         ],
         codeBlock: {
           language: 'json',
@@ -1159,7 +1159,7 @@ const CLI_PAGES: DocsPageEntry[] = [
         },
       },
     ],
-    markdown: `# MCP Server\n\nConnect Claude Desktop, Cursor, and other MCP apps to your Cadence chatbots.`,
+    markdown: `# MCP Server\n\nConnect Claude Desktop, Cursor, and other MCP apps to your JWOKTA chatbots.`,
   },
 ];
 
@@ -1171,7 +1171,7 @@ const API_PAGES: DocsPageEntry[] = [
     sidebarGroup: 'Get started',
     title: 'Make your first API calls',
     sidebarTitle: 'Getting started',
-    description: 'Use the Cadence REST API v2 to manage chatbots, knowledge documents, and conversations.',
+    description: 'Use the JWOKTA REST API v2 to manage chatbots, knowledge documents, and conversations.',
     icon: 'rocket',
     intro:
       'All API v2 endpoints are served over HTTPS using JSON request and response payloads. Authenticate every request with a Bearer workspace token.',
@@ -1251,7 +1251,7 @@ const API_PAGES: DocsPageEntry[] = [
     eyebrow: 'Chatbots',
     sidebarGroup: 'Chatbots',
     title: 'Create chatbot',
-    description: 'Provision a new Cadence chatbot programmatically.',
+    description: 'Provision a new JWOKTA chatbot programmatically.',
     icon: 'bot',
     sections: [
       {
@@ -1304,7 +1304,7 @@ const CHANGELOG_OVERVIEW_PAGE: DocsPageEntry = {
   sidebarGroup: 'Updates',
   title: 'Changelog',
   sidebarTitle: 'Overview',
-  description: 'Find what changed in Cadence each month since March 2023.',
+  description: 'Find what changed in JWOKTA each month since March 2023.',
   icon: 'clock',
   intro:
     'This page lists every monthly changelog page, newest first. Each entry gives a short summary of that month. Open a month to see the full list of new features, improvements, and fixes. Each page lists only changes you could see or use, based on what shipped that month.',
@@ -1388,7 +1388,7 @@ export const DOCS_TABS: DocsTabConfig[] = [
     defaultSlug: 'cli/overview',
     groups: [
       {
-        group: 'Cadence CLI',
+        group: 'JWOKTA CLI',
         icon: 'terminal',
         pages: CLI_PAGES.map((p) => ({
           slug: p.slug,

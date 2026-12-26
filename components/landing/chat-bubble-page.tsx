@@ -190,7 +190,7 @@ export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
           <div>
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#77727e]">
               <Sparkles className="h-3.5 w-3.5 text-[#8e6bd1]" aria-hidden="true" />
-              Cadence design market
+              JWOKTA design market
             </div>
             <h1 className="mt-3 text-4xl font-semibold tracking-[-0.045em] text-[#24222c] sm:text-5xl">
               Chat bubble designs

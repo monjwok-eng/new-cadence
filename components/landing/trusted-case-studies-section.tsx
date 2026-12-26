@@ -331,7 +331,7 @@ export function TrustedCaseStudiesSection() {
                 </div>
               </div>
               <p className="text-center text-desktop-h6-medium text-text-heading-v2 md:max-w-[540px] md:text-left">
-                Cadence is committed to delivering the top customer support platform for those who demand excellence.
+                JWOKTA is committed to delivering the top customer support platform for those who demand excellence.
               </p>
             </div>
 

@@ -62,14 +62,14 @@ function ResetPasswordForm() {
           </h1>
 
           <p className="mt-3 text-[14.5px] leading-relaxed text-[#2b2623]">
-            Your password has been updated. Return to Cadence Studio to sign in.
+            Your password has been updated. Return to JWOKTA Studio to sign in.
           </p>
 
           <Link
             href="/login"
             className="mt-7 flex h-[52px] w-full items-center justify-center rounded-[2px] bg-[#1c1714] text-[15px] font-normal text-white transition-colors hover:bg-[#2d2622]"
           >
-            Back to Cadence Studio
+            Back to JWOKTA Studio
           </Link>
         </div>
       </div>
@@ -91,7 +91,7 @@ function ResetPasswordForm() {
             Change Your Password
           </h1>
           <p className="mt-3 text-[14.5px] leading-snug text-[#2b2623]">
-            Enter a new password below to update your Cadence account.
+            Enter a new password below to update your JWOKTA account.
           </p>
         </div>
 
@@ -184,7 +184,7 @@ function ResetPasswordForm() {
             href="/login"
             className="text-[14px] font-medium text-[#1c1714] underline underline-offset-4 hover:opacity-75"
           >
-            Back to Cadence Studio
+            Back to JWOKTA Studio
           </Link>
         </div>
       </div>
