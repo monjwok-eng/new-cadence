@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Check,
-  Plus,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import { BrandMark } from '@/components/ui/brand-loader';
@@ -81,20 +80,53 @@ export function OverviewView() {
 
   return (
     <>
-      <div className="mx-auto max-w-[83rem] space-y-7 pb-16">
+      <div className="max-w-screen-xl mx-auto px-4 py-6 sm:px-6 sm:py-8 pb-16">
+      <div className="space-y-8">
       {/* Header Row — Exact layout, font sizes, and colors from reference */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-3xl font-bold tracking-tight text-gray-900">
-            Chatbots
-          </h1>
+      <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+        <div>
+          <div className="inline-flex items-center gap-3">
+            <h1 className="text-3xl font-bold text-gray-900">
+              Chatbots
+            </h1>
+            <button
+              type="button"
+              onClick={() =>
+                pushToast({
+                  title: 'Video Tutorial',
+                  description: 'Walkthrough video coming soon.',
+                  variant: 'default',
+                })
+              }
+              className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700"
+            >
+              <svg
+                aria-hidden="true"
+                className="h-5 w-5 -ml-0.5"
+                xmlns="http://www.w3.org/2000/svg"
+                fill="currentColor"
+                viewBox="0 0 256 256"
+              >
+                <path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm36.44,110.66-48,32A8.05,8.05,0,0,1,112,168a8,8,0,0,1-8-8V96a8,8,0,0,1,12.44-6.66l48,32a8,8,0,0,1,0,13.32Z" />
+              </svg>
+              Watch Video Tutorial
+            </button>
+          </div>
         </div>
 
         <Link
           href="/create-chatbot"
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:w-auto whitespace-nowrap shrink-0"
+          className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:w-auto"
         >
-          <Plus className="h-4 w-4 shrink-0" />
+          <svg
+            aria-hidden="true"
+            className="h-4 w-4"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="currentColor"
+            viewBox="0 0 256 256"
+          >
+            <path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z" />
+          </svg>
           Create New Chatbot
         </Link>
       </div>
@@ -198,6 +230,7 @@ export function OverviewView() {
           })}
         </div>
       )}
+      </div>
       </div>
 
       <ConfirmDialog

@@ -16,7 +16,6 @@ import {
   PiCreditCardDuotone,
   PiGaugeDuotone,
   PiRobotDuotone,
-  PiScrollDuotone,
   PiTagDuotone,
   PiUserCircleDuotone,
 } from 'react-icons/pi';
@@ -44,7 +43,6 @@ export const HUB_NAV_ITEMS: HubNavItem[] = [
   { type: 'link', href: '/agents', label: 'Agents', icon: PiRobotDuotone },
   { type: 'link', href: '/dashboard/chat-bubbles', label: 'Chat Bubbles', icon: ChatBubblesIcon },
   { type: 'link', href: '/pricing', label: 'Billing', icon: PiCreditCardDuotone },
-  { type: 'link', href: '/analytics', label: 'Plans', icon: PiScrollDuotone },
   { type: 'link', href: '/profile', label: 'Profile', icon: PiUserCircleDuotone },
   { type: 'link', href: '/docs', label: 'Docs', icon: PiBookOpenTextDuotone },
   { type: 'action', action: 'support', label: 'Support', icon: PiChatCenteredTextFill },
@@ -99,7 +97,7 @@ export function HubHeaderBar({
                       key={item.label}
                       type="button"
                       onClick={handleClick}
-                      className="group inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-600 transition-all duration-150 hover:bg-gray-100 hover:text-gray-900 whitespace-nowrap"
+                      className="group inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-600 transition-all duration-150 hover:bg-gray-100 hover:text-gray-900 whitespace-nowrap"
                     >
                       <Icon
                         aria-hidden={true}
@@ -124,7 +122,7 @@ export function HubHeaderBar({
                     target={item.href === '/docs' ? '_blank' : undefined}
                     rel={item.href === '/docs' ? 'noopener noreferrer' : undefined}
                     aria-current={active ? 'page' : undefined}
-                    className={`group inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-all duration-150 whitespace-nowrap ${
+                    className={`group inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium transition-all duration-150 whitespace-nowrap ${
                       active
                         ? 'bg-blue-50 text-blue-600'
                         : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'

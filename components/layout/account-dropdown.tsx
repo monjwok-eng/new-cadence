@@ -11,7 +11,6 @@ import {
   PiCpuDuotone,
   PiCreditCardDuotone,
   PiRobotDuotone,
-  PiScrollDuotone,
   PiUserCircleDuotone,
 } from 'react-icons/pi';
 import { useApp } from '@/components/providers/app-provider';
@@ -154,24 +153,6 @@ export function AccountDropdown({
                   }`}
                 />
                 Billing
-              </Link>
-              <Link
-                href="/analytics"
-                onClick={() => setOpen(false)}
-                aria-current={isRouteActive('/analytics') ? 'page' : undefined}
-                className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
-                  isRouteActive('/analytics')
-                    ? 'bg-blue-50 text-blue-600'
-                    : 'text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                <PiScrollDuotone
-                  aria-hidden={true}
-                  className={`h-5 w-5 shrink-0 ${
-                    isRouteActive('/analytics') ? 'text-blue-600' : 'text-gray-500'
-                  }`}
-                />
-                Plans
               </Link>
               <Link
                 href="/profile"
