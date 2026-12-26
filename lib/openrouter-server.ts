@@ -54,6 +54,7 @@ export interface OpenRouterToolExecutionOutcome {
 export interface OpenRouterReplyResult {
   responseText: string;
   followUpQuestions: string[];
+  shouldEscalate?: boolean;
   widgetAttachment?: InlineWidgetAttachment;
   toolCalls?: OpenRouterToolCall[];
   usage?: OpenRouterUsage;
@@ -610,14 +611,15 @@ export async function generateOpenRouterChatReply(params: {
       fallbackText,
       hasTools ? 0 : targetFollowUps
     );
+    const esc = extractEscalateMarker(parsed.responseText);
 
     let followUpQuestions = parsed.followUpQuestions;
-    if (targetFollowUps > 0 && followUpQuestions.length === 0 && parsed.responseText.trim()) {
+    if (targetFollowUps > 0 && followUpQuestions.length === 0 && esc.cleanText.trim()) {
       followUpQuestions = await generateFallbackFollowUps({
         headers,
         modelOverride: activeModel,
         userMessage: params.userMessage,
-        responseText: parsed.responseText,
+        responseText: esc.cleanText,
         businessName: params.businessName,
         targetFollowUps,
       });
@@ -626,8 +628,9 @@ export async function generateOpenRouterChatReply(params: {
     return {
       ok: true,
       result: {
-        responseText: parsed.responseText,
+        responseText: esc.cleanText,
         followUpQuestions,
+        ...(esc.shouldEscalate ? { shouldEscalate: true } : {}),
         ...(toolCalls.length > 0 ? { toolCalls } : {}),
         ...(data.usage ? { usage: data.usage } : {}),
       },
@@ -641,6 +644,21 @@ export async function generateOpenRouterChatReply(params: {
 }
 
 const FOLLOWUP_MARKER = '<<<FOLLOW_UPS>>>';
+const ESCALATE_MARKER = '<<<ESCALATE>>>';
+
+function extractEscalateMarker(text: string): {
+  cleanText: string;
+  shouldEscalate: boolean;
+} {
+  if (!text) return { cleanText: '', shouldEscalate: false };
+  const regex = /<<<\s*ESCALATE\s*>>>/gi;
+  const shouldEscalate = regex.test(text);
+  if (!shouldEscalate) {
+    return { cleanText: text, shouldEscalate: false };
+  }
+  const cleanText = text.replace(/<<<\s*ESCALATE\s*>>>/gi, '').replace(/\s+$/, '');
+  return { cleanText, shouldEscalate: true };
+}
 
 function parseFollowUpsTail(rawTail: string, maxCount: number): string[] {
   const cleaned = stripCodeFences(rawTail);
@@ -814,9 +832,12 @@ export async function streamOpenRouterChatReply(params: {
     let pendingVisible = '';
     let emittedReply = '';
     let markerFound = false;
+    let escalateDetected = false;
     let followUpRaw = '';
     let latestUsage: OpenRouterUsage | undefined;
     let streamErrorOutcome: OpenRouterCallOutcome | null = null;
+    const markerGuardLen =
+      Math.max(FOLLOWUP_MARKER.length, ESCALATE_MARKER.length) + 2;
 
     const pushToken = (token: string) => {
       if (!token) return;
@@ -825,6 +846,13 @@ export async function streamOpenRouterChatReply(params: {
         return;
       }
       pendingVisible += token;
+
+      const escCheck = extractEscalateMarker(pendingVisible);
+      if (escCheck.shouldEscalate) {
+        escalateDetected = true;
+        pendingVisible = escCheck.cleanText;
+      }
+
       if (targetFollowUps > 0) {
         const markerIdx = pendingVisible.indexOf(FOLLOWUP_MARKER);
         if (markerIdx !== -1) {
@@ -838,17 +866,14 @@ export async function streamOpenRouterChatReply(params: {
           markerFound = true;
           return;
         }
-        const safeCut = pendingVisible.length - (FOLLOWUP_MARKER.length + 1);
-        if (safeCut > 0) {
-          const emitChunk = pendingVisible.slice(0, safeCut);
-          pendingVisible = pendingVisible.slice(safeCut);
-          emittedReply += emitChunk;
-          params.onDelta(emitChunk);
-        }
-      } else {
-        emittedReply += pendingVisible;
-        params.onDelta(pendingVisible);
-        pendingVisible = '';
+      }
+
+      const safeCut = pendingVisible.length - markerGuardLen;
+      if (safeCut > 0) {
+        const emitChunk = pendingVisible.slice(0, safeCut);
+        pendingVisible = pendingVisible.slice(safeCut);
+        emittedReply += emitChunk;
+        params.onDelta(emitChunk);
       }
     };
 
@@ -933,6 +958,11 @@ export async function streamOpenRouterChatReply(params: {
     }
 
     if (!markerFound && pendingVisible) {
+      const escTail = extractEscalateMarker(pendingVisible);
+      if (escTail.shouldEscalate) {
+        escalateDetected = true;
+        pendingVisible = escTail.cleanText;
+      }
       if (targetFollowUps > 0) {
         const markerIdx = pendingVisible.indexOf(FOLLOWUP_MARKER);
         if (markerIdx !== -1) {
@@ -970,7 +1000,11 @@ export async function streamOpenRouterChatReply(params: {
       );
     }
 
-    const finalResponseText = emittedReply.trim();
+    const finalEscCheck = extractEscalateMarker(emittedReply);
+    if (finalEscCheck.shouldEscalate) {
+      escalateDetected = true;
+    }
+    const finalResponseText = finalEscCheck.cleanText.trim();
     let followUpQuestions =
       targetFollowUps > 0 && markerFound
         ? parseFollowUpsTail(followUpRaw, targetFollowUps)
@@ -992,6 +1026,7 @@ export async function streamOpenRouterChatReply(params: {
       result: {
         responseText: finalResponseText,
         followUpQuestions,
+        ...(escalateDetected ? { shouldEscalate: true } : {}),
         ...(latestUsage ? { usage: latestUsage } : {}),
       },
     };

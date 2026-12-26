@@ -1106,10 +1106,11 @@ function buildGroundedSystemInstruction(params: {
       ? `\n- APPOINTMENT BOOKING LINK: You have an active booking system URL (${safeBookingUrl}). Whenever a visitor asks to book, schedule an appointment, call, demo, meeting, or consultation (or when sharing follow-up options), invite them to book directly using that scheduling flow—do NOT respond with the fallback message for booking requests.`
       : '';
 
+  const trimmedPolicy = agent.escalationPolicy?.trim();
   const supportRule = agent.humanSupportEnabled
-    ? `\n- HUMAN SUPPORT RULES: Human support is enabled. STRICT INSTRUCTION: NEVER auto-escalate, NEVER claim support has been notified, and NEVER ask for name/email for support unless the visitor EXPLICITLY asks to speak with a human or representative in their current message.${
-        agent.escalationPolicy ? `\n- ESCALATION POLICY: ${agent.escalationPolicy}` : ''
-      }`
+    ? trimmedPolicy
+      ? `\n- HUMAN SUPPORT & ESCALATION POLICY: Human support is enabled. Follow this exact escalation policy to decide when to hand off to a human agent: "${trimmedPolicy}". Do NOT escalate on normal questions that do not match this policy. Whenever the visitor's message or conversation matches the escalation policy, give a brief, helpful handoff response letting them know you are connecting them with human support AND append the exact token <<<ESCALATE>>> at the very end of your reply (before <<<FOLLOW_UPS>>> if present) so the system switches the chat to human mode.`
+      : `\n- HUMAN SUPPORT & ESCALATION POLICY: Human support is enabled. Do NOT escalate on normal questions. Escalate ONLY when: (1) the visitor explicitly asks to speak with a human/agent/representative, (2) the situation is urgent, or (3) the visitor is frustrated after a failed answer. Whenever one of those conditions is met, give a brief, helpful handoff response letting them know you are connecting them with human support AND append the exact token <<<ESCALATE>>> at the very end of your reply (before <<<FOLLOW_UPS>>> if present) so the system switches the chat to human mode.`
     : `\n- HUMAN SUPPORT IS DISABLED: Human support is completely disabled. Do NOT offer human escalation, do NOT ask for contact details for support, and do NOT claim support has been notified under any circumstances.`;
 
   const lengthRule =
@@ -1160,6 +1161,7 @@ export async function generateGroundedVoiceReply(params: {
   responseText: string;
   sourcesUsed: string[];
   followUpQuestions: string[];
+  shouldEscalate?: boolean;
   widgetAttachment?: InlineWidgetAttachment;
   productImages?: ProductImageAttachment[];
   customResponseMatched?: {
@@ -1314,6 +1316,7 @@ An interactive UI widget ("${matchedTool.widget.name}") has just been attached d
     responseText: outcome.result.responseText,
     sourcesUsed,
     followUpQuestions: outcome.result.followUpQuestions,
+    ...(outcome.result.shouldEscalate ? { shouldEscalate: true } : {}),
     ...(outcome.result.widgetAttachment
       ? { widgetAttachment: outcome.result.widgetAttachment }
       : {}),
@@ -1492,6 +1495,7 @@ An interactive UI widget ("${matchedTool.widget.name}") has just been attached d
     responseText: outcome.result.responseText,
     sourcesUsed,
     followUpQuestions: outcome.result.followUpQuestions,
+    ...(outcome.result.shouldEscalate ? { shouldEscalate: true } : {}),
     ...(outcome.result.widgetAttachment
       ? { widgetAttachment: outcome.result.widgetAttachment }
       : {}),

@@ -287,6 +287,7 @@ export async function POST(req: NextRequest) {
         responseText: result.responseText,
         sourcesUsed: result.sourcesUsed,
         followUpQuestions: result.followUpQuestions,
+        ...(result.shouldEscalate ? { shouldEscalate: true } : {}),
         ...(customMatch
           ? {
               customResponseMatched: {

@@ -6,6 +6,7 @@ import {
   AudioLines,
   Calendar,
   Check,
+  ChevronRight,
   ExternalLink,
   Home,
   LifeBuoy,
@@ -448,6 +449,7 @@ export function ChatbotPanel({
   const personIconSrc = cfg?.personIconSrc?.trim() || '';
 
   const hideFeedbackButtons = Boolean(cfg?.hideFeedbackButtons);
+  const hideSources = Boolean(cfg?.hideSources);
   const emailConversationToVisitor = Boolean(cfg?.emailConversationToVisitor);
   const showMessagesTabForAnonymous = Boolean(cfg?.showMessagesTabForAnonymous);
   const hideRefreshButton = Boolean(cfg?.hideRefreshButton);
@@ -674,6 +676,17 @@ export function ChatbotPanel({
           ...(resolvedBookingUrl ? { bookingUrl: resolvedBookingUrl } : {}),
         },
       ]);
+
+      if (
+        Boolean(leadFormCfg?.autoEscalate) &&
+        cfg?.humanSupportEnabled !== false &&
+        !isEscalatedRef.current
+      ) {
+        void triggerAutoEscalation(
+          `Lead captured (${capturedLead.visitorName})`,
+          { includeConfirmation: true }
+        );
+      }
     } catch (err) {
       setLeadFormError(err instanceof Error ? err.message : 'Unable to submit contact details.');
     } finally {
@@ -781,6 +794,76 @@ export function ChatbotPanel({
   useEffect(() => {
     isEscalatedRef.current = isEscalated;
   }, [isEscalated]);
+
+  const triggerAutoEscalation = async (
+    triggerLabel: string,
+    options?: { includeConfirmation?: boolean }
+  ) => {
+    if (isEscalatedRef.current) return;
+    const escalatedBannerText =
+      cfg?.chatMessage?.conversationEscalated?.trim() ||
+      '👨‍💼 Conversation changed to human mode';
+    const confirmationText =
+      cfg?.humanSupport?.humanSupportConfirmationMessage?.trim() ||
+      'We have escalated the conversation to human support. Please share any additional details you want to include in the support request.';
+
+    try {
+      const res = await fetch(
+        `/api/widget/${encodeURIComponent(agent.id)}/escalate`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'escalate',
+            sessionId,
+            host:
+              hostDomain ||
+              (typeof window !== 'undefined' ? window.location.hostname : ''),
+            pageUrl:
+              sourcePageUrl ||
+              (typeof window !== 'undefined' ? window.location.href : ''),
+            triggerLabel,
+            escalatedBannerText,
+            confirmationMessage: options?.includeConfirmation ? confirmationText : undefined,
+            conversationHistory: messagesRef.current.map((m) => ({
+              speaker: m.speaker,
+              content: m.content,
+            })),
+            workspaceMeta: fallbackInteractContext?.workspaceMeta,
+          }),
+        }
+      );
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return;
+
+      if (Array.isArray(data.messages)) {
+        data.messages.forEach((m: { id?: string }) => {
+          if (m?.id) knownServerMsgIdsRef.current.add(m.id);
+        });
+      }
+
+      isEscalatedRef.current = true;
+      setIsEscalated(true);
+      turnCounterRef.current += 1;
+      const systemTurnId = `s_auto_${turnCounterRef.current}`;
+      const extraTurns: ChatTurn[] = [
+        { id: systemTurnId, speaker: 'system', content: escalatedBannerText },
+      ];
+      if (options?.includeConfirmation) {
+        turnCounterRef.current += 1;
+        extraTurns.push({
+          id: `a_auto_${turnCounterRef.current}`,
+          speaker: 'agent',
+          content: confirmationText,
+          feedback: null,
+        });
+      }
+      setMessages((prev) => [...prev, ...extraTurns]);
+    } catch {
+      // Non-fatal: keep conversation usable if auto-escalation request fails
+    }
+  };
 
   useEffect(() => {
     voicePhaseRef.current = voicePhase;
@@ -1440,6 +1523,7 @@ export function ChatbotPanel({
         responseText?: string;
         sourcesUsed?: string[];
         followUpQuestions?: unknown[];
+        shouldEscalate?: boolean;
         widgetAttachment?: unknown;
         productImages?: unknown;
         bookingUrl?: string;
@@ -2275,6 +2359,10 @@ export function ChatbotPanel({
         },
       ]);
 
+      if (data.shouldEscalate && !isEscalatedRef.current) {
+        void triggerAutoEscalation(spokenText.trim(), { includeConfirmation: false });
+      }
+
       if (voiceActiveRef.current) {
         speakVoiceReply(replyText);
       }
@@ -2734,36 +2822,38 @@ export function ChatbotPanel({
       data-theme={isDark ? 'dark' : 'light'}
       dir={rtl ? 'rtl' : 'ltr'}
       style={{
+        fontFamily:
+          "var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif)",
         fontSize: `${fontSizePx}px`,
         ['--cb-content-fs' as string]: `${fontSizePx}px`,
         ['--chat-input-font-size' as string]: `${fontSizePx}px`,
         ['--cb-radius' as string]: '20px',
-        ['--cb-radius-bubble' as string]: '20px',
-        ['--cb-radius-input' as string]: '24px',
-        ['--cb-radius-chip' as string]: '30px',
+        ['--cb-radius-bubble' as string]: '18px',
+        ['--cb-radius-input' as string]: '20px',
+        ['--cb-radius-chip' as string]: '24px',
         ['--cb-radius-control' as string]: '9999px',
         ['--chat-color' as string]: primaryColor,
         ['--chat-text-color' as string]: textColor,
         ['--chat-accent-color' as string]: primaryColor,
       }}
-      className={`group relative flex h-full min-h-0 w-full flex-col overflow-hidden ${
-        isDark ? 'bg-zinc-950 text-zinc-100' : 'bg-white text-zinc-900'
+      className={`group relative flex h-full min-h-0 w-full flex-col overflow-hidden font-sans antialiased ${
+        isDark ? 'bg-zinc-950 text-zinc-100' : 'bg-[#f5f6f8] text-zinc-900'
       } ${className}`}
     >
       {/* Header */}
-      <div className="w-full shrink-0">
+      <div className="relative z-20 w-full shrink-0 shadow-[0_2px_12px_rgba(15,23,42,0.08)]">
         <header
-          className="relative flex h-16 w-full shrink-0 items-center px-4 sm:px-[20px]"
+          className="relative flex h-16 w-full shrink-0 items-center px-4 sm:px-5"
           style={{
-            background: `linear-gradient(0deg, rgba(255, 255, 255, 0) 29.14%, rgba(255, 255, 255, 0.16) 100%), ${primaryColor}`,
+            background: `linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 100%), ${primaryColor}`,
             color: textColor,
           }}
         >
-          <div className="flex w-full items-center justify-between">
+          <div className="flex w-full items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <span
-                className={`relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--cb-radius-control,9999px)] ${
-                  botIconSrc ? 'bg-transparent p-0' : 'bg-white/15'
+                className={`relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full ring-2 ring-white/25 ${
+                  botIconSrc ? 'bg-white/10 p-0' : 'bg-white/15'
                 }`}
               >
                 {botIconSrc ? (
@@ -2776,13 +2866,15 @@ export function ChatbotPanel({
                   <BrandMark className="h-4 w-4" />
                 )}
               </span>
-              <h1
-                dir="auto"
-                tabIndex={-1}
-                className="truncate text-sm font-semibold tracking-tight"
-              >
-                {agent.name}
-              </h1>
+              <div className="min-w-0">
+                <h1
+                  dir="auto"
+                  tabIndex={-1}
+                  className="truncate text-[15px] font-semibold leading-tight tracking-[-0.01em]"
+                >
+                  {agent.name}
+                </h1>
+              </div>
             </div>
 
             <div className="relative flex shrink-0 items-center">
@@ -2792,9 +2884,9 @@ export function ChatbotPanel({
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 aria-label="Open menu"
-                className="flex h-9 w-9 items-center justify-center rounded-md p-1 opacity-70 transition duration-200 hover:opacity-100"
+                className="flex h-8 w-8 items-center justify-center rounded-lg opacity-80 transition duration-200 hover:bg-white/15 hover:opacity-100"
               >
-                <MoreHorizontal className="size-5" strokeWidth={2.5} />
+                <MoreHorizontal className="size-5" strokeWidth={2.25} />
               </button>
 
               {menuOpen && (
@@ -3137,32 +3229,34 @@ export function ChatbotPanel({
       {/* Messages Body */}
       <div
         id="chatbase-chat-container"
-        className="relative flex min-h-0 flex-1 basis-full flex-col overflow-y-hidden scroll-smooth text-[length:var(--cb-content-fs)] shadow-inner"
+        className="relative flex min-h-0 flex-1 basis-full flex-col overflow-y-hidden scroll-smooth text-[length:var(--cb-content-fs)]"
       >
         <div
           ref={scrollRef}
           id="chatbase-messages-container"
-          className="flex w-full flex-1 flex-col space-y-3 overflow-y-auto overscroll-y-contain px-4 sm:px-5 pt-4 sm:pt-5 pb-2"
+          className="flex w-full flex-1 flex-col space-y-3.5 overflow-y-auto overscroll-y-contain px-4 pt-4 pb-3 sm:px-5 sm:pt-5"
         >
           {resolvedTab === 'home' && !hideHomePage && (
             <div className="space-y-4">
               <div
-                className={`rounded-[var(--cb-radius-bubble,20px)] p-4 ${
-                  isDark ? 'bg-zinc-900' : 'bg-zinc-100'
+                className={`rounded-2xl p-5 ${
+                  isDark
+                    ? 'bg-zinc-900 ring-1 ring-white/[0.06]'
+                    : 'bg-white shadow-[0_2px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.04]'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-3">
                   {botIconSrc && (
                     <img
                       src={botIconSrc}
                       alt={agent.name}
-                      className="size-8 shrink-0 rounded-full object-cover shadow-sm"
+                      className="size-9 shrink-0 rounded-full object-cover shadow-xs"
                     />
                   )}
-                  <p className="text-base font-semibold">Welcome to {agent.name}</p>
+                  <p className="text-[15px] font-semibold">Welcome to {agent.name}</p>
                 </div>
                 <p
-                  className={`mt-1.5 text-sm leading-relaxed ${
+                  className={`mt-2 text-sm leading-relaxed ${
                     isDark ? 'text-zinc-300' : 'text-zinc-600'
                   }`}
                 >
@@ -3175,7 +3269,7 @@ export function ChatbotPanel({
                     backgroundColor: primaryColor,
                     color: textColor,
                   }}
-                  className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-[var(--cb-radius-chip,30px)] px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90"
+                  className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-xs transition-opacity hover:opacity-90"
                 >
                   <span>Send us a message</span>
                 </button>
@@ -3186,8 +3280,10 @@ export function ChatbotPanel({
           {resolvedTab === 'account' && (
             <div className="space-y-3">
               <div
-                className={`rounded-[var(--cb-radius-bubble,20px)] p-4 ${
-                  isDark ? 'bg-zinc-900' : 'bg-zinc-100'
+                className={`rounded-2xl p-4 ${
+                  isDark
+                    ? 'bg-zinc-900 ring-1 ring-white/[0.06]'
+                    : 'bg-white shadow-[0_2px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.04]'
                 }`}
               >
                 <p className="text-sm font-semibold">Visitor Details</p>
@@ -3206,13 +3302,13 @@ export function ChatbotPanel({
 
           {resolvedTab === 'chat' && (
             <section
-              className="flex flex-1 flex-col gap-5"
+              className="flex flex-1 flex-col gap-4"
               data-messages-container="true"
               aria-label="Conversation"
             >
               <output aria-live="polite" className="sr-only" />
 
-              <div className="relative flex w-full max-w-full flex-1 flex-col items-baseline gap-3">
+              <div className="relative flex w-full max-w-full flex-1 flex-col items-stretch gap-3.5">
                 {showPreChatFirst && renderLeadFormCard(true)}
                 {messages.map((msg) => {
                   if (msg.speaker === 'system') {
@@ -3225,7 +3321,7 @@ export function ChatbotPanel({
                           className={`rounded-full px-3 py-1 text-xs font-medium ${
                             isDark
                               ? 'bg-zinc-900 text-zinc-400'
-                              : 'bg-zinc-100 text-zinc-600'
+                              : 'bg-white text-zinc-600 shadow-2xs ring-1 ring-black/[0.05]'
                           }`}
                         >
                           {msg.content}
@@ -3281,7 +3377,7 @@ export function ChatbotPanel({
                           <img
                             src={avatarSrc}
                             alt={msg.senderName || agent.name}
-                            className="size-7 shrink-0 rounded-full object-cover shadow-sm"
+                            className="size-7 shrink-0 rounded-full object-cover shadow-xs"
                           />
                         )}
                         <div
@@ -3298,12 +3394,12 @@ export function ChatbotPanel({
                                   fontSize: `${fontSizePx}px`,
                                 }
                           }
-                          className={`relative flex w-fit max-w-[min(88%,65ch)] flex-col items-start gap-2 whitespace-pre-wrap break-words rounded-[var(--cb-radius-bubble,20px)] px-4 py-3 text-left leading-normal tracking-tight antialiased ${
+                          className={`relative flex w-fit max-w-[min(86%,65ch)] flex-col items-start gap-2 whitespace-pre-wrap break-words rounded-[var(--cb-radius-bubble,18px)] px-4 py-3 text-left leading-[1.55] antialiased ${
                             isUser
-                              ? ''
+                              ? 'shadow-[0_2px_8px_rgba(15,23,42,0.08)]'
                               : isDark
-                                ? 'bg-zinc-800 text-zinc-100'
-                                : 'bg-zinc-100 text-zinc-900'
+                                ? 'bg-zinc-900 text-zinc-100 ring-1 ring-white/[0.06]'
+                                : 'bg-white text-zinc-900 shadow-[0_2px_10px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.04]'
                           }`}
                         >
                           {renderMessageTextWithLinks(
@@ -3531,6 +3627,81 @@ export function ChatbotPanel({
                       )}
 
                       {!isUser &&
+                        !hideSources &&
+                        msg.id !== 'welcome' &&
+                        msg.id !== streamingMessageId &&
+                        Array.isArray(msg.sources) &&
+                        msg.sources.length > 0 && (
+                          <div
+                            className={`mt-1.5 flex max-w-[min(86%,65ch)] flex-wrap items-center gap-1.5 ${
+                              avatarSrc ? 'pl-9' : ''
+                            }`}
+                          >
+                            <span
+                              className={`text-[11px] font-medium ${
+                                isDark ? 'text-zinc-400' : 'text-zinc-500'
+                              }`}
+                            >
+                              Sources:
+                            </span>
+                            {msg.sources.map((rawSource, sIdx) => {
+                              const source = rawSource.trim();
+                              if (!source) return null;
+                              const isUrl = isSafeHttpUrl(source);
+                              let displayLabel = source;
+                              if (isUrl) {
+                                try {
+                                  const parsed = new URL(source);
+                                  const path =
+                                    parsed.pathname && parsed.pathname !== '/'
+                                      ? parsed.pathname.replace(/\/+$/, '')
+                                      : '';
+                                  displayLabel = `${parsed.hostname.replace(/^www\./, '')}${path}`;
+                                } catch {
+                                  displayLabel = source;
+                                }
+                              }
+                              const pillClasses = `inline-flex max-w-[240px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                                isDark
+                                  ? 'border-zinc-800 bg-zinc-900 text-zinc-300'
+                                  : 'border-black/[0.06] bg-white text-zinc-600 shadow-2xs'
+                              }`;
+
+                              if (isUrl) {
+                                return (
+                                  <a
+                                    key={`${msg.id}_src_${sIdx}`}
+                                    href={source}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={source}
+                                    className={`${pillClasses} ${
+                                      isDark
+                                        ? 'hover:border-zinc-600 hover:text-white'
+                                        : 'hover:border-zinc-300 hover:text-zinc-900'
+                                    }`}
+                                  >
+                                    <span className="truncate">{displayLabel}</span>
+                                    <ExternalLink className="size-3 shrink-0 opacity-65" />
+                                  </a>
+                                );
+                              }
+
+                              return (
+                                <span
+                                  key={`${msg.id}_src_${sIdx}`}
+                                  title={source}
+                                  className={pillClasses}
+                                >
+                                  <FileText className="size-3 shrink-0 opacity-65" />
+                                  <span className="truncate">{displayLabel}</span>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                      {!isUser &&
                         msg.id !== 'welcome' &&
                         msg.id !== streamingMessageId &&
                         (!hideFeedbackButtons || emailConversationToVisitor) && (
@@ -3679,10 +3850,10 @@ export function ChatbotPanel({
                     <div
                       role="status"
                       aria-label="Generating response"
-                      className={`flex items-center gap-1.5 rounded-[var(--cb-radius-bubble,20px)] px-4 py-3 ${
+                      className={`flex items-center gap-1.5 rounded-[var(--cb-radius-bubble,18px)] px-4 py-3.5 ${
                         isDark
-                          ? 'bg-zinc-800 text-zinc-300'
-                          : 'bg-zinc-100 text-zinc-500'
+                          ? 'bg-zinc-900 text-zinc-300 ring-1 ring-white/[0.06]'
+                          : 'bg-white text-zinc-500 shadow-[0_2px_10px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.04]'
                       }`}
                     >
                       <span
@@ -3705,116 +3876,126 @@ export function ChatbotPanel({
                 )}
 
                 {notice && (
-                  <div className="w-full rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600">
+                  <div className="w-full rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs text-rose-600 ring-1 ring-rose-200/70">
                     {notice}
                   </div>
                 )}
 
                 {(activeChips.length > 0 || isEscalated) && (
-                  <div className="relative bottom-0 mt-auto w-full py-2">
-                    <div className="no-scrollbar pointer-events-none relative z-30 flex w-full flex-col items-start pt-4">
-                      <div className="pointer-events-auto flex w-full flex-wrap gap-2">
-                        <div className="flex w-full flex-col">
-                          <div className="relative ml-auto flex max-h-48 w-full flex-wrap justify-end gap-2 overflow-y-auto">
-                            {isEscalated && (
-                              <div className="overflow-hidden">
-                                <button
-                                  type="button"
-                                  data-suggested-message="true"
-                                  onClick={() => void handleResumeAi()}
-                                  style={{
-                                    ['--button-hover-bg' as string]: primaryColor,
-                                    ['--button-hover-textColor' as string]: textColor,
-                                    ['--button-hover-border' as string]: primaryColor,
-                                  }}
-                                  className={`z-30 flex h-auto min-h-10 max-w-[40ch] items-center justify-center gap-1.5 rounded-[var(--cb-radius-chip,30px)] border px-4 py-2 text-left text-sm font-medium shadow-none transition-colors whitespace-normal break-words hover:border-[var(--button-hover-border)] hover:bg-[var(--button-hover-bg)] hover:text-[var(--button-hover-textColor)] ${
-                                    isDark
-                                      ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
-                                      : 'border-zinc-200 bg-white text-zinc-900'
-                                  }`}
-                                >
-                                  <span>
-                                    {cfg?.chatMessage?.continueWithAI?.trim() ||
-                                      '🤖 Continue with AI'}
-                                  </span>
-                                </button>
-                              </div>
+                  <div className="mt-auto w-full pt-3 pb-1">
+                    <div
+                      className={
+                        !hasUserMessages
+                          ? 'flex w-full flex-col gap-2'
+                          : 'flex w-full flex-wrap items-center justify-start gap-2'
+                      }
+                    >
+                      {isEscalated && (
+                        <button
+                          type="button"
+                          data-suggested-message="true"
+                          onClick={() => void handleResumeAi()}
+                          style={{
+                            ['--button-hover-bg' as string]: primaryColor,
+                            ['--button-hover-textColor' as string]: textColor,
+                            ['--button-hover-border' as string]: primaryColor,
+                          }}
+                          className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-3.5 py-2 text-left text-[13px] font-medium transition-all whitespace-normal break-words hover:border-[var(--button-hover-border)] hover:bg-[var(--button-hover-bg)] hover:text-[var(--button-hover-textColor)] ${
+                            isDark
+                              ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
+                              : 'border-zinc-200/80 bg-white text-zinc-800 shadow-[0_1px_4px_rgba(15,23,42,0.05)]'
+                          }`}
+                        >
+                          <span>
+                            {cfg?.chatMessage?.continueWithAI?.trim() ||
+                              '🤖 Continue with AI'}
+                          </span>
+                        </button>
+                      )}
+                      {activeChips.map((chip) => {
+                        const isStarterCard = !hasUserMessages;
+                        const chipClassName = isStarterCard
+                          ? `group/chip flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left text-[13.5px] font-medium transition-all whitespace-normal break-words hover:border-[var(--button-hover-border)] hover:bg-[var(--button-hover-bg)] hover:text-[var(--button-hover-textColor)] ${
+                              isDark
+                                ? 'border-zinc-800 bg-zinc-900 text-zinc-100'
+                                : 'border-black/[0.04] bg-white text-zinc-800 shadow-[0_2px_8px_rgba(15,23,42,0.04)] hover:shadow-[0_4px_14px_rgba(15,23,42,0.07)]'
+                            }`
+                          : `inline-flex max-w-[40ch] cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3.5 py-2 text-left text-[13px] font-medium transition-all whitespace-normal break-words hover:border-[var(--button-hover-border)] hover:bg-[var(--button-hover-bg)] hover:text-[var(--button-hover-textColor)] ${
+                              isDark
+                                ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
+                                : 'border-zinc-200/80 bg-white text-zinc-800 shadow-[0_1px_4px_rgba(15,23,42,0.05)]'
+                            }`;
+                        const chipStyle = {
+                          ['--button-hover-bg' as string]: primaryColor,
+                          ['--button-hover-textColor' as string]: textColor,
+                          ['--button-hover-border' as string]: primaryColor,
+                        };
+
+                        if (chip.actionType === 'link') {
+                          return (
+                            <a
+                              key={chip.id}
+                              href={normalizeExternalUrl(chip.value || chip.label)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-suggested-message="true"
+                              dir="auto"
+                              aria-label={chip.label}
+                              title={chip.value || chip.label}
+                              style={chipStyle}
+                              className={chipClassName}
+                            >
+                              <span>{chip.label}</span>
+                              <ExternalLink className="size-3.5 shrink-0 opacity-65" />
+                            </a>
+                          );
+                        }
+
+                        if (chip.actionType === 'escalate') {
+                          return (
+                            <button
+                              key={chip.id}
+                              type="button"
+                              data-suggested-message="true"
+                              dir="auto"
+                              aria-label={chip.label}
+                              title={chip.label}
+                              onClick={() => handleEscalateAction(chip)}
+                              style={chipStyle}
+                              className={chipClassName}
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <LifeBuoy className="size-3.5 shrink-0 opacity-75" />
+                                <span>{chip.label}</span>
+                              </span>
+                              {isStarterCard && (
+                                <ChevronRight className="size-4 shrink-0 opacity-50 transition-transform group-hover/chip:translate-x-0.5" />
+                              )}
+                            </button>
+                          );
+                        }
+
+                        return (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            data-suggested-message="true"
+                            dir="auto"
+                            aria-label={chip.label}
+                            title={chip.value || chip.label}
+                            onClick={() =>
+                              void submitMessageText(chip.value || chip.label)
+                            }
+                            style={chipStyle}
+                            className={chipClassName}
+                          >
+                            <span>{chip.label}</span>
+                            {isStarterCard && (
+                              <ChevronRight className="size-4 shrink-0 opacity-45 transition-transform group-hover/chip:translate-x-0.5" />
                             )}
-                            {activeChips.map((chip) => {
-                              const chipClassName = `z-30 flex h-auto min-h-10 max-w-[40ch] items-center justify-center gap-1.5 rounded-[var(--cb-radius-chip,30px)] border px-4 py-2 text-left text-sm font-medium shadow-none transition-colors whitespace-normal break-words hover:border-[var(--button-hover-border)] hover:bg-[var(--button-hover-bg)] hover:text-[var(--button-hover-textColor)] ${
-                                isDark
-                                  ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
-                                  : 'border-zinc-200 bg-white text-zinc-900'
-                              }`;
-                              const chipStyle = {
-                                ['--button-hover-bg' as string]: primaryColor,
-                                ['--button-hover-textColor' as string]: textColor,
-                                ['--button-hover-border' as string]: primaryColor,
-                              };
-
-                              if (chip.actionType === 'link') {
-                                return (
-                                  <div key={chip.id} className="overflow-hidden">
-                                    <a
-                                      href={normalizeExternalUrl(chip.value || chip.label)}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      data-suggested-message="true"
-                                      dir="auto"
-                                      aria-label={chip.label}
-                                      title={chip.value || chip.label}
-                                      style={chipStyle}
-                                      className={chipClassName}
-                                    >
-                                      <span>{chip.label}</span>
-                                      <ExternalLink className="size-3.5 shrink-0 opacity-70" />
-                                    </a>
-                                  </div>
-                                );
-                              }
-
-                              if (chip.actionType === 'escalate') {
-                                return (
-                                  <div key={chip.id} className="overflow-hidden">
-                                    <button
-                                      type="button"
-                                      data-suggested-message="true"
-                                      dir="auto"
-                                      aria-label={chip.label}
-                                      title={chip.label}
-                                      onClick={() => handleEscalateAction(chip)}
-                                      style={chipStyle}
-                                      className={chipClassName}
-                                    >
-                                      <LifeBuoy className="size-3.5 shrink-0 opacity-75" />
-                                      <span>{chip.label}</span>
-                                    </button>
-                                  </div>
-                                );
-                              }
-
-                              return (
-                                <div key={chip.id} className="overflow-hidden">
-                                  <button
-                                    type="button"
-                                    data-suggested-message="true"
-                                    dir="auto"
-                                    aria-label={chip.label}
-                                    title={chip.value || chip.label}
-                                    onClick={() =>
-                                      void submitMessageText(chip.value || chip.label)
-                                    }
-                                    style={chipStyle}
-                                    className={chipClassName}
-                                  >
-                                    {chip.label}
-                                  </button>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -3827,375 +4008,376 @@ export function ChatbotPanel({
 
       {/* Bottom Composer & Footer */}
       {resolvedTab === 'chat' && (
-        <div className="relative z-50 flex shrink-0 flex-col justify-end">
-          <div>
-            {/* Powered by Cadence */}
+        <div
+          className={`relative z-50 flex shrink-0 flex-col justify-end border-t px-3 pt-2.5 pb-2.5 sm:px-4 ${
+            isDark
+              ? 'border-zinc-800/80 bg-zinc-950'
+              : 'border-zinc-200/70 bg-white'
+          }`}
+        >
+          {/* Dismissible Disclaimer / Terms Banner */}
+          {showBanner && (
             <div
-              className={`mt-1 mb-3 flex items-center justify-center gap-2 text-xs ${
-                isDark ? 'bg-zinc-950 text-zinc-400' : 'bg-white text-zinc-600'
+              role="status"
+              aria-live="polite"
+              className={`mb-2.5 flex items-start gap-2 rounded-xl border px-3 py-2 text-[12px] leading-relaxed ${
+                isDark
+                  ? 'border-zinc-800 bg-zinc-900 text-zinc-300'
+                  : 'border-zinc-200/80 bg-[#f5f6f8] text-zinc-600'
               }`}
             >
-              <p className="flex shrink-0 items-center justify-center gap-1.5">
-                <BrandMark className="h-4 w-4" />
-                <span>
-                  Powered by{' '}
-                  <span
-                    className={`font-semibold ${
-                      isDark ? 'text-zinc-200' : 'text-zinc-900'
-                    }`}
-                  >
-                    JWOKTA
-                  </span>
-                </span>
-              </p>
-            </div>
-
-            {/* Dismissible Disclaimer / Terms Banner */}
-            {showBanner && (
               <div
-                role="status"
-                aria-live="polite"
-                className={`-mb-4 [@media(max-height:400px)]:-mb-2 relative z-10 mx-3 sm:mx-4 flex items-center gap-2 rounded-t-[8px] px-3 pt-3 pb-7 [@media(max-height:400px)]:pt-2 [@media(max-height:400px)]:pb-4 ${
-                  isDark
-                    ? 'bg-zinc-900 text-zinc-300'
-                    : 'bg-zinc-100 text-zinc-600'
-                }`}
+                tabIndex={0}
+                dir="auto"
+                className="max-h-[14vh] flex-1 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words font-normal outline-none [&_p]:m-0 [@media(max-height:400px)]:max-h-14"
               >
-                <div
-                  tabIndex={0}
-                  dir="auto"
-                  className="max-h-[15vh] flex-1 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-sm border-2 border-transparent font-medium text-xs leading-5 outline-none [&_p]:m-0 [@media(max-height:400px)]:max-h-16"
+                {requireTermsAcceptance ? (
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(e) => setTermsAccepted(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+                    />
+                    <span>
+                      {disclaimerText ? (
+                        disclaimerText
+                      ) : (
+                        <>
+                          By chatting, you agree to our{' '}
+                          <a
+                            rel="noopener noreferrer nofollow"
+                            style={{ color: resolvedLinkColor }}
+                            className="cursor-pointer underline"
+                            href="/docs/legal/privacy"
+                            target="_blank"
+                          >
+                            <u>privacy policy</u>
+                          </a>
+                          .
+                        </>
+                      )}
+                    </span>
+                  </label>
+                ) : disclaimerText ? (
+                  <p>{disclaimerText}</p>
+                ) : (
+                  <p>
+                    By chatting, you agree to our{' '}
+                    <a
+                      rel="noopener noreferrer nofollow"
+                      style={{ color: resolvedLinkColor }}
+                      className="cursor-pointer underline"
+                      href="/docs/legal/privacy"
+                      target="_blank"
+                    >
+                      <u>privacy policy</u>
+                    </a>
+                    .
+                  </p>
+                )}
+              </div>
+              {!requireTermsAcceptance && (
+                <button
+                  type="button"
+                  aria-label="Dismiss"
+                  onClick={() => setDisclaimerDismissed(true)}
+                  className={`mt-0.5 flex shrink-0 rounded p-0.5 transition-colors ${
+                    isDark
+                      ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                      : 'text-zinc-400 hover:bg-zinc-200/60 hover:text-zinc-700'
+                  }`}
                 >
-                  {requireTermsAcceptance ? (
-                    <label className="flex cursor-pointer items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={termsAccepted}
-                        onChange={(e) => setTermsAccepted(e.target.checked)}
-                        className="h-3.5 w-3.5 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
-                      />
-                      <span>
-                        {disclaimerText ? (
-                          disclaimerText
-                        ) : (
-                          <>
-                            By chatting, you agree to our{' '}
-                            <a
-                              rel="noopener noreferrer nofollow"
-                              style={{ color: resolvedLinkColor }}
-                              className="cursor-pointer underline"
-                              href="/docs/legal/privacy"
-                              target="_blank"
-                            >
-                              <u>privacy policy</u>
-                            </a>
-                            .
-                          </>
-                        )}
-                      </span>
-                    </label>
-                  ) : disclaimerText ? (
-                    <p>{disclaimerText}</p>
-                  ) : (
-                    <p>
-                      By chatting, you agree to our{' '}
-                      <a
-                        rel="noopener noreferrer nofollow"
-                        style={{ color: resolvedLinkColor }}
-                        className="cursor-pointer underline"
-                        href="/docs/legal/privacy"
-                        target="_blank"
-                      >
-                        <u>privacy policy</u>
-                      </a>
-                      .
-                    </p>
-                  )}
-                </div>
-                {!requireTermsAcceptance && (
-                  <button
-                    type="button"
-                    aria-label="Dismiss"
-                    onClick={() => setDisclaimerDismissed(true)}
-                    className={`flex shrink-0 transition-colors ${
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Rounded Composer Input Box */}
+          <div className="relative z-20 flex flex-col gap-2">
+            {attachedFiles.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 px-1">
+                {attachedFiles.map((fileName) => (
+                  <span
+                    key={fileName}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs ${
                       isDark
-                        ? 'text-zinc-400 hover:text-zinc-200'
-                        : 'text-zinc-400 hover:text-zinc-600'
+                        ? 'border-zinc-700 bg-zinc-900 text-zinc-200'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700'
                     }`}
                   >
-                    <X className="size-4" aria-hidden="true" />
-                  </button>
-                )}
+                    <span className="max-w-[160px] truncate">{fileName}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${fileName}`}
+                      onClick={() =>
+                        setAttachedFiles((prev) =>
+                          prev.filter((name) => name !== fileName)
+                        )
+                      }
+                      className="opacity-60 hover:opacity-100"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
               </div>
             )}
 
-            {/* Rounded Composer Input Box */}
-            <div className="relative z-20 mx-3 sm:mx-4 mb-3 sm:mb-4 flex flex-col gap-3 [@media(max-height:400px)]:mb-2">
-              {attachedFiles.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 px-1">
-                  {attachedFiles.map((fileName) => (
-                    <span
-                      key={fileName}
-                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs ${
+            <form
+              onSubmit={handleSendMessage}
+              className={`flex flex-col gap-1.5 overflow-clip rounded-[var(--cb-radius-input,20px)] border px-2.5 py-2 shadow-[0_2px_10px_rgba(15,23,42,0.05)] transition-all ${
+                isDark
+                  ? 'border-zinc-700 bg-zinc-900 focus-within:border-zinc-500'
+                  : 'border-zinc-200/90 bg-white focus-within:border-[var(--chat-accent-color)] focus-within:ring-2 focus-within:ring-[var(--chat-accent-color)]/15'
+              }`}
+            >
+              {dictating ? (
+                <div>
+                  <div
+                    className={`flex flex-1 items-center gap-2 ${
+                      isDark ? 'text-zinc-400' : 'text-zinc-500'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      aria-label="Cancel recording"
+                      data-dictation-cancel="true"
+                      onClick={cancelDictation}
+                      className={`isolate flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--cb-radius-control,9999px)] border p-2 text-sm font-medium shadow-sm outline-hidden transition duration-200 ${
                         isDark
-                          ? 'border-zinc-700 bg-zinc-900 text-zinc-200'
-                          : 'border-zinc-200 bg-zinc-50 text-zinc-700'
+                          ? 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                          : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
                       }`}
                     >
-                      <span className="max-w-[160px] truncate">{fileName}</span>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${fileName}`}
-                        onClick={() =>
-                          setAttachedFiles((prev) =>
-                            prev.filter((name) => name !== fileName)
-                          )
-                        }
-                        className="opacity-60 hover:opacity-100"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
+                      <X className="size-4" aria-hidden="true" />
+                    </button>
 
-              <form
-                onSubmit={handleSendMessage}
-                className={`flex flex-col gap-2 overflow-clip rounded-[var(--cb-radius-input,24px)] border-[1.5px] p-2 shadow-sm transition-colors ${
-                  isDark
-                    ? 'border-zinc-700 bg-zinc-900 focus-within:border-zinc-400'
-                    : 'border-zinc-200 bg-white focus-within:border-zinc-900'
-                }`}
-              >
-                {dictating ? (
-                  <div>
                     <div
-                      className={`flex flex-1 items-center gap-2 ${
-                        isDark ? 'text-zinc-400' : 'text-zinc-500'
+                      ref={dictationWaveContainerRef}
+                      aria-label="Live audio waveform"
+                      className="flex h-6 w-full min-w-0 flex-1 items-center justify-center gap-[2px] overflow-hidden"
+                    >
+                      {dictationBars.map((barHeight, idx) => (
+                        <div
+                          key={idx}
+                          className="w-[2px] shrink-0 rounded-full bg-current transition-[height] duration-75"
+                          style={{ height: `${barHeight}px` }}
+                        />
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      aria-label="Finish recording"
+                      onClick={finishDictation}
+                      style={{
+                        backgroundColor: primaryColor,
+                        color: textColor,
+                      }}
+                      className="isolate flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--cb-radius-control,9999px)] border-none p-2 text-sm font-medium shadow-sm outline-hidden transition duration-200 hover:opacity-90"
+                    >
+                      <Check className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-row items-center gap-1">
+                  <div className="flex flex-row gap-0.5 self-end">
+                    <button
+                      type="button"
+                      aria-label="Add attachments"
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] bg-transparent p-1.5 shadow-none transition duration-200 ${
+                        isDark
+                          ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                          : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
                       }`}
                     >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        color="currentColor"
+                        aria-hidden="true"
+                        className="h-[18px] w-[18px]"
+                      >
+                        <path
+                          d="M12 3C10.3431 3 9 4.34315 9 6V8C9 8.55228 8.55228 9 8 9C7.44772 9 7 8.55228 7 8V6C7 3.23858 9.23858 1 12 1C14.7614 1 17 3.23858 17 6V18C17 20.7614 14.7614 23 12 23C9.23858 23 7 20.7614 7 18V13.5C7 11.567 8.567 10 10.5 10C12.433 10 14 11.567 14 13.5V16C14 16.5523 13.5523 17 13 17C12.4477 17 12 16.5523 12 16V13.5C12 12.6716 11.3284 12 10.5 12C9.67157 12 9 12.6716 9 13.5V18C9 19.6569 10.3431 21 12 21C13.6569 21 15 19.6569 15 18V6C15 4.34315 13.6569 3 12 3Z"
+                          fill="currentColor"
+                          fillRule="evenodd"
+                        />
+                      </svg>
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      className="hidden"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      multiple
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []).map((f) => f.name);
+                        if (files.length > 0) {
+                          setAttachedFiles((prev) =>
+                            Array.from(new Set([...prev, ...files]))
+                          );
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                  </div>
+
+                  <div className="relative min-w-0 flex-1">
+                    <textarea
+                      ref={textareaRef}
+                      id="message"
+                      name="message"
+                      data-testid="chat-input"
+                      dir="auto"
+                      aria-label={placeholderText}
+                      maxLength={8000}
+                      rows={1}
+                      tabIndex={0}
+                      placeholder={
+                        preChatMode === 'MANDATORY' && hasAnyLeadField && !leadSubmitted
+                          ? leadFormCfg?.disabledPlaceholder ||
+                            'Please complete the form above to continue...'
+                          : placeholderText
+                      }
+                      enterKeyHint="enter"
+                      disabled={
+                        sending ||
+                        (requireTermsAcceptance && !termsAccepted) ||
+                        (preChatMode === 'MANDATORY' && hasAnyLeadField && !leadSubmitted)
+                      }
+                      value={inputValue}
+                      onChange={(e) => setInputValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          if (canSend) {
+                            void submitMessageText(inputValue);
+                          }
+                        }
+                      }}
+                      className={`field-sizing-content flex max-h-36 min-h-[24px] w-full resize-none overflow-y-auto rounded-none border-0 bg-transparent px-1.5 py-1 font-sans text-[14px] leading-6 outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50 ${
+                        isDark
+                          ? 'text-zinc-100 placeholder:text-zinc-500'
+                          : 'text-zinc-900 placeholder:text-zinc-400'
+                      }`}
+                    />
+                  </div>
+
+                  <div className="flex flex-row gap-1 self-end">
+                    <button
+                      type="button"
+                      data-dictation-mic=""
+                      aria-label="Start dictation"
+                      onClick={() => void handleDictation()}
+                      className={`relative flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] bg-transparent p-1.5 shadow-none transition duration-200 ${
+                        isDark
+                          ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                          : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+                      }`}
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        color="currentColor"
+                        aria-hidden="true"
+                        className="h-[18px] w-[18px]"
+                      >
+                        <path
+                          d="M17 7V11C17 13.7614 14.7614 16 12 16C9.23858 16 7 13.7614 7 11V7C7 4.23858 9.23858 2 12 2C14.7614 2 17 4.23858 17 7Z"
+                          stroke="currentColor"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="1.5"
+                        />
+                        <path
+                          d="M20 11C20 15.4183 16.4183 19 12 19M12 19C7.58172 19 4 15.4183 4 11M12 19V22M12 22H14.5M12 22H9.5"
+                          stroke="currentColor"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="1.5"
+                        />
+                      </svg>
+                    </button>
+
+                    {sending ? (
                       <button
                         type="button"
-                        aria-label="Cancel recording"
-                        data-dictation-cancel="true"
-                        onClick={cancelDictation}
-                        className={`isolate flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--cb-radius-control,9999px)] border p-2 text-sm font-medium shadow-sm outline-hidden transition duration-200 ${
-                          isDark
-                            ? 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                            : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
-                        }`}
-                      >
-                        <X className="size-4" aria-hidden="true" />
-                      </button>
-
-                      <div
-                        ref={dictationWaveContainerRef}
-                        aria-label="Live audio waveform"
-                        className="flex h-6 w-full min-w-0 flex-1 items-center justify-center gap-[2px] overflow-hidden"
-                      >
-                        {dictationBars.map((barHeight, idx) => (
-                          <div
-                            key={idx}
-                            className="w-[2px] shrink-0 rounded-full bg-current transition-[height] duration-75"
-                            style={{ height: `${barHeight}px` }}
-                          />
-                        ))}
-                      </div>
-
-                      <button
-                        type="button"
-                        aria-label="Finish recording"
-                        onClick={finishDictation}
+                        onClick={handleStopGeneration}
+                        aria-label="Stop response"
+                        title="Stop generating"
                         style={{
                           backgroundColor: primaryColor,
                           color: textColor,
                         }}
-                        className="isolate flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--cb-radius-control,9999px)] border-none p-2 text-sm font-medium shadow-sm outline-hidden transition duration-200 hover:opacity-90"
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full p-1.5 shadow-none transition duration-200 hover:opacity-90"
                       >
-                        <Check className="size-4" aria-hidden="true" />
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-2.5 rounded-[2px] bg-white"
+                        />
                       </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-row items-center">
-                    <div className="flex flex-row gap-1 self-end">
+                    ) : inputValue.trim().length > 0 || attachedFiles.length > 0 ? (
+                      <button
+                        type="submit"
+                        disabled={!canSend}
+                        aria-label="Send message"
+                        style={{
+                          backgroundColor: primaryColor,
+                          color: textColor,
+                        }}
+                        className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5 shadow-none transition duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </button>
+                    ) : (
                       <button
                         type="button"
-                        aria-label="Add attachments"
-                        onClick={() => fileInputRef.current?.click()}
-                        className={`flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] bg-transparent p-1.5 shadow-none transition duration-200 ${
-                          isDark
-                            ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
-                            : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
-                        }`}
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="20"
-                          height="20"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          color="currentColor"
-                          aria-hidden="true"
-                          className="h-5 w-5"
-                        >
-                          <path
-                            d="M12 3C10.3431 3 9 4.34315 9 6V8C9 8.55228 8.55228 9 8 9C7.44772 9 7 8.55228 7 8V6C7 3.23858 9.23858 1 12 1C14.7614 1 17 3.23858 17 6V18C17 20.7614 14.7614 23 12 23C9.23858 23 7 20.7614 7 18V13.5C7 11.567 8.567 10 10.5 10C12.433 10 14 11.567 14 13.5V16C14 16.5523 13.5523 17 13 17C12.4477 17 12 16.5523 12 16V13.5C12 12.6716 11.3284 12 10.5 12C9.67157 12 9 12.6716 9 13.5V18C9 19.6569 10.3431 21 12 21C13.6569 21 15 19.6569 15 18V6C15 4.34315 13.6569 3 12 3Z"
-                            fill="currentColor"
-                            fillRule="evenodd"
-                          />
-                        </svg>
-                      </button>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        className="hidden"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        multiple
-                        onChange={(e) => {
-                          const files = Array.from(e.target.files || []).map((f) => f.name);
-                          if (files.length > 0) {
-                            setAttachedFiles((prev) =>
-                              Array.from(new Set([...prev, ...files]))
-                            );
-                          }
-                          e.target.value = '';
+                        data-voice-toggle="true"
+                        aria-label="Start voice mode"
+                        onClick={() => void startVoiceMode()}
+                        style={{
+                          backgroundColor: primaryColor,
+                          color: textColor,
                         }}
-                      />
-                    </div>
-
-                    <div className="relative min-w-0 flex-1">
-                      <textarea
-                        ref={textareaRef}
-                        id="message"
-                        name="message"
-                        data-testid="chat-input"
-                        dir="auto"
-                        aria-label={placeholderText}
-                        maxLength={8000}
-                        rows={1}
-                        tabIndex={0}
-                        placeholder={
-                          preChatMode === 'MANDATORY' && hasAnyLeadField && !leadSubmitted
-                            ? leadFormCfg?.disabledPlaceholder ||
-                              'Please complete the form above to continue...'
-                            : placeholderText
-                        }
-                        enterKeyHint="enter"
-                        disabled={
-                          sending ||
-                          (requireTermsAcceptance && !termsAccepted) ||
-                          (preChatMode === 'MANDATORY' && hasAnyLeadField && !leadSubmitted)
-                        }
-                        value={inputValue}
-                        onChange={(e) => setInputValue(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            if (canSend) {
-                              void submitMessageText(inputValue);
-                            }
-                          }
-                        }}
-                        style={{ height: inputValue ? undefined : '20px' }}
-                        className={`field-sizing-content flex max-h-40 min-h-0 w-full resize-none overflow-y-auto rounded-none border-0 bg-transparent px-2 py-0 text-sm outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50 ${
-                          isDark
-                            ? 'text-zinc-100 placeholder:text-zinc-500'
-                            : 'text-zinc-900 placeholder:text-zinc-400'
-                        }`}
-                      />
-                    </div>
-
-                    <div className="flex flex-row gap-1 self-end">
-                      <button
-                        type="button"
-                        data-dictation-mic=""
-                        aria-label="Start dictation"
-                        onClick={() => void handleDictation()}
-                        className={`relative flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] bg-transparent p-1.5 shadow-none transition duration-200 ${
-                          isDark
-                            ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
-                            : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
-                        }`}
+                        className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5 shadow-none transition duration-200 hover:opacity-90"
                       >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="20"
-                          height="20"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          color="currentColor"
-                          aria-hidden="true"
-                          className="h-5 w-5"
-                        >
-                          <path
-                            d="M17 7V11C17 13.7614 14.7614 16 12 16C9.23858 16 7 13.7614 7 11V7C7 4.23858 9.23858 2 12 2C14.7614 2 17 4.23858 17 7Z"
-                            stroke="currentColor"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="1.5"
-                          />
-                          <path
-                            d="M20 11C20 15.4183 16.4183 19 12 19M12 19C7.58172 19 4 15.4183 4 11M12 19V22M12 22H14.5M12 22H9.5"
-                            stroke="currentColor"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="1.5"
-                          />
-                        </svg>
+                        <AudioLines className="h-4 w-4" />
                       </button>
-
-                      {sending ? (
-                        <button
-                          type="button"
-                          onClick={handleStopGeneration}
-                          aria-label="Stop response"
-                          title="Stop generating"
-                          style={{
-                            backgroundColor: primaryColor,
-                            color: textColor,
-                          }}
-                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full p-1.5 shadow-none transition duration-200 hover:opacity-90"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="h-2.5 w-2.5 rounded-[2px] bg-white"
-                          />
-                        </button>
-                      ) : inputValue.trim().length > 0 || attachedFiles.length > 0 ? (
-                        <button
-                          type="submit"
-                          disabled={!canSend}
-                          aria-label="Send message"
-                          style={{
-                            backgroundColor: primaryColor,
-                            color: textColor,
-                          }}
-                          className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5 shadow-none transition duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <ArrowUp className="h-4 w-4" />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          data-voice-toggle="true"
-                          aria-label="Start voice mode"
-                          onClick={() => void startVoiceMode()}
-                          style={{
-                            backgroundColor: primaryColor,
-                            color: textColor,
-                          }}
-                          className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5 shadow-none transition duration-200 hover:opacity-90"
-                        >
-                          <AudioLines className="h-5 w-5" />
-                        </button>
-                      )}
-                    </div>
+                    )}
                   </div>
-                )}
-              </form>
-            </div>
+                </div>
+              )}
+            </form>
+          </div>
+
+          {/* Powered by JWOKTA */}
+          <div
+            className={`mt-2 flex items-center justify-center gap-1.5 text-[11px] ${
+              isDark ? 'text-zinc-500' : 'text-zinc-500'
+            }`}
+          >
+            <BrandMark className="h-3.5 w-3.5" />
+            <span>
+              Powered by{' '}
+              <span
+                className={`font-semibold ${
+                  isDark ? 'text-zinc-300' : 'text-zinc-800'
+                }`}
+              >
+                JWOKTA
+              </span>
+            </span>
           </div>
         </div>
       )}

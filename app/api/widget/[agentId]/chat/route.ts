@@ -115,6 +115,7 @@ export async function POST(
       responseText,
       sourcesUsed,
       followUpQuestions,
+      shouldEscalate,
       widgetAttachment,
       productImages,
     } = await generateGroundedVoiceReply({
@@ -248,6 +249,7 @@ export async function POST(
         responseText,
         sourcesUsed,
         followUpQuestions,
+        ...(shouldEscalate ? { shouldEscalate: true } : {}),
         ...(calendlyCtx.bookingUrl ? { bookingUrl: calendlyCtx.bookingUrl } : {}),
         ...(calendlyCtx.bookingConfirmation
           ? { bookingConfirmation: calendlyCtx.bookingConfirmation }
