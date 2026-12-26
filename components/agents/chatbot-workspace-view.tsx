@@ -33,7 +33,6 @@ import {
   MessageSquare,
   MoreHorizontal,
   Paperclip,
-  Package,
   PenLine,
   Phone,
   Plus,
@@ -69,7 +68,6 @@ import {
   ChatbotPromptsView,
 } from '@/components/agents/chatbot-prompts-and-members';
 import { KnowledgeBaseView } from '@/components/knowledge-base/knowledge-base-view';
-import { ProductsInventoryView } from '@/components/knowledge-base/products-inventory-view';
 import { EmbedView } from '@/components/embed/embed-view';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -106,7 +104,6 @@ type WorkspaceTab =
   | 'text-snippets'
   | 'links'
   | 'files'
-  | 'products'
   | 'auto-sync'
   | 'appearance'
   | 'integrations'
@@ -129,7 +126,6 @@ const VALID_TABS: WorkspaceTab[] = [
   'text-snippets',
   'links',
   'files',
-  'products',
   'auto-sync',
   'appearance',
   'integrations',
@@ -2127,21 +2123,6 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
               <li>
                 <button
                   type="button"
-                  onClick={() => handleSelectTab('products')}
-                  className={navBtnClass(activeTab === 'products')}
-                >
-                  <Package
-                    aria-hidden="true"
-                    className="h-5 w-5 shrink-0 text-gray-500"
-                    strokeWidth={1.8}
-                  />
-                  <span>Products &amp; Inventory</span>
-                </button>
-              </li>
-
-              <li>
-                <button
-                  type="button"
                   onClick={() => handleSelectTab('auto-sync')}
                   className={navBtnClass(activeTab === 'auto-sync')}
                 >
@@ -3038,10 +3019,6 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     initialSourceType="document"
                     embedded
                   />
-                )}
-
-                {activeTab === 'products' && (
-                  <ProductsInventoryView scopedAgentId={agent.id} />
                 )}
 
                 {activeTab === 'auto-sync' && (

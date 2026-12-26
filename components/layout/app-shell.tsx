@@ -14,7 +14,6 @@ import {
 import {
   PiBookOpenTextDuotone,
   PiChatCenteredTextFill,
-  PiChatCircleDotsDuotone,
   PiChatTextFill,
   PiCpuDuotone,
   PiCreditCardDuotone,
@@ -26,6 +25,7 @@ import { useApp } from '@/components/providers/app-provider';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { CadenceLogo, BrandLoader } from '@/components/ui/brand-loader';
 import { AccountDropdown } from '@/components/layout/account-dropdown';
+import { ChatBubblesIcon } from '@/components/layout/chat-bubbles-icon';
 
 type HubIconComponent = React.ComponentType<{
   className?: string;
@@ -39,7 +39,7 @@ type HubNavItem =
 const HUB_NAV_ITEMS: HubNavItem[] = [
   { type: 'link', href: '/dashboard', label: 'Chatbots', icon: PiCpuDuotone },
   { type: 'link', href: '/agents', label: 'Agents', icon: PiRobotDuotone },
-  { type: 'link', href: '/dashboard/chat-bubbles', label: 'Chat Bubbles', icon: PiChatCircleDotsDuotone },
+  { type: 'link', href: '/dashboard/chat-bubbles', label: 'Chat Bubbles', icon: ChatBubblesIcon },
   { type: 'link', href: '/pricing', label: 'Billing', icon: PiCreditCardDuotone },
   { type: 'link', href: '/analytics', label: 'Plans', icon: PiScrollDuotone },
   { type: 'link', href: '/profile', label: 'Profile', icon: PiUserCircleDuotone },

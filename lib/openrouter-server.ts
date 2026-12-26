@@ -163,6 +163,26 @@ async function fetchOpenRouterWithBackoff(
   return lastResponse!;
 }
 
+function sanitizeFollowUps(items: unknown[], maxCount: number): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of items) {
+    if (typeof item !== 'string') continue;
+    const cleaned = item
+      .replace(/^[\s\-*•\d.)]+/, '')
+      .replace(/^["'`]+|["'`]+$/g, '')
+      .trim()
+      .slice(0, 80);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+    if (out.length >= maxCount) break;
+  }
+  return out;
+}
+
 function parseJsonReplyWithFollowUps(
   raw: string,
   fallbackText: string,
@@ -174,30 +194,36 @@ function parseJsonReplyWithFollowUps(
       followUpQuestions: [],
     };
   }
-  try {
-    const parsed = JSON.parse(stripCodeFences(raw)) as {
-      responseText?: string;
-      followUpQuestions?: unknown;
-    };
-    const responseText =
-      typeof parsed.responseText === 'string' && parsed.responseText.trim()
-        ? parsed.responseText.trim()
-        : fallbackText;
-    const followUpQuestions = Array.isArray(parsed.followUpQuestions)
-      ? parsed.followUpQuestions
-          .filter(
-            (q): q is string => typeof q === 'string' && q.trim().length > 0
-          )
-          .map((q) => q.trim().slice(0, 80))
-          .slice(0, targetFollowUps)
-      : [];
-    return { responseText, followUpQuestions };
-  } catch {
-    return {
-      responseText: raw || fallbackText,
-      followUpQuestions: [],
-    };
+  const stripped = stripCodeFences(raw);
+  const candidates: string[] = [stripped];
+  const firstBrace = stripped.indexOf('{');
+  const lastBrace = stripped.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    const sliced = stripped.slice(firstBrace, lastBrace + 1);
+    if (sliced !== stripped) candidates.push(sliced);
   }
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate) as {
+        responseText?: string;
+        followUpQuestions?: unknown;
+      };
+      const responseText =
+        typeof parsed.responseText === 'string' && parsed.responseText.trim()
+          ? parsed.responseText.trim()
+          : fallbackText;
+      const followUpQuestions = Array.isArray(parsed.followUpQuestions)
+        ? sanitizeFollowUps(parsed.followUpQuestions, targetFollowUps)
+        : [];
+      return { responseText, followUpQuestions };
+    } catch {
+      // Try next candidate
+    }
+  }
+  return {
+    responseText: raw || fallbackText,
+    followUpQuestions: [],
+  };
 }
 
 function buildFollowUpResponseFormat(targetFollowUps: number) {
@@ -512,11 +538,22 @@ export async function generateOpenRouterChatReply(params: {
               : fallbackText,
             targetFollowUps
           );
+          let followUps2 = parsed2.followUpQuestions;
+          if (targetFollowUps > 0 && followUps2.length === 0 && parsed2.responseText.trim()) {
+            followUps2 = await generateFallbackFollowUps({
+              headers,
+              modelOverride: activeModel,
+              userMessage: params.userMessage,
+              responseText: parsed2.responseText,
+              businessName: params.businessName,
+              targetFollowUps,
+            });
+          }
           return {
             ok: true,
             result: {
               responseText: parsed2.responseText,
-              followUpQuestions: parsed2.followUpQuestions,
+              followUpQuestions: followUps2,
               widgetAttachment: toolOutcome.widgetAttachment,
               toolCalls,
               usage: data2.usage ?? data.usage,
@@ -574,11 +611,23 @@ export async function generateOpenRouterChatReply(params: {
       hasTools ? 0 : targetFollowUps
     );
 
+    let followUpQuestions = parsed.followUpQuestions;
+    if (targetFollowUps > 0 && followUpQuestions.length === 0 && parsed.responseText.trim()) {
+      followUpQuestions = await generateFallbackFollowUps({
+        headers,
+        modelOverride: activeModel,
+        userMessage: params.userMessage,
+        responseText: parsed.responseText,
+        businessName: params.businessName,
+        targetFollowUps,
+      });
+    }
+
     return {
       ok: true,
       result: {
         responseText: parsed.responseText,
-        followUpQuestions: parsed.followUpQuestions,
+        followUpQuestions,
         ...(toolCalls.length > 0 ? { toolCalls } : {}),
         ...(data.usage ? { usage: data.usage } : {}),
       },
@@ -594,16 +643,63 @@ export async function generateOpenRouterChatReply(params: {
 const FOLLOWUP_MARKER = '<<<FOLLOW_UPS>>>';
 
 function parseFollowUpsTail(rawTail: string, maxCount: number): string[] {
-  const start = rawTail.indexOf('[');
-  const end = rawTail.lastIndexOf(']');
-  if (start === -1 || end === -1 || end <= start) return [];
+  const cleaned = stripCodeFences(rawTail);
+  const start = cleaned.indexOf('[');
+  const end = cleaned.lastIndexOf(']');
+  if (start !== -1 && end > start) {
+    try {
+      const parsed = JSON.parse(cleaned.slice(start, end + 1));
+      if (Array.isArray(parsed)) {
+        const sanitized = sanitizeFollowUps(parsed, maxCount);
+        if (sanitized.length > 0) return sanitized;
+      }
+    } catch {
+      // Fall through to line-based parsing
+    }
+  }
+  const lineItems = cleaned
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 4 && line.length <= 120);
+  return sanitizeFollowUps(lineItems, maxCount);
+}
+
+async function generateFallbackFollowUps(params: {
+  headers: Record<string, string>;
+  modelOverride?: string;
+  userMessage: string;
+  responseText: string;
+  businessName: string;
+  targetFollowUps: number;
+}): Promise<string[]> {
+  if (params.targetFollowUps <= 0 || !params.responseText.trim()) return [];
   try {
-    const parsed = JSON.parse(rawTail.slice(start, end + 1));
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((q): q is string => typeof q === 'string' && q.trim().length > 0)
-      .map((q) => q.trim().slice(0, 80))
-      .slice(0, maxCount);
+    const res = await fetchOpenRouterWithBackoff(
+      params.headers,
+      {
+        model: params.modelOverride || OPENROUTER_MODEL_ID,
+        messages: [
+          {
+            role: 'system',
+            content: `Return ONLY a JSON array of ${params.targetFollowUps} short follow-up questions (each under 55 characters) that a visitor chatting with ${params.businessName || 'this assistant'} might naturally ask next. No prose, no markdown.`,
+          },
+          {
+            role: 'user',
+            content: `Visitor asked: ${params.userMessage.slice(0, 500)}\nAssistant replied: ${params.responseText.slice(0, 800)}`,
+          },
+        ],
+        max_tokens: 200,
+        reasoning: { effort: 'minimal', exclude: true },
+      },
+      7000
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: unknown } }>;
+    };
+    const raw = extractTextContent(data.choices?.[0]?.message?.content).trim();
+    if (!raw) return [];
+    return parseFollowUpsTail(raw, params.targetFollowUps);
   } catch {
     return [];
   }
@@ -837,9 +933,24 @@ export async function streamOpenRouterChatReply(params: {
     }
 
     if (!markerFound && pendingVisible) {
-      emittedReply += pendingVisible;
-      params.onDelta(pendingVisible);
-      pendingVisible = '';
+      if (targetFollowUps > 0) {
+        const markerIdx = pendingVisible.indexOf(FOLLOWUP_MARKER);
+        if (markerIdx !== -1) {
+          const before = pendingVisible.slice(0, markerIdx).replace(/\s+$/, '');
+          if (before) {
+            emittedReply += before;
+            params.onDelta(before);
+          }
+          followUpRaw = pendingVisible.slice(markerIdx + FOLLOWUP_MARKER.length);
+          markerFound = true;
+          pendingVisible = '';
+        }
+      }
+      if (!markerFound && pendingVisible) {
+        emittedReply += pendingVisible;
+        params.onDelta(pendingVisible);
+        pendingVisible = '';
+      }
     }
 
     if (!emittedReply.trim()) {
@@ -859,15 +970,27 @@ export async function streamOpenRouterChatReply(params: {
       );
     }
 
-    const followUpQuestions =
+    const finalResponseText = emittedReply.trim();
+    let followUpQuestions =
       targetFollowUps > 0 && markerFound
         ? parseFollowUpsTail(followUpRaw, targetFollowUps)
         : [];
 
+    if (targetFollowUps > 0 && followUpQuestions.length === 0 && finalResponseText) {
+      followUpQuestions = await generateFallbackFollowUps({
+        headers,
+        modelOverride: OPENROUTER_MODEL_ID,
+        userMessage: params.userMessage,
+        responseText: finalResponseText,
+        businessName: params.businessName,
+        targetFollowUps,
+      });
+    }
+
     return {
       ok: true,
       result: {
-        responseText: emittedReply.trim(),
+        responseText: finalResponseText,
         followUpQuestions,
         ...(latestUsage ? { usage: latestUsage } : {}),
       },

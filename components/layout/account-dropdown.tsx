@@ -7,7 +7,6 @@ import { ChevronDown, LogOut, UserCircle2 } from 'lucide-react';
 import {
   PiBookOpenTextDuotone,
   PiChatCenteredTextFill,
-  PiChatCircleDotsDuotone,
   PiChatTextFill,
   PiCpuDuotone,
   PiCreditCardDuotone,
@@ -16,6 +15,7 @@ import {
   PiUserCircleDuotone,
 } from 'react-icons/pi';
 import { useApp } from '@/components/providers/app-provider';
+import { ChatBubblesIcon } from '@/components/layout/chat-bubbles-icon';
 
 interface AccountDropdownProps {
   onOpenSupport?: () => void;
@@ -129,7 +129,7 @@ export function AccountDropdown({
                     : 'text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                <PiChatCircleDotsDuotone
+                <ChatBubblesIcon
                   aria-hidden={true}
                   className={`h-5 w-5 shrink-0 ${
                     isRouteActive('/dashboard/chat-bubbles') ? 'text-blue-600' : 'text-gray-500'
