@@ -3,6 +3,7 @@ import './globals.css';
 import { AppProvider } from '@/components/providers/app-provider';
 import { AppShell } from '@/components/layout/app-shell';
 import { ToastContainer } from '@/components/ui/toast-container';
+import { Analytics } from '@vercel/analytics/next';
 
 export const metadata: Metadata = {
   title: 'Cadence — AI Voice Agent Platform',
@@ -37,6 +38,7 @@ export default function RootLayout({
           <AppShell>{children}</AppShell>
           <ToastContainer />
         </AppProvider>
+        <Analytics />
       </body>
     </html>
   );
