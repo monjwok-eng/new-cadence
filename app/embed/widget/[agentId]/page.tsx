@@ -67,12 +67,12 @@ function EmbeddedWidgetContent() {
 
   if (loading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-white text-[#14110f]">
-        <img
-          src="/images/logos/jwokta-icon.png"
-          alt="JWOKTA"
-          className="h-9 w-9 animate-pulse object-contain"
-        />
+      <div
+        className="flex h-screen w-screen items-center justify-center bg-white text-[#14110f]"
+        role="status"
+        aria-label="Loading chat"
+      >
+        <span className="h-7 w-7 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-900" />
       </div>
     );
   }
@@ -145,12 +145,12 @@ export default function PublicEmbeddedWidgetPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-screen w-screen items-center justify-center bg-white text-[#14110f]">
-          <img
-            src="/images/logos/jwokta-icon.png"
-            alt="JWOKTA"
-            className="h-9 w-9 animate-pulse object-contain"
-          />
+        <div
+          className="flex h-screen w-screen items-center justify-center bg-white text-[#14110f]"
+          role="status"
+          aria-label="Loading chat"
+        >
+          <span className="h-7 w-7 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-900" />
         </div>
       }
     >

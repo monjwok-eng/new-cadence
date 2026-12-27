@@ -423,7 +423,7 @@ export function LandingNavbar({
         </nav>
       </header>
 
-      {/* Mobile Navigation Overlay (mounts cleanly below the static 64px header) */}
+      {/* Mobile Navigation Overlay (opens full-height from top: 0 even when announcement banner is visible) */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
@@ -435,8 +435,34 @@ export function LandingNavbar({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="fixed inset-x-0 top-[64px] bottom-0 z-[55] flex flex-col bg-white text-[#1b1b20] lg:hidden"
+            className="fixed inset-0 z-[70] flex flex-col bg-white text-[#1b1b20] lg:hidden"
           >
+            {/* Top Bar inside overlay so logo and Close align cleanly at the very top */}
+            <div className="flex h-[64px] shrink-0 items-center justify-between border-b border-gray-200/80 px-5 sm:px-6">
+              <Link
+                href="/"
+                onClick={closeMobile}
+                className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-black"
+              >
+                <CadenceLogo className="h-8 w-auto" />
+              </Link>
+              <button
+                type="button"
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-nav-menu"
+                aria-label="Close navigation menu"
+                onClick={closeMobile}
+                className="-mr-2 inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-lg px-2 text-[#1b1b20] transition-colors duration-150 hover:bg-gray-100 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <span className="text-[15px] font-medium tracking-[-0.01em] text-[#1b1b20]">
+                    Close
+                  </span>
+                  <X className="h-5 w-5 stroke-[2.2] text-[#1b1b20]" aria-hidden="true" />
+                </span>
+              </button>
+            </div>
+
             {/* Scrollable Mobile Navigation Items */}
             <nav
               aria-label="Mobile menu"
