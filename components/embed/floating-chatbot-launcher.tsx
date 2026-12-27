@@ -14,14 +14,14 @@ import { buildAgentKnowledgeItems } from '@/lib/product-knowledge';
 import { IconSizeOption, VoiceAgent } from '@/lib/types';
 
 const ICON_SIZE_PIXELS: Record<IconSizeOption, number> = {
-  SMALL: 48,
-  MEDIUM: 56,
-  LARGE: 64,
-  XL: 72,
-  '2XL': 80,
-  '3XL': 96,
-  '4XL': 128,
-  '5XL': 156,
+  SMALL: 56,
+  MEDIUM: 64,
+  LARGE: 72,
+  XL: 80,
+  '2XL': 88,
+  '3XL': 104,
+  '4XL': 132,
+  '5XL': 160,
 };
 
 export function FloatingChatbotLauncher({
@@ -56,7 +56,7 @@ export function FloatingChatbotLauncher({
   const isLeft =
     cfg?.iconPosition === 'LEFT' || agent.widgetPosition === 'bottom-left';
   const iconShape = cfg?.iconShape === 'SQUARE' ? 'SQUARE' : 'CIRCLE';
-  const iconSizePx = ICON_SIZE_PIXELS[cfg?.iconSize || 'SMALL'] || 48;
+  const iconSizePx = ICON_SIZE_PIXELS[cfg?.iconSize || 'SMALL'] || 56;
   const primaryColor = cfg?.brandColor?.trim() || agent.accentColor || '#000000';
   const textColor = cfg?.brandTextColor?.trim() || '#FFFFFF';
   const iconBgColor = cfg?.iconBackgroundColor?.trim() || primaryColor;

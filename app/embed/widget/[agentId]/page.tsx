@@ -3,7 +3,6 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { AlertCircle } from 'lucide-react';
-import { BrandMark } from '@/components/ui/brand-loader';
 import { ChatbotPanel, ChatbotPanelAgent } from '@/components/embed/chatbot-panel';
 
 function EmbeddedWidgetContent() {
@@ -69,7 +68,11 @@ function EmbeddedWidgetContent() {
   if (loading) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-white text-[#14110f]">
-        <BrandMark className="h-8 w-9 animate-pulse" />
+        <img
+          src="/images/logos/jwokta-icon.png"
+          alt="JWOKTA"
+          className="h-9 w-9 animate-pulse object-contain"
+        />
       </div>
     );
   }
@@ -143,7 +146,11 @@ export default function PublicEmbeddedWidgetPage() {
     <Suspense
       fallback={
         <div className="flex h-screen w-screen items-center justify-center bg-white text-[#14110f]">
-          <BrandMark className="h-8 w-9 animate-pulse" />
+          <img
+            src="/images/logos/jwokta-icon.png"
+            alt="JWOKTA"
+            className="h-9 w-9 animate-pulse object-contain"
+          />
         </div>
       }
     >

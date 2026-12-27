@@ -19,14 +19,14 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
   }
 
   var ICON_SIZE_MAP = {
-    SMALL: 48,
-    MEDIUM: 56,
-    LARGE: 64,
-    XL: 72,
-    '2XL': 80,
-    '3XL': 96,
-    '4XL': 128,
-    '5XL': 156,
+    SMALL: 56,
+    MEDIUM: 64,
+    LARGE: 72,
+    XL: 80,
+    '2XL': 88,
+    '3XL': 104,
+    '4XL': 132,
+    '5XL': 160,
   };
 
   function buildCloseSvg() {
@@ -97,7 +97,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
 
     var isLeft = wc.iconPosition ? wc.iconPosition === 'LEFT' : cfg.widgetPosition === 'bottom-left';
     var iconShape = wc.iconShape === 'SQUARE' ? 'SQUARE' : 'CIRCLE';
-    var baseIconPx = ICON_SIZE_MAP[wc.iconSize || 'SMALL'] || 48;
+    var baseIconPx = ICON_SIZE_MAP[wc.iconSize || 'SMALL'] || 56;
     var borderRadiusValue = iconShape === 'CIRCLE' ? '9999px' : '16px';
     var heightPercent = clamp(numOr(wc.height, 85), 40, 100);
 

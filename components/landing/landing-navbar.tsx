@@ -121,6 +121,7 @@ export function LandingNavbar({
   onCloseMobileMenu,
 }: LandingNavbarProps) {
   const [openMenu, setOpenMenu] = useState<'product' | 'solutions' | 'resources' | null>(null);
+  const [bannerVisible, setBannerVisible] = useState(true);
   const [expandedMobileSection, setExpandedMobileSection] = useState<
     'product' | 'solutions' | 'resources' | null
   >(null);
@@ -191,6 +192,34 @@ export function LandingNavbar({
 
   return (
     <>
+      {bannerVisible && (
+        <div
+          role="region"
+          aria-label="Announcement"
+          className="relative w-full bg-[#f0f99e] text-[#18181b]"
+        >
+          <div className="mx-auto flex max-w-(--breakpoint-xl) flex-col items-center justify-center gap-1 px-10 py-2.5 text-center text-[14px] leading-[1.4] sm:flex-row sm:gap-2.5 sm:py-2 sm:text-[14.5px]">
+            <p className="font-normal text-[#18181b]">
+              57% of support chats involve potential buyers. How many sales are you missing?
+            </p>
+            <Link
+              href="/use-cases/sales-agent"
+              className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#18181b] underline decoration-[1.5px] underline-offset-4 transition-opacity hover:opacity-75"
+            >
+              <span>Read now</span>
+              <span aria-hidden="true" className="text-[13px] leading-none">↗</span>
+            </Link>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBannerVisible(false)}
+            aria-label="Dismiss announcement"
+            className="absolute right-3 top-2.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#18181b]/80 transition-colors hover:bg-black/5 hover:text-[#18181b] sm:top-1/2 sm:-translate-y-1/2"
+          >
+            <X className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <header
         data-static-navbar="true"
         className="sticky top-0 z-[60] border-b border-gray-200/80 bg-white transition-shadow duration-200 ease-out"

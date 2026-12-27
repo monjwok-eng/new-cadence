@@ -26,7 +26,6 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { BrandMark } from '@/components/ui/brand-loader';
 import { pickBrowserVoice } from '@/lib/voice-speech';
 import {
   isSafeHttpUrl,
@@ -2864,7 +2863,11 @@ export function ChatbotPanel({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <BrandMark className="h-[18px] w-[18px]" />
+                  <img
+                    src="/images/logos/jwokta-j-mark-white.png"
+                    alt="JWOKTA"
+                    className="h-full w-full object-cover"
+                  />
                 )}
               </span>
               <div className="min-w-0">
@@ -3211,7 +3214,11 @@ export function ChatbotPanel({
                 isDark ? 'text-zinc-400' : 'text-zinc-600'
               }`}
             >
-              <BrandMark className="h-4 w-4" />
+              <img
+                src="/images/logos/jwokta-icon.png"
+                alt="JWOKTA"
+                className="h-4 w-4 shrink-0 object-contain"
+              />
               <span>
                 Powered by{' '}
                 <span
@@ -4001,7 +4008,11 @@ export function ChatbotPanel({
               isDark ? 'text-zinc-400' : 'text-zinc-500'
             }`}
           >
-            <BrandMark className="h-4 w-4 opacity-60" />
+            <img
+              src="/images/logos/jwokta-icon.png"
+              alt="JWOKTA"
+              className="h-4 w-4 shrink-0 object-contain"
+            />
             <span>
               Powered by{' '}
               <span
