@@ -678,7 +678,7 @@ export function ChatbotPanel({
       ]);
 
       if (
-        Boolean(leadFormCfg?.autoEscalate) &&
+        Boolean(leadCfg?.autoEscalate) &&
         cfg?.humanSupportEnabled !== false &&
         !isEscalatedRef.current
       ) {
