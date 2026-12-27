@@ -282,7 +282,7 @@ export function HeroSection() {
           {/* Hero Copy Column */}
           <div className="relative z-10 mx-auto flex flex-col items-center px-5 text-center sm:px-8 lg:mx-0 lg:items-start lg:self-center lg:px-0 lg:py-12 lg:text-left xl:py-16">
             {/* Hero Headline */}
-            <h1 className="max-w-[330px] font-sans text-[2rem] font-bold leading-[1.1] tracking-[-0.035em] text-[#18181b] sm:max-w-[520px] sm:text-[2.75rem] sm:leading-[1.08] lg:max-w-[500px] lg:text-[2.85rem] lg:leading-[1.06] xl:text-[3.25rem] xl:leading-[1.05]">
+            <h1 className="max-w-[390px] font-sans text-[2.25rem] font-bold leading-[1.08] tracking-[-0.038em] text-[#18181b] min-[380px]:text-[2.4rem] min-[400px]:text-[2.52rem] sm:max-w-[540px] sm:text-[2.95rem] sm:leading-[1.06] lg:max-w-[520px] lg:text-[3.1rem] lg:leading-[1.05] xl:text-[3.45rem] xl:leading-[1.04]">
               <span className="kF4GgG_word" style={{ animationDelay: '0.06s' }}>
                 AI
               </span>{' '}
@@ -294,13 +294,15 @@ export function HeroSection() {
               </span>{' '}
               <span className="kF4GgG_word" style={{ animationDelay: '0.15s' }}>
                 helps
-              </span>{' '}
+              </span>
+              <br className="sm:hidden" />{' '}
               <span className="kF4GgG_word" style={{ animationDelay: '0.18s' }}>
                 your
               </span>{' '}
               <span className="kF4GgG_word" style={{ animationDelay: '0.21s' }}>
                 customers
-              </span>{' '}
+              </span>
+              <br className="sm:hidden" />{' '}
               <span className="kF4GgG_word" style={{ animationDelay: '0.24s' }}>
                 and
               </span>{' '}
@@ -317,11 +319,13 @@ export function HeroSection() {
 
             {/* Hero Subheading */}
             <p
-              className="kF4GgG_rowBlur mt-4 max-w-[335px] font-sans text-[1.0625rem] font-normal leading-[1.45] tracking-[-0.01em] text-[#27272a] sm:mt-5 sm:max-w-[500px] sm:text-[1.125rem] sm:leading-[1.45] lg:max-w-[470px] lg:text-[1.0625rem] xl:text-[1.125rem]"
+              className="kF4GgG_rowBlur mt-5 max-w-[390px] font-sans text-[1.1875rem] font-normal leading-[1.38] tracking-[-0.015em] text-[#27272a] min-[380px]:text-[1.25rem] min-[400px]:text-[1.3125rem] sm:mt-6 sm:max-w-[500px] sm:text-[1.1875rem] sm:leading-[1.45] lg:max-w-[490px] lg:text-[1.125rem] xl:text-[1.1875rem]"
               style={{ animationDelay: '0.16s' }}
             >
-              Train it on your website. Deploy it in minutes. AI Agent answers
-              questions, recommends products, and closes sales 24/7.
+              Train it on your website. Deploy
+              <br className="sm:hidden" /> it in minutes. AI Agent answers
+              <br className="sm:hidden" /> questions, recommends
+              <br className="sm:hidden" /> products, and closes sales 24/7.
             </p>
 
             {/* Primary CTA */}
