@@ -8,6 +8,7 @@ import {
   Check,
   ChevronRight,
   ExternalLink,
+  FileText,
   Home,
   LifeBuoy,
   Mail,
