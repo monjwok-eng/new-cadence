@@ -96,7 +96,7 @@ export function LandingPage() {
         <CookieConsentBanner />
 
         <script
-          src={`${WIDGET_SCRIPT_ORIGIN}/widget/agent_1797864574075_q80r1lsh.js`}
+          src={`${WIDGET_SCRIPT_ORIGIN}/widget/agent_1798330925231_re38xuh2.js`}
           async
         />
 

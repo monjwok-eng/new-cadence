@@ -186,7 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     const removeLandingWidget = () => {
       document
-        .querySelectorAll('[data-cadence-widget="agent_1797864574075_q80r1lsh"]')
+        .querySelectorAll('[data-cadence-widget="agent_1798330925231_re38xuh2"]')
         .forEach((el) => el.remove());
       if (isAuthPage) {
         document
@@ -194,17 +194,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           .forEach((el) => el.remove());
       }
       document
-        .querySelectorAll('script[src*="agent_1797864574075_q80r1lsh.js"]')
+        .querySelectorAll('script[src*="agent_1798330925231_re38xuh2.js"]')
         .forEach((el) => el.remove());
       const win = window as Window & {
         __cadenceWidgetsLoaded?: Record<string, boolean>;
         __cadenceWidgetConfigs?: Record<string, unknown>;
       };
       if (win.__cadenceWidgetsLoaded) {
-        delete win.__cadenceWidgetsLoaded['agent_1797864574075_q80r1lsh'];
+        delete win.__cadenceWidgetsLoaded['agent_1798330925231_re38xuh2'];
       }
       if (win.__cadenceWidgetConfigs) {
-        delete win.__cadenceWidgetConfigs['agent_1797864574075_q80r1lsh'];
+        delete win.__cadenceWidgetConfigs['agent_1798330925231_re38xuh2'];
       }
     };
 
@@ -213,7 +213,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const observer = new MutationObserver(() => {
       if (
         document.querySelector(
-          '[data-cadence-widget="agent_1797864574075_q80r1lsh"]'
+          '[data-cadence-widget="agent_1798330925231_re38xuh2"]'
         ) ||
         (isAuthPage && document.querySelector('[data-cadence-widget]'))
       ) {
