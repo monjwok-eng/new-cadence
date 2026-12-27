@@ -4,4 +4,4 @@ export const APP_ORIGIN =
 
 export const WIDGET_SCRIPT_ORIGIN =
   process.env.NEXT_PUBLIC_WIDGET_CDN_URL?.replace(/\/$/, '') ||
-  'https://cadence-widget.cadence-widget-worker.workers.dev';
+  'https://jwokta-widget.cadence-widget-worker.workers.dev';
