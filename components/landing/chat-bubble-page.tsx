@@ -3,8 +3,6 @@
 import React, { useMemo, useRef, useState, useEffect } from 'react';
 import Image from 'next/image';
 import {
-  Bot,
-  Cat,
   ChevronDown,
   Search,
   X,
@@ -397,22 +395,7 @@ export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
                     <BubblePreviewCard design={design} />
 
                     <div className="flex min-w-0 flex-1 flex-col justify-center py-1 pr-1 sm:py-2 sm:pr-2">
-                      <span
-                        className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                        style={{
-                          backgroundColor: design.badgeBg,
-                          color: design.badgeText,
-                        }}
-                      >
-                        {design.category === 'Cat' ? (
-                          <Cat className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        ) : (
-                          <Bot className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        )}
-                        <span>{design.badge}</span>
-                      </span>
-
-                      <h2 className="mt-2 text-[16px] font-bold leading-[1.2] tracking-[-0.02em] text-[#111318] sm:mt-3 sm:text-[20px]">
+                      <h2 className="text-[16px] font-bold leading-[1.2] tracking-[-0.02em] text-[#111318] sm:text-[20px]">
                         {design.name}
                       </h2>
 
