@@ -244,7 +244,7 @@ function buildFollowUpResponseFormat(targetFollowUps: number) {
           followUpQuestions: {
             type: 'array',
             items: { type: 'string' },
-            description: `Up to ${targetFollowUps} concise follow-up questions from the visitor perspective.`,
+            description: `Up to ${targetFollowUps} concise follow-up questions from the visitor perspective strictly grounded in topics explicitly covered by the provided Knowledge Base sources. Return [] if the Knowledge Base does not support any relevant follow-up questions.`,
           },
         },
         required: ['responseText', 'followUpQuestions'],
@@ -308,6 +308,7 @@ export async function generateOpenRouterChatReply(params: {
   userMessage: string;
   businessName: string;
   followUpCount?: number;
+  knowledgeContext?: string;
   tools?: OpenRouterToolDefinition[];
   toolChoice?: OpenRouterToolChoice;
   onToolCall?: (
@@ -327,7 +328,7 @@ export async function generateOpenRouterChatReply(params: {
 
   const systemContent =
     targetFollowUps > 0 && !hasTools
-      ? `${params.systemInstruction}\n\nRespond ONLY with valid JSON matching: {"responseText": "<concise plain-text answer>", "followUpQuestions": ["<question 1>", ...]} with up to ${targetFollowUps} short follow-up questions.`
+      ? `${params.systemInstruction}\n\nRespond ONLY with valid JSON matching: {"responseText": "<concise plain-text answer>", "followUpQuestions": ["<question 1>", ...]} with up to ${targetFollowUps} short follow-up questions grounded strictly in the provided Knowledge Base sources (return [] if none match the Knowledge Base).`
       : params.systemInstruction;
 
   const standardMessages = buildConversationMessages({
@@ -548,6 +549,7 @@ export async function generateOpenRouterChatReply(params: {
               responseText: parsed2.responseText,
               businessName: params.businessName,
               targetFollowUps,
+              knowledgeContext: params.knowledgeContext,
             });
           }
           return {
@@ -622,6 +624,7 @@ export async function generateOpenRouterChatReply(params: {
         responseText: esc.cleanText,
         businessName: params.businessName,
         targetFollowUps,
+        knowledgeContext: params.knowledgeContext,
       });
     }
 
@@ -689,8 +692,12 @@ async function generateFallbackFollowUps(params: {
   responseText: string;
   businessName: string;
   targetFollowUps: number;
+  knowledgeContext?: string;
 }): Promise<string[]> {
-  if (params.targetFollowUps <= 0 || !params.responseText.trim()) return [];
+  const kbContext = params.knowledgeContext?.trim();
+  if (params.targetFollowUps <= 0 || !params.responseText.trim() || !kbContext) {
+    return [];
+  }
   try {
     const res = await fetchOpenRouterWithBackoff(
       params.headers,
@@ -699,11 +706,11 @@ async function generateFallbackFollowUps(params: {
         messages: [
           {
             role: 'system',
-            content: `Return ONLY a JSON array of ${params.targetFollowUps} short follow-up questions (each under 55 characters) that a visitor chatting with ${params.businessName || 'this assistant'} might naturally ask next. No prose, no markdown.`,
+            content: `Return ONLY a JSON array of up to ${params.targetFollowUps} short follow-up questions (each under 55 characters) that a visitor chatting with ${params.businessName || 'this assistant'} might naturally ask next. Every question MUST be directly answerable using ONLY the KNOWLEDGE BASE SOURCES provided below. Do NOT invent topics or ask generic questions not covered in those sources. Return [] if nothing in the Knowledge Base supports a relevant follow-up. No prose, no markdown.`,
           },
           {
             role: 'user',
-            content: `Visitor asked: ${params.userMessage.slice(0, 500)}\nAssistant replied: ${params.responseText.slice(0, 800)}`,
+            content: `KNOWLEDGE BASE SOURCES:\n${kbContext.slice(0, 3500)}\n\nVisitor asked: ${params.userMessage.slice(0, 500)}\nAssistant replied: ${params.responseText.slice(0, 800)}`,
           },
         ],
         max_tokens: 200,
@@ -730,6 +737,7 @@ export async function streamOpenRouterChatReply(params: {
   userMessage: string;
   businessName: string;
   followUpCount?: number;
+  knowledgeContext?: string;
   tools?: OpenRouterToolDefinition[];
   toolChoice?: OpenRouterToolChoice;
   onToolCall?: (
@@ -758,7 +766,7 @@ export async function streamOpenRouterChatReply(params: {
 
   const systemContent =
     targetFollowUps > 0
-      ? `${params.systemInstruction}\n\nRespond first with your plain-text conversational reply (no JSON wrapper). Then at the very end on a new line output ${FOLLOWUP_MARKER} followed immediately by a JSON array of up to ${targetFollowUps} short follow-up questions.`
+      ? `${params.systemInstruction}\n\nRespond first with your plain-text conversational reply (no JSON wrapper). Then at the very end on a new line output ${FOLLOWUP_MARKER} followed immediately by a JSON array of up to ${targetFollowUps} short follow-up questions grounded strictly in the provided Knowledge Base sources (return [] if none match the Knowledge Base).`
       : params.systemInstruction;
 
   const messages = buildConversationMessages({
@@ -1018,6 +1026,7 @@ export async function streamOpenRouterChatReply(params: {
         responseText: finalResponseText,
         businessName: params.businessName,
         targetFollowUps,
+        knowledgeContext: params.knowledgeContext,
       });
     }
 

@@ -1068,7 +1068,7 @@ function buildGroundedSystemInstruction(params: {
 
   const followUpRule =
     targetFollowUps > 0 && runnableToolsCount === 0
-      ? `\n- Also generate up to ${targetFollowUps} short, natural follow-up questions (each under 55 characters, written from the visitor's perspective) grounded strictly in topics present in the Knowledge Base sources.`
+      ? `\n- Also generate up to ${targetFollowUps} short, natural follow-up questions (each under 55 characters, written from the visitor's perspective) grounded ONLY in topics explicitly present in the RELEVANT KNOWLEDGE BASE SOURCES below. Do NOT ask about anything not covered in those sources—return an empty array [] if there are no relevant follow-up questions supported by the Knowledge Base.`
       : '';
 
   const identityRule = workspaceLabelLeaked
@@ -1205,6 +1205,19 @@ export async function generateGroundedVoiceReply(params: {
 
   const openRouterModel = resolveOpenRouterModel(model);
   const targetFollowUps = Math.max(0, Math.min(5, Math.round(followUpCount)));
+  const hasMatchingKnowledge = Boolean(
+    customMatch || (snippets.length > 0 && totalKnowledgeCount !== 0)
+  );
+  const effectiveFollowUpCount = hasMatchingKnowledge ? targetFollowUps : 0;
+  const followUpKnowledgeContext = customMatch
+    ? `Matched Custom Response Q: ${customMatch.entry.question}\nA: ${customMatch.entry.answer}`
+    : snippets.length > 0 && totalKnowledgeCount !== 0
+      ? snippets
+          .slice(0, 6)
+          .map((s) => `[${s.sourceName}] ${s.content}`)
+          .join('\n\n')
+          .slice(0, 3500)
+      : '';
 
   if (!hasOpenRouterApiKey()) {
     throw new Error(
@@ -1233,7 +1246,7 @@ export async function generateGroundedVoiceReply(params: {
       userMessage,
       conversationHistory,
       runnableToolsCount: runnableTools.length,
-      targetFollowUps,
+      targetFollowUps: effectiveFollowUpCount,
     });
 
   const sourcesUsed = customMatch
@@ -1285,7 +1298,8 @@ An interactive UI widget ("${matchedTool.widget.name}") has just been attached d
     conversationHistory,
     userMessage,
     businessName: effectiveBrandName,
-    followUpCount: targetFollowUps,
+    followUpCount: effectiveFollowUpCount,
+    knowledgeContext: followUpKnowledgeContext,
     ...(enableTools
       ? {
           tools: openRouterTools,
@@ -1384,6 +1398,19 @@ export async function generateGroundedVoiceReplyStream(
 
   const openRouterModel = resolveOpenRouterModel(model);
   const targetFollowUps = Math.max(0, Math.min(5, Math.round(followUpCount)));
+  const hasMatchingKnowledge = Boolean(
+    customMatch || (snippets.length > 0 && totalKnowledgeCount !== 0)
+  );
+  const effectiveFollowUpCount = hasMatchingKnowledge ? targetFollowUps : 0;
+  const followUpKnowledgeContext = customMatch
+    ? `Matched Custom Response Q: ${customMatch.entry.question}\nA: ${customMatch.entry.answer}`
+    : snippets.length > 0 && totalKnowledgeCount !== 0
+      ? snippets
+          .slice(0, 6)
+          .map((s) => `[${s.sourceName}] ${s.content}`)
+          .join('\n\n')
+          .slice(0, 3500)
+      : '';
 
   if (!hasOpenRouterApiKey()) {
     throw new Error(
@@ -1415,7 +1442,7 @@ export async function generateGroundedVoiceReplyStream(
       userMessage,
       conversationHistory,
       runnableToolsCount: runnableTools.length,
-      targetFollowUps,
+      targetFollowUps: effectiveFollowUpCount,
     });
 
   const sourcesUsed = customMatch
@@ -1463,7 +1490,8 @@ An interactive UI widget ("${matchedTool.widget.name}") has just been attached d
     conversationHistory,
     userMessage,
     businessName: effectiveBrandName,
-    followUpCount: targetFollowUps,
+    followUpCount: effectiveFollowUpCount,
+    knowledgeContext: followUpKnowledgeContext,
     ...(enableTools
       ? {
           tools: openRouterTools,
