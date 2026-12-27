@@ -582,7 +582,7 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
   const googleChatEndpointUrl = useMemo(() => {
     const appOrigin =
       process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
-      'https://cadence-seven-lime.vercel.app';
+      'https://jwokta.vercel.app';
     return `${appOrigin}/api/webhooks/google-chat?agentId=${encodeURIComponent(agent.id)}`;
   }, [agent.id]);
 
@@ -731,7 +731,7 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
     const handleMessage = async (event: MessageEvent) => {
       const trustedOrigin =
         event.origin === window.location.origin ||
-        event.origin === 'https://cadence-seven-lime.vercel.app' ||
+        event.origin === 'https://jwokta.vercel.app' ||
         event.origin.endsWith('.europe-west1.run.app') ||
         event.origin.startsWith('http://localhost:') ||
         event.origin.startsWith('http://127.0.0.1:');

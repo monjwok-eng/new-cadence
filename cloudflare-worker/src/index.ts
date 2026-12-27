@@ -7,7 +7,7 @@ export interface Env {
   APP_ORIGIN: string;
 }
 
-const DEFAULT_APP_ORIGIN = 'https://cadence-seven-lime.vercel.app';
+const DEFAULT_APP_ORIGIN = 'https://jwokta.vercel.app';
 const AGENT_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 
 function jsResponse(body: string): Response {
