@@ -25,6 +25,7 @@ import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { CadenceLogo, BrandLoader } from '@/components/ui/brand-loader';
 import { AccountDropdown } from '@/components/layout/account-dropdown';
 import { ChatBubblesIcon } from '@/components/layout/chat-bubbles-icon';
+import { WIDGET_SCRIPT_ORIGIN } from '@/lib/widget-origins';
 
 type HubIconComponent = React.ComponentType<{
   className?: string;
@@ -59,6 +60,22 @@ const PUBLIC_ROUTES = [
   '/enterprise',
   '/customers',
   '/use-cases',
+  '/docs',
+  '/privacy-policy',
+];
+
+const LANDING_WIDGET_AGENT_ID = 'agent_1798330925231_re38xuh2';
+const LANDING_WIDGET_SCRIPT_SRC = `${WIDGET_SCRIPT_ORIGIN}/widget/${LANDING_WIDGET_AGENT_ID}.js`;
+
+const LANDING_WIDGET_ROUTES = [
+  '/',
+  '/pricing',
+  '/chat-bubble',
+  '/icons',
+  '/enterprise',
+  '/customers',
+  '/use-cases',
+  '/industry',
   '/docs',
   '/privacy-policy',
 ];
@@ -175,8 +192,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router,
   ]);
 
+  const showLandingWidget =
+    pathname === '/' ||
+    LANDING_WIDGET_ROUTES.some(
+      (route) => route !== '/' && pathname.startsWith(route)
+    );
+
   useEffect(() => {
-    if (pathname === '/') return;
+    if (showLandingWidget) {
+      const existingScript = document.querySelector(
+        `script[src*="${LANDING_WIDGET_AGENT_ID}.js"]`
+      );
+      if (!existingScript) {
+        const script = document.createElement('script');
+        script.src = LANDING_WIDGET_SCRIPT_SRC;
+        script.async = true;
+        script.setAttribute('data-landing-widget', LANDING_WIDGET_AGENT_ID);
+        document.body.appendChild(script);
+      }
+      return;
+    }
 
     const isAuthPage =
       pathname.startsWith('/login') ||
@@ -186,7 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     const removeLandingWidget = () => {
       document
-        .querySelectorAll('[data-cadence-widget="agent_1798330925231_re38xuh2"]')
+        .querySelectorAll(`[data-cadence-widget="${LANDING_WIDGET_AGENT_ID}"]`)
         .forEach((el) => el.remove());
       if (isAuthPage) {
         document
@@ -194,17 +229,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           .forEach((el) => el.remove());
       }
       document
-        .querySelectorAll('script[src*="agent_1798330925231_re38xuh2.js"]')
+        .querySelectorAll(`script[src*="${LANDING_WIDGET_AGENT_ID}.js"]`)
         .forEach((el) => el.remove());
       const win = window as Window & {
         __cadenceWidgetsLoaded?: Record<string, boolean>;
         __cadenceWidgetConfigs?: Record<string, unknown>;
       };
       if (win.__cadenceWidgetsLoaded) {
-        delete win.__cadenceWidgetsLoaded['agent_1798330925231_re38xuh2'];
+        delete win.__cadenceWidgetsLoaded[LANDING_WIDGET_AGENT_ID];
       }
       if (win.__cadenceWidgetConfigs) {
-        delete win.__cadenceWidgetConfigs['agent_1798330925231_re38xuh2'];
+        delete win.__cadenceWidgetConfigs[LANDING_WIDGET_AGENT_ID];
       }
     };
 
@@ -213,7 +248,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const observer = new MutationObserver(() => {
       if (
         document.querySelector(
-          '[data-cadence-widget="agent_1798330925231_re38xuh2"]'
+          `[data-cadence-widget="${LANDING_WIDGET_AGENT_ID}"]`
         ) ||
         (isAuthPage && document.querySelector('[data-cadence-widget]'))
       ) {
@@ -223,7 +258,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     observer.observe(document.body, { childList: true });
 
     return () => observer.disconnect();
-  }, [pathname]);
+  }, [pathname, showLandingWidget]);
 
   if (isPublicRoute && (!firebaseUser || pathname !== '/pricing')) {
     return <ErrorBoundary>{children}</ErrorBoundary>;

@@ -15,7 +15,6 @@ import { AgentLoopSection } from '@/components/landing/agent-loop-section';
 import { FaqSection } from '@/components/landing/faq-section';
 import { BottomCtaSection } from '@/components/landing/bottom-cta-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
-import { WIDGET_SCRIPT_ORIGIN } from '@/lib/widget-origins';
 
 export function LandingPage() {
   const router = useRouter();
@@ -94,11 +93,6 @@ export function LandingPage() {
         <LandingFooter onOpenCookieSettings={openCookieSettings} />
 
         <CookieConsentBanner />
-
-        <script
-          src={`${WIDGET_SCRIPT_ORIGIN}/widget/agent_1798330925231_re38xuh2.js`}
-          async
-        />
 
       </div>
     </MotionConfig>
