@@ -12,6 +12,7 @@ import { TrustedCaseStudiesSection } from '@/components/landing/trusted-case-stu
 import { IndustryCarouselSection } from '@/components/landing/industry-carousel-section';
 import { DirectIntegrationsSection } from '@/components/landing/direct-integrations-section';
 import { AgentLoopSection } from '@/components/landing/agent-loop-section';
+import { ChatBubblesShowcaseSection } from '@/components/landing/chat-bubbles-showcase-section';
 import { FaqSection } from '@/components/landing/faq-section';
 import { BottomCtaSection } from '@/components/landing/bottom-cta-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
@@ -82,6 +83,9 @@ export function LandingPage() {
 
         {/* Agent that answers questions, acts in your tools, and hands off cleanly */}
         <AgentLoopSection />
+
+        {/* Custom animated chat bubbles showcase */}
+        <ChatBubblesShowcaseSection />
 
         {/* Frequently Asked Questions */}
         <FaqSection />
