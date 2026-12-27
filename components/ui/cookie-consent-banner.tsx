@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation';
 import { ChevronDown, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '@/components/providers/app-provider';
-import { CadenceLogo } from '@/components/ui/brand-loader';
 
 export function CookieConsentBanner() {
   const pathname = usePathname();
@@ -72,7 +71,9 @@ export function CookieConsentBanner() {
           <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white text-[#1b1b20] shadow-[0_12px_36px_rgba(15,23,42,0.12)]">
             <div className="p-5">
               <div className="flex items-center justify-between gap-3">
-                <CadenceLogo className="h-5 w-auto" />
+                <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#1b1b20]">
+                  We value your privacy
+                </h2>
                 {cookieConsent !== null && (
                   <button
                     type="button"
@@ -84,10 +85,6 @@ export function CookieConsentBanner() {
                   </button>
                 )}
               </div>
-
-              <h2 className="mt-3 text-[15px] font-semibold tracking-[-0.01em] text-[#1b1b20]">
-                We value your privacy
-              </h2>
 
               <p className="mt-1.5 text-[13px] leading-[1.55] text-gray-600">
                 We use cookies to keep your workspace secure, remember preferences, and improve JWOKTA.{' '}
