@@ -211,9 +211,11 @@ export function ChatBubblePage({ embedded = false }: { embedded?: boolean }) {
         className={embedded ? 'pb-16' : 'min-h-[calc(100vh-64px)] pb-16 sm:pb-24'}
       >
         <div
-          className={`mx-auto px-4 pt-8 sm:px-8 sm:pt-12 ${
-            embedded ? 'max-w-[83rem] px-0 sm:px-0 pt-2 sm:pt-4' : 'max-w-[1240px] lg:px-14'
-          }`}
+          className={
+            embedded
+              ? 'mx-auto max-w-[1240px] pt-2 sm:pt-4 lg:px-8'
+              : 'mx-auto max-w-[1240px] px-4 pt-8 sm:px-8 sm:pt-12 lg:px-14'
+          }
         >
           {/* Minimal LottieFiles-inspired header */}
           <div className="max-w-2xl">
