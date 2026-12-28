@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Analytics } from '@vercel/analytics/next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { AppProvider } from '@/components/providers/app-provider';
@@ -44,7 +45,7 @@ export default function RootLayout({
           <AppShell>{children}</AppShell>
           <ToastContainer />
         </AppProvider>
-      </body>
+      <Analytics /></body>
     </html>
   );
 }
