@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   AudioLines,
-  Calendar,
   Check,
   ChevronRight,
   ExternalLink,
@@ -724,36 +723,8 @@ export function ChatbotPanel({
     text: string;
   } | null>(null);
 
-  // In-chat Calendly booking drawer state
-  const [inlineEmbedDrawer, setInlineEmbedDrawer] = useState<{
-    open: boolean;
-    url: string;
-    slotLabel?: string;
-  }>({ open: false, url: '' });
   const [previewProductImage, setPreviewProductImage] =
     useState<ProductImageAttachment | null>(null);
-
-  useEffect(() => {
-    const handleCalendlyPostMessage = (event: MessageEvent) => {
-      if (!event.origin || !event.origin.includes('calendly.com')) return;
-      const data = event.data;
-      if (!data || typeof data !== 'object') return;
-      if (data.event === 'calendly.event_scheduled') {
-        setInlineEmbedDrawer({ open: false, url: '' });
-        const confId = `turn_conf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: confId,
-            speaker: 'system',
-            content: '✓ Appointment successfully scheduled via Calendly!',
-          },
-        ]);
-      }
-    };
-    window.addEventListener('message', handleCalendlyPostMessage);
-    return () => window.removeEventListener('message', handleCalendlyPostMessage);
-  }, []);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -2800,14 +2771,10 @@ export function ChatbotPanel({
             href={resolvedBookingUrl}
             target="_blank"
             rel="noopener noreferrer"
-            style={{ borderColor: primaryColor, color: isDark ? '#fff' : primaryColor }}
-            className={`inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
-              isDark ? 'bg-gray-900/70 hover:bg-gray-900' : 'bg-gray-50 hover:bg-gray-100'
-            }`}
+            style={{ color: isDark ? '#93C5FD' : primaryColor }}
+            className="block w-full break-all text-center text-xs underline underline-offset-2 hover:opacity-80"
           >
-            <Calendar className="size-3.5" />
-            <span>Schedule an Appointment Directly</span>
-            <ExternalLink className="size-3 opacity-75" />
+            {resolvedBookingUrl}
           </a>
         )}
       </form>
@@ -3339,15 +3306,10 @@ export function ChatbotPanel({
                             href={msg.bookingUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            style={{
-                              backgroundColor: primaryColor,
-                              color: textColor,
-                            }}
-                            className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold shadow-sm transition-opacity hover:opacity-90"
+                            style={{ color: isDark ? '#93C5FD' : primaryColor }}
+                            className="break-all text-xs underline underline-offset-2 hover:opacity-80"
                           >
-                            <Calendar className="size-3.5" />
-                            <span>Schedule an Appointment</span>
-                            <ExternalLink className="size-3 opacity-80" />
+                            {msg.bookingUrl}
                           </a>
                         )}
                       </div>
@@ -3571,56 +3533,17 @@ export function ChatbotPanel({
                       {!isUser &&
                         msg.bookingUrl &&
                         msg.id !== streamingMessageId &&
-                        !msg.bookingConfirmation &&
-                        (/calendly\.com/i.test(msg.bookingUrl) ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setInlineEmbedDrawer({
-                                open: true,
-                                url: msg.bookingUrl || '',
-                              })
-                            }
-                            style={{
-                              borderColor: primaryColor,
-                              color: isDark ? '#FFFFFF' : primaryColor,
-                            }}
-                            className={`mt-1.5 inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                              isDark
-                                ? 'bg-zinc-900 hover:bg-zinc-800'
-                                : 'bg-white hover:bg-zinc-50'
-                            }`}
-                          >
-                            <Calendar className="size-3.5" />
-                            <span>
-                              {cfg?.chatMessage?.scheduleAppointment?.trim() ||
-                                'Schedule on Calendly'}
-                            </span>
-                            <ExternalLink className="size-3 opacity-75" />
-                          </button>
-                        ) : (
+                        !msg.bookingConfirmation && (
                           <a
                             href={msg.bookingUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            style={{
-                              borderColor: primaryColor,
-                              color: isDark ? '#FFFFFF' : primaryColor,
-                            }}
-                            className={`mt-1.5 inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                              isDark
-                                ? 'bg-zinc-900 hover:bg-zinc-800'
-                                : 'bg-white hover:bg-zinc-50'
-                            }`}
+                            style={{ color: isDark ? '#93C5FD' : primaryColor }}
+                            className="mt-1 inline-block break-all text-xs underline underline-offset-2 hover:opacity-80"
                           >
-                            <Calendar className="size-3.5" />
-                            <span>
-                              {cfg?.chatMessage?.scheduleAppointment?.trim() ||
-                                'Schedule an Appointment'}
-                            </span>
-                            <ExternalLink className="size-3 opacity-75" />
+                            {msg.bookingUrl}
                           </a>
-                        ))}
+                        )}
 
                       {!isUser && msg.supportNotice?.sent && (
                         <div className="mt-1 inline-flex items-center gap-1.5 px-1 text-[11px] font-medium text-emerald-600">
@@ -4443,49 +4366,6 @@ export function ChatbotPanel({
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
-
-      {inlineEmbedDrawer.open && (
-        <div className="absolute inset-0 z-50 flex flex-col bg-white dark:bg-zinc-900 animate-in fade-in duration-150">
-          <div
-            style={{ backgroundColor: primaryColor, color: textColor }}
-            className="flex items-center justify-between px-4 py-3 shadow-sm"
-          >
-            <div className="flex items-center gap-2">
-              <Calendar className="size-4" />
-              <span className="text-xs font-bold">Schedule Appointment</span>
-            </div>
-            <div className="flex items-center gap-2">
-              {inlineEmbedDrawer.url && (
-                <a
-                  href={inlineEmbedDrawer.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold bg-black/10 hover:bg-black/20 transition-colors"
-                >
-                  <span>Open in tab</span>
-                  <ExternalLink className="size-3" />
-                </a>
-              )}
-              <button
-                type="button"
-                onClick={() => setInlineEmbedDrawer({ open: false, url: '' })}
-                className="grid size-7 place-items-center rounded-full bg-black/10 hover:bg-black/20 transition-colors"
-                aria-label="Close calendar"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-          </div>
-          <div className="relative flex-1 bg-white dark:bg-zinc-950">
-            <iframe
-              src={inlineEmbedDrawer.url}
-              title="Calendly Booking Scheduler"
-              className="absolute inset-0 h-full w-full border-0"
-              allow="payment"
-            />
           </div>
         </div>
       )}

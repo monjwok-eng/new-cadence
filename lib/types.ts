@@ -252,8 +252,6 @@ export interface VoiceOption {
   language: string;
   accent: string;
   tone: string;
-  sampleLine: string;
-  audioPreviewUrl?: string;
 }
 
 export interface VoiceAgent {

@@ -1,42 +1,23 @@
 'use client';
 
-import React, { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useId, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeftRight,
   ArrowUpRight,
   BookOpen,
-  CalendarClock,
   Check,
   CheckCircle2,
   Copy,
   ExternalLink,
-  Link2,
-  Loader2,
   PlayCircle,
   Plus,
-  RefreshCw,
-  Webhook,
   X,
 } from 'lucide-react';
 import { PiEnvelopeFill } from 'react-icons/pi';
 import { useApp } from '@/components/providers/app-provider';
 import { BrandMark } from '@/components/ui/brand-loader';
 import { VoiceAgent } from '@/lib/types';
-
-function CalendlyLogoSvg({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 48 48" fill="none" className={className} aria-hidden="true">
-      <rect width="48" height="48" rx="12" fill="#FFFFFF" />
-      <g transform="translate(9 9) scale(1.25)">
-        <path
-          fill="#006BFF"
-          d="M19.655 14.262c.281 0 .557.023.828.064 0 .005-.005.01-.005.014-.105.267-.234.534-.381.786l-1.219 2.106c-1.112 1.936-3.177 3.127-5.411 3.127h-2.432c-2.23 0-4.294-1.191-5.412-3.127l-1.218-2.106a6.251 6.251 0 0 1 0-6.252l1.218-2.106C6.736 4.832 8.8 3.641 11.035 3.641h2.432c2.23 0 4.294 1.191 5.411 3.127l1.219 2.106c.147.252.271.519.381.786 0 .004.005.009.005.014-.267.041-.543.064-.828.064-1.816 0-2.501-.607-3.291-1.306-.764-.676-1.711-1.517-3.44-1.517h-1.029c-1.251 0-2.387.455-3.2 1.278-.796.805-1.233 1.904-1.233 3.099v1.411c0 1.196.437 2.295 1.233 3.099.813.823 1.949 1.278 3.2 1.278h1.034c1.729 0 2.676-.841 3.439-1.517.791-.703 1.471-1.306 3.287-1.301Zm.005-3.237c.399 0 .794-.036 1.179-.11-.002-.004-.002-.01-.002-.014-.073-.414-.193-.823-.349-1.218.731-.12 1.407-.396 1.986-.819 0-.004-.005-.013-.005-.018-.331-1.085-.832-2.101-1.489-3.03-.649-.915-1.435-1.719-2.331-2.395-1.867-1.398-4.088-2.138-6.428-2.138-1.448 0-2.855.28-4.175.841-1.273.543-2.423 1.315-3.407 2.299S2.878 6.552 2.341 7.83c-.557 1.324-.842 2.726-.842 4.175 0 1.448.281 2.855.842 4.174.542 1.274 1.314 2.423 2.298 3.407s2.129 1.761 3.407 2.299c1.324.556 2.727.841 4.175.841 2.34 0 4.561-.74 6.428-2.137a10.815 10.815 0 0 0 2.331-2.396c.652-.929 1.158-1.949 1.489-3.03 0-.004.005-.014.005-.018-.579-.423-1.255-.699-1.986-.819.161-.395.276-.804.349-1.218.005-.009.005-.014.005-.023.869.166 1.692.506 2.404 1.035.685.505.552 1.075.446 1.416C22.184 20.437 17.619 24 12.221 24c-6.625 0-12-5.375-12-12s5.37-12 12-12c5.398 0 9.963 3.563 11.471 8.464.106.341.239.915-.446 1.421-.717.529-1.535.873-2.404 1.034.128.716.128 1.45 0 2.166-.387-.074-.782-.11-1.182-.11-4.184 0-3.968 2.823-6.736 2.823h-1.029c-1.899 0-3.15-1.357-3.15-3.095v-1.411c0-1.738 1.251-3.094 3.15-3.094h1.034c2.768 0 2.552 2.823 6.731 2.827Z"
-        />
-      </g>
-    </svg>
-  );
-}
 
 function GoogleChatLogoSvg({ className }: { className?: string }) {
   return (
@@ -249,22 +230,6 @@ interface IntegrationDefinition {
   billingHref?: string;
 }
 
-interface CalendlyEventTypeItem {
-  uri: string;
-  name: string;
-  slug: string;
-  scheduling_url: string;
-  duration: number;
-  active: boolean;
-  kind?: string;
-}
-
-interface CalendlySlotItem {
-  start_time: string;
-  scheduling_url: string;
-  invitees_remaining?: number;
-}
-
 const INTEGRATIONS: IntegrationDefinition[] = [
   {
     id: 'email',
@@ -289,29 +254,6 @@ const INTEGRATIONS: IntegrationDefinition[] = [
       'Review drafted responses or switch to automated replies anytime from your workspace.',
     ],
     billingHref: '/pricing',
-  },
-  {
-    id: 'calendly',
-    name: 'Calendly',
-    domainLabel: 'calendly.com',
-    externalUrl: 'https://calendly.com',
-    description:
-      'Connect Calendly with JWOKTA so visitors can schedule appointments directly inside chat and lead forms.',
-    showPlusOnAction: true,
-    LogoSvg: CalendlyLogoSvg,
-    hasLightTileRing: true,
-    fieldLabel: 'Calendly Scheduling URL',
-    fieldPlaceholder: 'https://calendly.com/your-team/30min',
-    inputType: 'url',
-    inputMode: 'url',
-    helperText:
-      'Authorize with Calendly OAuth to sync your event types, check live availability, generate single-use booking links, and capture booked invitees automatically.',
-    docsHref: '/docs/guides/voice-agents',
-    tutorialSteps: [
-      'Click Connect to open Calendly authorization and approve access for your workspace.',
-      'Choose which Calendly Event Type your chatbot should offer visitors.',
-      'Optionally enable the Calendly booking webhook so scheduled meetings automatically appear in Leads.',
-    ],
   },
   {
     id: 'google-chat',
@@ -515,31 +457,8 @@ function readRawIntegrations(storageKey: string): string {
   }
 }
 
-function normalizeBookingUrl(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
-}
-
-function formatSlotTime(iso: string): string {
-  try {
-    const dt = new Date(iso);
-    return dt.toLocaleString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-  } catch {
-    return iso;
-  }
-}
-
 export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
   const {
-    firebaseUser,
     pushToast,
     updateAgent,
     integrations,
@@ -562,14 +481,6 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
       return {};
     }
   }, [rawConnected]);
-
-  const calendlyDoc = useMemo(
-    () =>
-      integrations.find(
-        (item) => item.agentId === agent.id && item.provider === 'calendly'
-      ),
-    [integrations, agent.id]
-  );
 
   const googleChatDoc = useMemo(
     () =>
@@ -594,295 +505,7 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
   const [copiedGoogleEndpoint, setCopiedGoogleEndpoint] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Calendly OAuth & live API states
-  const [oauthPending, setOauthPending] = useState(false);
-  const [oauthError, setOauthError] = useState<string | null>(null);
-  const [blockedAuthUrl, setBlockedAuthUrl] = useState<string | null>(null);
-  const [calendlySetupNotice, setCalendlySetupNotice] = useState<{
-    callbackUrl: string;
-    requiredEnvVars: string[];
-    dashboardUrl?: string;
-  } | null>(null);
-  const [showManualCalendly, setShowManualCalendly] = useState(false);
-  const [calendlyEventTypes, setCalendlyEventTypes] = useState<CalendlyEventTypeItem[]>([]);
-  const [loadingEventTypes, setLoadingEventTypes] = useState(false);
-  const [availabilitySlots, setAvailabilitySlots] = useState<CalendlySlotItem[]>([]);
-  const [loadingAvailability, setLoadingAvailability] = useState(false);
-  const [singleUseUrl, setSingleUseUrl] = useState<string | null>(null);
-  const [creatingSingleUse, setCreatingSingleUse] = useState(false);
-  const [copiedSingleUse, setCopiedSingleUse] = useState(false);
-  const [subscribingWebhook, setSubscribingWebhook] = useState(false);
-
-  const registerCalendlyOnServer = useCallback(
-    async (params: {
-      sealedToken: string;
-      eventTypeUri?: string;
-      eventTypeName?: string;
-      eventTypeDuration?: number;
-      schedulingUrl: string;
-    }) => {
-      if (!firebaseUser || !params.sealedToken || !params.schedulingUrl) return;
-      try {
-        const idToken = await firebaseUser.getIdToken();
-        if (!idToken) return;
-        await fetch('/api/integrations/calendly/register-agent', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
-          },
-          body: JSON.stringify({
-            agentId: agent.id,
-            sealedToken: params.sealedToken,
-            eventTypeUri: params.eventTypeUri || '',
-            eventTypeName: params.eventTypeName || '',
-            eventTypeDuration: params.eventTypeDuration || 30,
-            schedulingUrl: params.schedulingUrl,
-          }),
-        });
-      } catch {
-        // Non-blocking; AppProvider background effect also keeps it synced
-      }
-    },
-    [agent.id, firebaseUser]
-  );
-
-  const syncAgentBookingLink = useCallback(
-    async (
-      enabled: boolean,
-      bookingLink: string,
-      meta?: {
-        calendlyConnected?: boolean;
-        calendlyEventTypeName?: string;
-        calendlyEventTypeDuration?: number;
-      }
-    ) => {
-      const nextLeadCollection = {
-        ...(agent.widgetConfig?.leadCollection || {}),
-        bookingEnabled: enabled,
-        bookingLink,
-      };
-      if (enabled && meta) {
-        if (typeof meta.calendlyConnected === 'boolean') {
-          nextLeadCollection.calendlyConnected = meta.calendlyConnected;
-        }
-        if (meta.calendlyEventTypeName) {
-          nextLeadCollection.calendlyEventTypeName = meta.calendlyEventTypeName;
-        }
-        if (meta.calendlyEventTypeDuration) {
-          nextLeadCollection.calendlyEventTypeDuration = meta.calendlyEventTypeDuration;
-        }
-      } else if (!enabled) {
-        nextLeadCollection.calendlyConnected = false;
-        delete nextLeadCollection.calendlyEventTypeName;
-        delete nextLeadCollection.calendlyEventTypeDuration;
-      }
-      await updateAgent(agent.id, {
-        widgetConfig: {
-          ...(agent.widgetConfig || {}),
-          leadCollection: nextLeadCollection,
-        },
-      });
-    },
-    [agent.id, agent.widgetConfig, updateAgent]
-  );
-
-  const loadCalendlyEventTypes = useCallback(
-    async (sealedSession: string) => {
-      if (!sealedSession) return;
-      setLoadingEventTypes(true);
-      setOauthError(null);
-      try {
-        const res = await fetch('/api/integrations/calendly/event-types', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sealedSession }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data?.error || 'Unable to load Calendly event types.');
-        }
-        const list = Array.isArray(data.eventTypes)
-          ? (data.eventTypes as CalendlyEventTypeItem[])
-          : [];
-        setCalendlyEventTypes(list);
-
-        if (typeof data.refreshedSealedSession === 'string' && data.refreshedSealedSession) {
-          await upsertAgentIntegration({
-            agentId: agent.id,
-            provider: 'calendly',
-            status: 'connected',
-            sealedToken: data.refreshedSealedSession,
-          });
-        }
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : 'Unable to refresh Calendly event types.';
-        setOauthError(message);
-      } finally {
-        setLoadingEventTypes(false);
-      }
-    },
-    [agent.id, upsertAgentIntegration]
-  );
-
-  // Listen for OAuth completion from popup callback
-  useEffect(() => {
-    const handleMessage = async (event: MessageEvent) => {
-      const trustedOrigin =
-        event.origin === window.location.origin ||
-        event.origin === 'https://jwokta.vercel.app' ||
-        event.origin.endsWith('.europe-west1.run.app') ||
-        event.origin.startsWith('http://localhost:') ||
-        event.origin.startsWith('http://127.0.0.1:');
-
-      if (!trustedOrigin) return;
-      const data = event.data;
-      if (!data || typeof data !== 'object' || data.provider !== 'calendly') return;
-
-      if (data.type === 'CADENCE_OAUTH_ERROR') {
-        setOauthPending(false);
-        const msg =
-          typeof data.error === 'string' && data.error
-            ? data.error
-            : 'Calendly authorization did not complete.';
-        setOauthError(msg);
-        pushToast({
-          title: 'Calendly connection failed',
-          description: msg,
-          variant: 'error',
-        });
-        return;
-      }
-
-      if (data.type === 'CADENCE_OAUTH_SUCCESS') {
-        setOauthPending(false);
-        setBlockedAuthUrl(null);
-        setCalendlySetupNotice(null);
-        setOauthError(null);
-
-        const incomingEvents = Array.isArray(data.eventTypes)
-          ? (data.eventTypes as CalendlyEventTypeItem[])
-          : [];
-        setCalendlyEventTypes(incomingEvents);
-
-        const existingMatch = incomingEvents.find(
-          (et) => et.uri === calendlyDoc?.eventTypeUri
-        );
-        const preferredEvent =
-          existingMatch ||
-          incomingEvents.find((et) => et.active) ||
-          incomingEvents[0];
-
-        const chosenUrl =
-          preferredEvent?.scheduling_url ||
-          (typeof data.schedulingUrl === 'string' ? data.schedulingUrl : '') ||
-          '';
-
-        setIsSaving(true);
-        try {
-          await upsertAgentIntegration({
-            agentId: agent.id,
-            provider: 'calendly',
-            status: 'connected',
-            accountName:
-              typeof data.accountName === 'string'
-                ? data.accountName
-                : typeof data.accountLabel === 'string'
-                  ? data.accountLabel
-                  : 'Calendly Account',
-            accountEmail:
-              typeof data.accountEmail === 'string' ? data.accountEmail : '',
-            accountUri: typeof data.userUri === 'string' ? data.userUri : '',
-            organizationUri:
-              typeof data.organizationUri === 'string' ? data.organizationUri : '',
-            schedulingUrl: chosenUrl,
-            eventTypeUri: preferredEvent?.uri || '',
-            eventTypeName: preferredEvent?.name || '',
-            eventTypeDuration:
-              typeof preferredEvent?.duration === 'number' && preferredEvent.duration > 0
-                ? preferredEvent.duration
-                : undefined,
-            sealedToken:
-              typeof data.sealedSession === 'string' ? data.sealedSession : '',
-            configValue: chosenUrl,
-          });
-
-          const sealedStr =
-            typeof data.sealedSession === 'string' ? data.sealedSession : '';
-          if (chosenUrl) {
-            await syncAgentBookingLink(true, chosenUrl, {
-              calendlyConnected: Boolean(sealedStr),
-              calendlyEventTypeName: preferredEvent?.name || undefined,
-              calendlyEventTypeDuration:
-                typeof preferredEvent?.duration === 'number' &&
-                preferredEvent.duration > 0
-                  ? preferredEvent.duration
-                  : undefined,
-            });
-            if (sealedStr) {
-              await registerCalendlyOnServer({
-                sealedToken: sealedStr,
-                eventTypeUri: preferredEvent?.uri || '',
-                eventTypeName: preferredEvent?.name || '',
-                eventTypeDuration:
-                  typeof preferredEvent?.duration === 'number' &&
-                  preferredEvent.duration > 0
-                    ? preferredEvent.duration
-                    : 30,
-                schedulingUrl: chosenUrl,
-              });
-            }
-            setConfigValue(chosenUrl);
-          }
-
-          setAvailabilitySlots([]);
-          setSingleUseUrl(null);
-          pushToast({
-            title: 'Calendly connected',
-            description: preferredEvent
-              ? `Synced "${preferredEvent.name}" for ${agent.name}.`
-              : `Connected Calendly account for ${agent.name}.`,
-            variant: 'success',
-          });
-        } catch (err) {
-          const message =
-            err instanceof Error ? err.message : 'Unable to save Calendly connection.';
-          setOauthError(message);
-          pushToast({
-            title: 'Failed to save Calendly connection',
-            description: message,
-            variant: 'error',
-          });
-        } finally {
-          setIsSaving(false);
-        }
-      }
-    };
-
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, [
-    agent.id,
-    agent.name,
-    calendlyDoc?.eventTypeUri,
-    pushToast,
-    registerCalendlyOnServer,
-    syncAgentBookingLink,
-    upsertAgentIntegration,
-  ]);
-
   const isIntegrationConnected = (integration: IntegrationDefinition): boolean => {
-    if (integration.id === 'calendly') {
-      const hasOAuthDoc =
-        calendlyDoc?.status === 'connected' &&
-        Boolean(calendlyDoc.sealedToken || calendlyDoc.schedulingUrl);
-      const hasWidgetBooking = Boolean(
-        agent.widgetConfig?.leadCollection?.bookingEnabled &&
-          agent.widgetConfig?.leadCollection?.bookingLink?.trim()
-      );
-      return hasOAuthDoc || hasWidgetBooking;
-    }
     if (integration.id === 'google-chat') {
       return Boolean(
         agent.widgetConfig?.googleChatProjectNumber?.trim() ||
@@ -893,14 +516,6 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
   };
 
   const getIntegrationValue = (integration: IntegrationDefinition): string => {
-    if (integration.id === 'calendly') {
-      return (
-        calendlyDoc?.schedulingUrl?.trim() ||
-        agent.widgetConfig?.leadCollection?.bookingLink?.trim() ||
-        connectedMap['calendly']?.value ||
-        ''
-      );
-    }
     if (integration.id === 'google-chat') {
       return (
         agent.widgetConfig?.googleChatProjectNumber?.trim() ||
@@ -924,296 +539,8 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
     setActiveIntegration(integration);
     setConfigValue(getIntegrationValue(integration));
     setShowTutorial(false);
-    setOauthPending(false);
-    setOauthError(null);
     setFormError(null);
     setCopiedGoogleEndpoint(false);
-    setBlockedAuthUrl(null);
-    setCalendlySetupNotice(null);
-    setShowManualCalendly(false);
-    setAvailabilitySlots([]);
-    setSingleUseUrl(null);
-    setCopiedSingleUse(false);
-
-    if (
-      integration.id === 'calendly' &&
-      calendlyDoc?.status === 'connected' &&
-      calendlyDoc.sealedToken
-    ) {
-      void loadCalendlyEventTypes(calendlyDoc.sealedToken);
-    } else {
-      setCalendlyEventTypes([]);
-    }
-  };
-
-  const handleStartCalendlyOAuth = async () => {
-    if (oauthPending || isSaving) return;
-    setOauthError(null);
-    setBlockedAuthUrl(null);
-    setCalendlySetupNotice(null);
-    setOauthPending(true);
-
-    try {
-      const origin = encodeURIComponent(window.location.origin);
-      const res = await fetch(`/api/integrations/calendly/auth-url?origin=${origin}`);
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data?.error || 'Unable to start Calendly authorization.');
-      }
-
-      if (!data.configured) {
-        setOauthPending(false);
-        setCalendlySetupNotice({
-          callbackUrl: String(data.callbackUrl || ''),
-          requiredEnvVars: Array.isArray(data.requiredEnvVars)
-            ? data.requiredEnvVars
-            : ['CALENDLY_CLIENT_ID', 'CALENDLY_CLIENT_SECRET'],
-          dashboardUrl:
-            typeof data.dashboardUrl === 'string' ? data.dashboardUrl : undefined,
-        });
-        return;
-      }
-
-      if (typeof data.url !== 'string' || !data.url) {
-        throw new Error('Calendly authorization URL was missing.');
-      }
-
-      const popup = window.open(
-        data.url,
-        'cadence_oauth_calendly',
-        'width=620,height=740,resizable=yes,scrollbars=yes'
-      );
-
-      if (!popup || popup.closed) {
-        setOauthPending(false);
-        setBlockedAuthUrl(data.url);
-        pushToast({
-          title: 'Popup blocked',
-          description: 'Allow popups or use the authorization link inside the dialog.',
-          variant: 'error',
-        });
-      }
-    } catch (err) {
-      setOauthPending(false);
-      const msg =
-        err instanceof Error ? err.message : 'Unable to start Calendly OAuth.';
-      setOauthError(msg);
-      pushToast({
-        title: 'Calendly connection error',
-        description: msg,
-        variant: 'error',
-      });
-    }
-  };
-
-  const handleSelectCalendlyEventType = async (eventUri: string) => {
-    const selected = calendlyEventTypes.find((et) => et.uri === eventUri);
-    if (!selected || isSaving) return;
-
-    setIsSaving(true);
-    setOauthError(null);
-    setAvailabilitySlots([]);
-    setSingleUseUrl(null);
-    try {
-      await upsertAgentIntegration({
-        agentId: agent.id,
-        provider: 'calendly',
-        status: 'connected',
-        schedulingUrl: selected.scheduling_url,
-        eventTypeUri: selected.uri,
-        eventTypeName: selected.name,
-        eventTypeDuration:
-          typeof selected.duration === 'number' && selected.duration > 0
-            ? selected.duration
-            : undefined,
-        configValue: selected.scheduling_url,
-      });
-      await syncAgentBookingLink(true, selected.scheduling_url, {
-        calendlyConnected: Boolean(calendlyDoc?.sealedToken),
-        calendlyEventTypeName: selected.name,
-        calendlyEventTypeDuration:
-          typeof selected.duration === 'number' && selected.duration > 0
-            ? selected.duration
-            : undefined,
-      });
-      if (calendlyDoc?.sealedToken) {
-        await registerCalendlyOnServer({
-          sealedToken: calendlyDoc.sealedToken,
-          eventTypeUri: selected.uri,
-          eventTypeName: selected.name,
-          eventTypeDuration:
-            typeof selected.duration === 'number' && selected.duration > 0
-              ? selected.duration
-              : 30,
-          schedulingUrl: selected.scheduling_url,
-        });
-      }
-      setConfigValue(selected.scheduling_url);
-      pushToast({
-        title: 'Event type updated',
-        description: `${agent.name} now shares "${selected.name}".`,
-        variant: 'success',
-      });
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Failed to update event type.';
-      setOauthError(msg);
-      pushToast({
-        title: 'Failed to update event type',
-        description: msg,
-        variant: 'error',
-      });
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleCheckAvailability = async () => {
-    const sealed = calendlyDoc?.sealedToken;
-    const eventUri = calendlyDoc?.eventTypeUri || calendlyEventTypes[0]?.uri;
-    if (!sealed || !eventUri || loadingAvailability) return;
-
-    setLoadingAvailability(true);
-    setOauthError(null);
-    try {
-      const res = await fetch('/api/integrations/calendly/availability', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sealedSession: sealed,
-          eventTypeUri: eventUri,
-          days: 5,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || 'Unable to load availability.');
-      }
-      if (typeof data.refreshedSealedSession === 'string' && data.refreshedSealedSession) {
-        await upsertAgentIntegration({
-          agentId: agent.id,
-          provider: 'calendly',
-          status: 'connected',
-          sealedToken: data.refreshedSealedSession,
-        });
-      }
-      const slots = Array.isArray(data.slots) ? (data.slots as CalendlySlotItem[]) : [];
-      setAvailabilitySlots(slots);
-      if (slots.length === 0) {
-        pushToast({
-          title: 'No open slots in next 5 days',
-          description: 'Check your Calendly availability hours for this event type.',
-        });
-      }
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Unable to check availability.';
-      setOauthError(msg);
-      pushToast({
-        title: 'Availability lookup failed',
-        description: msg,
-        variant: 'error',
-      });
-    } finally {
-      setLoadingAvailability(false);
-    }
-  };
-
-  const handleCreateSingleUseLink = async () => {
-    const sealed = calendlyDoc?.sealedToken;
-    const eventUri = calendlyDoc?.eventTypeUri || calendlyEventTypes[0]?.uri;
-    if (!sealed || !eventUri || creatingSingleUse) return;
-
-    setCreatingSingleUse(true);
-    setOauthError(null);
-    setCopiedSingleUse(false);
-    try {
-      const res = await fetch('/api/integrations/calendly/scheduling-link', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sealedSession: sealed,
-          eventTypeUri: eventUri,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.bookingUrl) {
-        throw new Error(data?.error || 'Unable to generate single-use link.');
-      }
-      if (typeof data.refreshedSealedSession === 'string' && data.refreshedSealedSession) {
-        await upsertAgentIntegration({
-          agentId: agent.id,
-          provider: 'calendly',
-          status: 'connected',
-          sealedToken: data.refreshedSealedSession,
-        });
-      }
-      setSingleUseUrl(String(data.bookingUrl));
-      pushToast({
-        title: 'Single-use link ready',
-        description: 'Copy or open the generated one-time booking URL below.',
-        variant: 'success',
-      });
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Unable to create single-use link.';
-      setOauthError(msg);
-      pushToast({
-        title: 'Single-use link failed',
-        description: msg,
-        variant: 'error',
-      });
-    } finally {
-      setCreatingSingleUse(false);
-    }
-  };
-
-  const handleSubscribeWebhook = async () => {
-    const sealed = calendlyDoc?.sealedToken;
-    if (!sealed || subscribingWebhook) return;
-
-    setSubscribingWebhook(true);
-    setOauthError(null);
-    try {
-      const res = await fetch('/api/integrations/calendly/webhook-subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sealedSession: sealed,
-          agentId: agent.id,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.webhookUri) {
-        throw new Error(data?.error || 'Unable to register Calendly webhook.');
-      }
-      await upsertAgentIntegration({
-        agentId: agent.id,
-        provider: 'calendly',
-        status: 'connected',
-        webhookUri: String(data.webhookUri),
-        ...(typeof data.refreshedSealedSession === 'string' && data.refreshedSealedSession
-          ? { sealedToken: data.refreshedSealedSession }
-          : {}),
-      });
-      pushToast({
-        title: 'Booking webhook enabled',
-        description: 'New Calendly bookings will be recorded in Leads automatically.',
-        variant: 'success',
-      });
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Unable to enable Calendly webhook.';
-      setOauthError(msg);
-      pushToast({
-        title: 'Webhook setup failed',
-        description: msg,
-        variant: 'error',
-      });
-    } finally {
-      setSubscribingWebhook(false);
-    }
   };
 
   const handleSaveIntegration = async (e: React.FormEvent) => {
@@ -1223,8 +550,7 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
     if (!trimmed) return;
 
     setFormError(null);
-    const finalValue =
-      activeIntegration.id === 'calendly' ? normalizeBookingUrl(trimmed) : trimmed;
+    const finalValue = trimmed;
 
     if (activeIntegration.id === 'google-chat' && !/^\d{6,20}$/.test(finalValue)) {
       const msg = 'Enter a valid numeric Google Cloud project number (6–20 digits).';
@@ -1239,16 +565,7 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
 
     setIsSaving(true);
     try {
-      if (activeIntegration.id === 'calendly') {
-        await syncAgentBookingLink(true, finalValue);
-        await upsertAgentIntegration({
-          agentId: agent.id,
-          provider: 'calendly',
-          status: 'connected',
-          schedulingUrl: finalValue,
-          configValue: finalValue,
-        });
-      } else if (activeIntegration.id === 'google-chat') {
+      if (activeIntegration.id === 'google-chat') {
         await updateAgent(agent.id, {
           widgetConfig: {
             ...(agent.widgetConfig || {}),
@@ -1274,11 +591,9 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
       pushToast({
         title: `${activeIntegration.name} connected`,
         description:
-          activeIntegration.id === 'calendly'
-            ? `Visitors can now book appointments with ${agent.name}.`
-            : activeIntegration.id === 'google-chat'
-              ? `${agent.name} is ready to reply in Google Chat for project ${finalValue}.`
-              : `${agent.name} is now linked to ${finalValue}.`,
+          activeIntegration.id === 'google-chat'
+            ? `${agent.name} is ready to reply in Google Chat for project ${finalValue}.`
+            : `${agent.name} is now linked to ${finalValue}.`,
         variant: 'success',
       });
       if (activeIntegration.id !== 'google-chat') {
@@ -1305,12 +620,7 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
     setIsSaving(true);
     setFormError(null);
     try {
-      if (activeIntegration.id === 'calendly') {
-        await syncAgentBookingLink(false, '');
-        if (calendlyDoc?.id) {
-          await deleteAgentIntegration(calendlyDoc.id);
-        }
-      } else if (activeIntegration.id === 'google-chat') {
+      if (activeIntegration.id === 'google-chat') {
         const nextWidgetConfig = { ...(agent.widgetConfig || {}) };
         delete nextWidgetConfig.googleChatProjectNumber;
         await updateAgent(agent.id, {
@@ -1324,9 +634,6 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
       const next = { ...connectedMap };
       delete next[activeIntegration.id];
       persistConnections(next);
-      setCalendlyEventTypes([]);
-      setAvailabilitySlots([]);
-      setSingleUseUrl(null);
       pushToast({
         title: `${activeIntegration.name} disconnected`,
       });
@@ -1338,20 +645,6 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
       });
     } finally {
       setIsSaving(false);
-    }
-  };
-
-  const handleCopyUrl = async (value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedSingleUse(true);
-      setTimeout(() => setCopiedSingleUse(false), 1800);
-    } catch {
-      pushToast({
-        title: 'Unable to copy',
-        description: 'Copy the URL manually.',
-        variant: 'error',
-      });
     }
   };
 
@@ -1372,10 +665,6 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
   const activeConnected = activeIntegration
     ? isIntegrationConnected(activeIntegration)
     : false;
-  const isCalendlyModal = activeIntegration?.id === 'calendly';
-  const hasCalendlyOAuthSession = Boolean(
-    calendlyDoc?.status === 'connected' && calendlyDoc.sealedToken
-  );
 
   return (
     <div className="px-4 py-6 sm:px-6 sm:py-8">
@@ -1570,361 +859,7 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
                 </p>
               </div>
 
-              {isCalendlyModal ? (
-                <div className="space-y-5">
-                  {oauthError && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
-                      {oauthError}
-                    </div>
-                  )}
-
-                  {blockedAuthUrl && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
-                      <p className="font-semibold">Browser blocked the popup window.</p>
-                      <a
-                        href={blockedAuthUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1.5 inline-flex items-center gap-1 font-semibold text-blue-700 underline"
-                      >
-                        Open Calendly authorization in new tab
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </a>
-                    </div>
-                  )}
-
-                  {calendlySetupNotice && (
-                    <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-                      <p className="font-semibold">
-                        Calendly OAuth server credentials are missing.
-                      </p>
-                      <p>
-                        Set{' '}
-                        <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">
-                          {calendlySetupNotice.requiredEnvVars.join(', ')}
-                        </code>{' '}
-                        and{' '}
-                        <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">
-                          CALENDLY_WEBHOOK_SIGNING_KEY
-                        </code>{' '}
-                        in your environment settings, with redirect URI:
-                      </p>
-                      <p className="break-all rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 font-mono text-[11px] text-gray-800">
-                        {calendlySetupNotice.callbackUrl}
-                      </p>
-                    </div>
-                  )}
-
-                  {hasCalendlyOAuthSession ? (
-                    <div className="space-y-4">
-                      {/* Connected Account Summary */}
-                      <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                            <span>Connected via Calendly OAuth</span>
-                          </div>
-                          <p className="mt-0.5 truncate text-sm font-semibold text-gray-900">
-                            {calendlyDoc?.accountName || 'Calendly Account'}
-                          </p>
-                          {calendlyDoc?.accountEmail && (
-                            <p className="truncate text-xs text-gray-600">
-                              {calendlyDoc.accountEmail}
-                            </p>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleStartCalendlyOAuth}
-                          disabled={oauthPending || isSaving}
-                          className="shrink-0 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60"
-                        >
-                          Reconnect
-                        </button>
-                      </div>
-
-                      {/* Event Type Picker */}
-                      <div>
-                        <div className="mb-1.5 flex items-center justify-between gap-2">
-                          <label
-                            htmlFor="calendly-event-type"
-                            className="block text-sm font-medium text-gray-700"
-                          >
-                            Booking Event Type
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              calendlyDoc?.sealedToken &&
-                              loadCalendlyEventTypes(calendlyDoc.sealedToken)
-                            }
-                            disabled={loadingEventTypes}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 disabled:opacity-60"
-                          >
-                            <RefreshCw
-                              className={`h-3.5 w-3.5 ${loadingEventTypes ? 'animate-spin' : ''}`}
-                            />
-                            <span>Refresh</span>
-                          </button>
-                        </div>
-
-                        {calendlyEventTypes.length > 0 ? (
-                          <select
-                            id="calendly-event-type"
-                            value={calendlyDoc?.eventTypeUri || ''}
-                            onChange={(e) => handleSelectCalendlyEventType(e.target.value)}
-                            disabled={isSaving}
-                            className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
-                          >
-                            {calendlyEventTypes.map((et) => (
-                              <option key={et.uri} value={et.uri}>
-                                {et.name} ({et.duration} min)
-                                {!et.active ? ' — Inactive' : ''}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <div className="rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-xs text-gray-600">
-                            {loadingEventTypes
-                              ? 'Loading Calendly event types...'
-                              : calendlyDoc?.eventTypeName
-                                ? `${calendlyDoc.eventTypeName}${calendlyDoc.eventTypeDuration ? ` (${calendlyDoc.eventTypeDuration} min)` : ''}`
-                                : 'Using your Calendly scheduling URL.'}
-                          </div>
-                        )}
-
-                        {(calendlyDoc?.schedulingUrl ||
-                          agent.widgetConfig?.leadCollection?.bookingLink) && (
-                          <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600">
-                            <span className="truncate">
-                              {calendlyDoc?.schedulingUrl ||
-                                agent.widgetConfig?.leadCollection?.bookingLink}
-                            </span>
-                            <a
-                              href={
-                                calendlyDoc?.schedulingUrl ||
-                                agent.widgetConfig?.leadCollection?.bookingLink
-                              }
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex shrink-0 items-center gap-1 font-medium text-blue-600 hover:underline"
-                            >
-                              Open
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            </a>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Live Calendly API Tools */}
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                        <button
-                          type="button"
-                          onClick={handleCheckAvailability}
-                          disabled={
-                            loadingAvailability ||
-                            (!calendlyDoc?.eventTypeUri && calendlyEventTypes.length === 0)
-                          }
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {loadingAvailability ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CalendarClock className="h-3.5 w-3.5 text-blue-600" />
-                          )}
-                          <span>Availability</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={handleCreateSingleUseLink}
-                          disabled={
-                            creatingSingleUse ||
-                            (!calendlyDoc?.eventTypeUri && calendlyEventTypes.length === 0)
-                          }
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {creatingSingleUse ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Link2 className="h-3.5 w-3.5 text-blue-600" />
-                          )}
-                          <span>1-Use Link</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={handleSubscribeWebhook}
-                          disabled={subscribingWebhook}
-                          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
-                            calendlyDoc?.webhookUri
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                              : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                          }`}
-                        >
-                          {subscribingWebhook ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Webhook className="h-3.5 w-3.5" />
-                          )}
-                          <span>
-                            {calendlyDoc?.webhookUri ? 'Webhook Active' : 'Enable Webhook'}
-                          </span>
-                        </button>
-                      </div>
-
-                      {availabilitySlots.length > 0 && (
-                        <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                          <p className="text-xs font-semibold text-gray-800">
-                            Upcoming Available Times
-                          </p>
-                          <div className="mt-2 grid grid-cols-2 gap-1.5">
-                            {availabilitySlots.slice(0, 6).map((slot) => (
-                              <a
-                                key={slot.start_time}
-                                href={slot.scheduling_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-gray-700 hover:border-blue-300 hover:text-blue-700"
-                              >
-                                {formatSlotTime(slot.start_time)}
-                              </a>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {singleUseUrl && (
-                        <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2.5 text-xs">
-                          <span className="truncate font-mono text-[11px] text-blue-900">
-                            {singleUseUrl}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyUrl(singleUseUrl)}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2 py-1 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50"
-                          >
-                            {copiedSingleUse ? (
-                              <>
-                                <Check className="h-3 w-3" />
-                                <span>Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3 w-3" />
-                                <span>Copy</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-between pt-1">
-                        <button
-                          type="button"
-                          disabled={isSaving}
-                          onClick={handleDisconnectIntegration}
-                          className="text-xs font-medium text-red-600 hover:text-red-700 hover:underline disabled:opacity-60"
-                        >
-                          Disconnect Calendly
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveIntegration(null)}
-                          className="rounded-lg bg-gray-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-gray-800"
-                        >
-                          Done
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <p className="text-xs leading-relaxed text-gray-500">
-                        {activeIntegration.helperText}
-                      </p>
-
-                      <button
-                        type="button"
-                        onClick={handleStartCalendlyOAuth}
-                        disabled={oauthPending || isSaving}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 transition-all duration-150 hover:bg-emerald-600 hover:text-white hover:ring-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {oauthPending || isSaving ? (
-                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden={true} />
-                        ) : (
-                          <Plus className="h-4 w-4" aria-hidden={true} />
-                        )}
-                        <span>
-                          {oauthPending
-                            ? 'Waiting for Calendly authorization...'
-                            : isSaving
-                              ? 'Connecting...'
-                              : 'Connect'}
-                        </span>
-                      </button>
-
-                      {activeConnected && (
-                        <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-xs">
-                          <span className="truncate text-gray-700">
-                            Current link: {getIntegrationValue(activeIntegration)}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={isSaving}
-                            onClick={handleDisconnectIntegration}
-                            className="shrink-0 font-medium text-red-600 hover:underline"
-                          >
-                            Disconnect
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="pt-1 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setShowManualCalendly((prev) => !prev)}
-                          className="text-xs font-medium text-gray-500 hover:text-gray-800 hover:underline"
-                        >
-                          {showManualCalendly
-                            ? 'Hide manual scheduling URL'
-                            : 'Or paste scheduling URL manually'}
-                        </button>
-                      </div>
-
-                      {showManualCalendly && (
-                        <form onSubmit={handleSaveIntegration} className="space-y-3 border-t border-gray-100 pt-3">
-                          <div>
-                            <label
-                              htmlFor="integration-config-input"
-                              className="mb-1.5 block text-xs font-medium text-gray-700"
-                            >
-                              {activeIntegration.fieldLabel}
-                            </label>
-                            <input
-                              id="integration-config-input"
-                              type="url"
-                              inputMode="url"
-                              required
-                              value={configValue}
-                              onChange={(e) => setConfigValue(e.target.value)}
-                              placeholder={activeIntegration.fieldPlaceholder}
-                              className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
-                            />
-                          </div>
-                          <button
-                            type="submit"
-                            disabled={isSaving}
-                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-60"
-                          >
-                            {isSaving ? 'Saving...' : 'Save Scheduling URL'}
-                          </button>
-                        </form>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <form onSubmit={handleSaveIntegration} className="space-y-5">
+              <form onSubmit={handleSaveIntegration} className="space-y-5">
                   {formError && (
                     <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
                       {formError}
@@ -2047,7 +982,6 @@ export function ChatbotIntegrationsView({ agent }: { agent: VoiceAgent }) {
                     </div>
                   )}
                 </form>
-              )}
 
               <hr className="border-gray-200" />
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Check,
@@ -8,12 +8,9 @@ import {
   ChevronDown,
   Circle,
   Globe,
-  Pause,
-  Play,
   Save,
   Sparkles,
   Trash2,
-  Volume2,
   X,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
@@ -40,7 +37,6 @@ import {
   IconShapeOption,
   IconSizeOption,
   VoiceAgent,
-  VoiceOption,
   WorkingHoursConfig,
 } from '@/lib/types';
 
@@ -477,8 +473,6 @@ export function ChatbotSettingsView({
       : VOICE_OPTIONS[0].id
   );
   const [language, setLanguage] = useState(agent.language || 'English (US)');
-  const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
-  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
 
   // Widget appearance / Chat Modes state
   const [chatMode, setChatMode] = useState<ChatModeOption>(
@@ -720,18 +714,6 @@ export function ChatbotSettingsView({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    return () => {
-      if (previewAudioRef.current) {
-        previewAudioRef.current.pause();
-        previewAudioRef.current = null;
-      }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
-  }, []);
-
-  useEffect(() => {
     if (!onAppearanceDraftChange || activeSubTab !== 'appearance') return;
     onAppearanceDraftChange({
       name: name.trim() || agent.name,
@@ -855,73 +837,6 @@ export function ChatbotSettingsView({
       setExcludedPaths((prev) => [...prev, cleaned].slice(0, 20));
     }
     setExcludedDraft('');
-  };
-
-  const stopActiveVoicePreview = () => {
-    if (previewAudioRef.current) {
-      previewAudioRef.current.pause();
-      previewAudioRef.current.currentTime = 0;
-      previewAudioRef.current = null;
-    }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-  };
-
-  const toggleVoicePreview = (voice: VoiceOption) => {
-    if (previewingVoiceId === voice.id) {
-      stopActiveVoicePreview();
-      setPreviewingVoiceId(null);
-      return;
-    }
-
-    stopActiveVoicePreview();
-    setPreviewingVoiceId(voice.id);
-
-    const fallbackToSpeech = () => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        setPreviewingVoiceId(null);
-        return;
-      }
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.resume();
-      const utterance = new SpeechSynthesisUtterance(voice.sampleLine);
-      utterance.rate = 1.0;
-      utterance.pitch =
-        voice.gender === 'Female' ? 1.1 : voice.gender === 'Male' ? 0.94 : 1.0;
-      const voices = window.speechSynthesis.getVoices();
-      const match = voices.find((v) => v.lang.includes('en')) || voices[0];
-      if (match) utterance.voice = match;
-      utterance.onend = () => setPreviewingVoiceId(null);
-      utterance.onerror = () => setPreviewingVoiceId(null);
-      window.speechSynthesis.speak(utterance);
-    };
-
-    if (voice.audioPreviewUrl && typeof window !== 'undefined') {
-      const audio = new Audio(voice.audioPreviewUrl);
-      previewAudioRef.current = audio;
-      audio.onended = () => {
-        if (previewAudioRef.current === audio) {
-          previewAudioRef.current = null;
-        }
-        setPreviewingVoiceId((curr) => (curr === voice.id ? null : curr));
-      };
-      audio.onerror = () => {
-        if (previewAudioRef.current === audio) {
-          previewAudioRef.current = null;
-        }
-        fallbackToSpeech();
-      };
-      void audio.play().catch(() => {
-        if (previewAudioRef.current === audio) {
-          previewAudioRef.current = null;
-        }
-        fallbackToSpeech();
-      });
-      return;
-    }
-
-    fallbackToSpeech();
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -3587,7 +3502,6 @@ export function ChatbotSettingsView({
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                           {VOICE_OPTIONS.map((voice) => {
                             const selected = voice.id === voiceId;
-                            const isPreviewing = previewingVoiceId === voice.id;
                             return (
                               <div
                                 key={voice.id}
@@ -3607,51 +3521,17 @@ export function ChatbotSettingsView({
                                     : 'border-gray-200 bg-white hover:border-gray-300'
                                 }`}
                               >
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-gray-900">
-                                      {voice.name}
-                                    </p>
-                                    <p className="mt-0.5 text-xs text-gray-500">
-                                      {voice.accent}
-                                    </p>
-                                    <p className="mt-0.5 text-[11px] text-gray-400">
-                                      {voice.tone}
-                                    </p>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      toggleVoicePreview(voice);
-                                    }}
-                                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
-                                      isPreviewing
-                                        ? 'border-blue-600 bg-blue-600 text-white'
-                                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                                    }`}
-                                  >
-                                    {isPreviewing ? (
-                                      <>
-                                        <Pause className="h-3 w-3" />
-                                        Playing
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Play className="h-3 w-3" />
-                                        Preview
-                                      </>
-                                    )}
-                                  </button>
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-gray-900">
+                                    {voice.name}
+                                  </p>
+                                  <p className="mt-0.5 text-xs text-gray-500">
+                                    {voice.accent}
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] text-gray-400">
+                                    {voice.tone}
+                                  </p>
                                 </div>
-                                {isPreviewing && (
-                                  <div className="mt-2 flex items-center gap-2 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs text-gray-700">
-                                    <Volume2 className="h-3.5 w-3.5 shrink-0 text-blue-600" />
-                                    <span className="truncate italic">
-                                      &ldquo;{voice.sampleLine}&rdquo;
-                                    </span>
-                                  </div>
-                                )}
                               </div>
                             );
                           })}

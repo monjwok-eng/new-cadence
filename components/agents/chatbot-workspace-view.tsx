@@ -2581,7 +2581,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
         <main
           className={
             activeTab === 'logs'
-              ? 'min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-white border-l border-gray-200 flex flex-col lg:flex-row lg:h-[calc(100vh-4rem)]'
+              ? 'min-w-0 flex-1 h-[calc(100dvh-4rem)] overflow-y-hidden overflow-x-hidden bg-white border-gray-200 flex flex-col lg:border-l lg:flex-row lg:h-[calc(100vh-4rem)]'
               : activeTab === 'custom-responses'
               ? 'min-w-0 flex-1 overflow-y-hidden overflow-x-hidden bg-white border-l border-gray-200 flex flex-col h-[calc(100vh-4rem)]'
               : activeTab === 'leads'
@@ -4684,7 +4684,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       </div>
 
                       <div
-                        className={`relative min-w-0 flex-1 flex-col overflow-y-hidden bg-white border-l border-gray-200 ${
+                        className={`relative min-w-0 flex-1 flex-col overflow-y-hidden bg-white border-gray-200 lg:border-l ${
                           activeSelectedCall ? 'flex' : 'hidden lg:flex'
                         }`}
                       >
@@ -5023,8 +5023,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               )}
 
                               {/* Header Bar (Element 1) */}
-                              <div className="flex h-16 shrink-0 flex-row items-center justify-between gap-4 bg-white p-4 xl:flex-row xl:items-center xl:justify-between">
-                                <div className="flex items-center gap-3 truncate">
+                              <div className="flex shrink-0 flex-col gap-2 bg-white px-3 py-2.5 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4">
+                                <div className="flex min-w-0 flex-1 items-center gap-3 truncate">
                                   <div className="group relative z-10 flex items-center lg:hidden">
                                     <button
                                       type="button"
@@ -5218,7 +5218,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   </div>
                                 </div>
 
-                                <div className="flex shrink-0 items-center gap-2">
+                                <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2 sm:w-auto sm:justify-end sm:border-t-0 sm:pt-0">
                                   {/* Add Tags */}
                                   <div className="group relative z-30 flex items-center">
                                     <button
@@ -5248,7 +5248,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                     {chatTagPopoverOpen && (
                                       <form
                                         onSubmit={handleAddTagToActive}
-                                        className="absolute right-0 top-10 z-30 w-60 rounded-lg border border-gray-200 bg-white p-3 shadow-xl"
+                                        className="absolute left-0 top-10 z-30 w-60 rounded-lg border border-gray-200 bg-white p-3 shadow-xl sm:left-auto sm:right-0"
                                       >
                                         <p className="text-xs font-semibold text-gray-900">
                                           Add tag to conversation
@@ -5722,7 +5722,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                       const rightAlignedBubble =
                                         entry.role === 'bot' || entry.role === 'human' ? (
                                           <div className="flex justify-end">
-                                            <div className="max-w-xs space-y-2 sm:max-w-lg lg:max-w-4xl xl:max-w-6xl">
+                                            <div className="max-w-[85%] space-y-2 sm:max-w-lg lg:max-w-4xl xl:max-w-6xl">
                                               <div className="flex items-center gap-1.5">
                                                 <img
                                                   className="h-6 w-6 shrink-0 object-cover rounded-full"
@@ -5936,7 +5936,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                               </div>
                                             )
                                           ) : entry.role === 'visitor' ? (
-                                            <div className="relative max-w-xs space-y-2 sm:max-w-lg lg:max-w-4xl xl:max-w-6xl">
+                                            <div className="relative max-w-[85%] space-y-2 sm:max-w-lg lg:max-w-4xl xl:max-w-6xl">
                                               <div className="flex items-center gap-1.5">
                                                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-blue-50 rounded-full">
                                                   <span className="text-sm font-medium leading-none text-blue-600">
