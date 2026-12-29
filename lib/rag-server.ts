@@ -1103,7 +1103,7 @@ function buildGroundedSystemInstruction(params: {
   const bookingRule = hasCalendlyAddendum
     ? agent.calendlyPromptAddendum!
     : safeBookingUrl
-      ? `\n- APPOINTMENT BOOKING LINK: You have an active booking system URL (${safeBookingUrl}). Whenever a visitor asks to book, schedule an appointment, call, demo, meeting, or consultation (or when sharing follow-up options), invite them to book directly using that scheduling flow—do NOT respond with the fallback message for booking requests.`
+      ? `\n- APPOINTMENT BOOKING LINK: You have an active booking URL (${safeBookingUrl}). Whenever a visitor asks to book, schedule an appointment, call, demo, meeting, or consultation, include the URL directly inside your chat reply. Do NOT mention any scheduling or booking button (there is no button), and do NOT respond with the fallback message for booking requests.`
       : '';
 
   const trimmedPolicy = agent.escalationPolicy?.trim();

@@ -31,6 +31,7 @@ import {
   isSafeProductImageSrc,
   ProductKnowledgeMeta,
 } from '@/lib/product-knowledge';
+import { resolveEffectiveChatMode } from '@/lib/working-hours';
 import {
   AgentAction,
   AgentPersonality,
@@ -693,13 +694,68 @@ export function ChatbotPanel({
     }
   };
 
-  const [messages, setMessages] = useState<ChatTurn[]>(() => [
-    {
-      id: 'welcome',
-      speaker: 'agent',
-      content: welcomeMessage,
-    },
-  ]);
+  const effectiveChatMode = resolveEffectiveChatMode(cfg);
+  const initialEscalatedBannerText =
+    cfg?.chatMessage?.conversationEscalated?.trim() ||
+    '👨‍💼 Conversation changed to human mode';
+  const visitorChoiceQuestionText =
+    cfg?.visitorChoiceQuestion?.trim() ||
+    'Would you like to chat with our AI assistant or talk to a person?';
+  const visitorChoiceAiLabel =
+    cfg?.visitorChoiceAiLabel?.trim() || 'Chat with AI';
+  const visitorChoicePersonLabel =
+    cfg?.visitorChoicePersonLabel?.trim() || 'Talk to a person';
+
+  const buildInitialMessages = (modeResult = effectiveChatMode): ChatTurn[] => {
+    if (modeResult.showVisitorChoice) {
+      return [
+        {
+          id: 'visitor_choice_prompt',
+          speaker: 'agent',
+          content: visitorChoiceQuestionText,
+        },
+      ];
+    }
+    if (modeResult.startInHumanMode) {
+      const turns: ChatTurn[] = [
+        {
+          id: 'welcome',
+          speaker: 'agent',
+          content: welcomeMessage,
+        },
+        {
+          id: 'initial_human_banner',
+          speaker: 'system',
+          content: initialEscalatedBannerText,
+        },
+      ];
+      if (modeResult.reason === 'schedule_away') {
+        turns.push({
+          id: 'initial_away_msg',
+          speaker: 'agent',
+          content: modeResult.awayMessage,
+          feedback: null,
+        });
+      } else if (modeResult.reason === 'schedule_live') {
+        turns.push({
+          id: 'initial_live_msg',
+          speaker: 'agent',
+          content: modeResult.liveMessage,
+          feedback: null,
+        });
+      }
+      return turns;
+    }
+    return [
+      {
+        id: 'welcome',
+        speaker: 'agent',
+        content: welcomeMessage,
+      },
+    ];
+  };
+
+  const [messages, setMessages] = useState<ChatTurn[]>(() => buildInitialMessages());
 
   const [voiceModeActive, setVoiceModeActive] = useState(false);
   const [voicePhase, setVoicePhase] = useState<VoicePhase>('connecting');
@@ -713,7 +769,10 @@ export function ChatbotPanel({
   );
   const [pendingEscalateChip, setPendingEscalateChip] = useState<PromptButtonItem | null>(null);
   const [escalating, setEscalating] = useState(false);
-  const [isEscalated, setIsEscalated] = useState(false);
+  const [isEscalated, setIsEscalated] = useState(() => effectiveChatMode.startInHumanMode);
+  const [awaitingVisitorChoice, setAwaitingVisitorChoice] = useState(
+    () => effectiveChatMode.showVisitorChoice
+  );
   const [emailPromptMsgId, setEmailPromptMsgId] = useState<string | null>(null);
   const [transcriptEmailInput, setTranscriptEmailInput] = useState('');
   const [sendingTranscriptEmail, setSendingTranscriptEmail] = useState(false);
@@ -733,6 +792,7 @@ export function ChatbotPanel({
   const dictationWaveContainerRef = useRef<HTMLDivElement | null>(null);
   const turnCounterRef = useRef(0);
   const knownServerMsgIdsRef = useRef<Set<string>>(new Set());
+  const humanSessionCreatedRef = useRef(false);
 
   const voiceActiveRef = useRef(false);
   const voicePhaseRef = useRef<VoicePhase>('connecting');
@@ -768,15 +828,19 @@ export function ChatbotPanel({
 
   const triggerAutoEscalation = async (
     triggerLabel: string,
-    options?: { includeConfirmation?: boolean }
+    options?: {
+      includeConfirmation?: boolean;
+      confirmationMessage?: string;
+      replaceAgentMsgId?: string;
+    }
   ) => {
     if (isEscalatedRef.current) return;
     const escalatedBannerText =
       cfg?.chatMessage?.conversationEscalated?.trim() ||
       '👨‍💼 Conversation changed to human mode';
     const confirmationText =
-      cfg?.humanSupport?.humanSupportConfirmationMessage?.trim() ||
-      'We have escalated the conversation to human support. Please share any additional details you want to include in the support request.';
+      options?.confirmationMessage?.trim() ||
+      effectiveChatMode.handoffMessage;
 
     try {
       const res = await fetch(
@@ -795,7 +859,8 @@ export function ChatbotPanel({
               (typeof window !== 'undefined' ? window.location.href : ''),
             triggerLabel,
             escalatedBannerText,
-            confirmationMessage: options?.includeConfirmation ? confirmationText : undefined,
+            confirmationMessage:
+              options?.includeConfirmation === false ? undefined : confirmationText,
             conversationHistory: messagesRef.current.map((m) => ({
               speaker: m.speaker,
               content: m.content,
@@ -814,14 +879,16 @@ export function ChatbotPanel({
         });
       }
 
+      humanSessionCreatedRef.current = true;
       isEscalatedRef.current = true;
       setIsEscalated(true);
+      setAwaitingVisitorChoice(false);
       turnCounterRef.current += 1;
       const systemTurnId = `s_auto_${turnCounterRef.current}`;
       const extraTurns: ChatTurn[] = [
         { id: systemTurnId, speaker: 'system', content: escalatedBannerText },
       ];
-      if (options?.includeConfirmation) {
+      if (options?.includeConfirmation !== false) {
         turnCounterRef.current += 1;
         extraTurns.push({
           id: `a_auto_${turnCounterRef.current}`,
@@ -830,7 +897,12 @@ export function ChatbotPanel({
           feedback: null,
         });
       }
-      setMessages((prev) => [...prev, ...extraTurns]);
+      setMessages((prev) => {
+        const base = options?.replaceAgentMsgId
+          ? prev.filter((m) => m.id !== options.replaceAgentMsgId)
+          : prev;
+        return [...base, ...extraTurns];
+      });
     } catch {
       // Non-fatal: keep conversation usable if auto-escalation request fails
     }
@@ -1187,8 +1259,9 @@ export function ChatbotPanel({
   const handleResetChat = () => {
     stopActiveStream();
     endVoiceMode();
+    const nextMode = resolveEffectiveChatMode(cfg);
     setSending(false);
-    setMessages([{ id: 'welcome', speaker: 'agent', content: welcomeMessage }]);
+    setMessages(buildInitialMessages(nextMode));
     setInputValue('');
     setAttachedFiles([]);
     setNotice(null);
@@ -1197,7 +1270,10 @@ export function ChatbotPanel({
     setMenuOpen(false);
     setPendingEscalateChip(null);
     setEscalating(false);
-    setIsEscalated(false);
+    isEscalatedRef.current = nextMode.startInHumanMode;
+    setIsEscalated(nextMode.startInHumanMode);
+    setAwaitingVisitorChoice(nextMode.showVisitorChoice);
+    humanSessionCreatedRef.current = false;
     setEmailPromptMsgId(null);
     setTranscriptEmailInput('');
     setSendingTranscriptEmail(false);
@@ -1392,8 +1468,57 @@ export function ChatbotPanel({
       sourcePageUrl ||
       (typeof window !== 'undefined' ? window.location.href : '');
 
+    if (awaitingVisitorChoice) {
+      setAwaitingVisitorChoice(false);
+    }
+
     try {
       if (isEscalated) {
+        if (!humanSessionCreatedRef.current) {
+          const escalatedBannerText =
+            cfg?.chatMessage?.conversationEscalated?.trim() ||
+            '👨‍💼 Conversation changed to human mode';
+          const confirmationText =
+            effectiveChatMode.reason === 'schedule_away'
+              ? effectiveChatMode.awayMessage
+              : effectiveChatMode.reason === 'schedule_live'
+                ? effectiveChatMode.liveMessage
+                : effectiveChatMode.handoffMessage;
+          const escRes = await fetch(
+            `/api/widget/${encodeURIComponent(agent.id)}/escalate`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: abortController.signal,
+              body: JSON.stringify({
+                action: 'escalate',
+                sessionId,
+                host: currentHost,
+                pageUrl: currentPageUrl,
+                triggerLabel: cleanText,
+                escalatedBannerText,
+                confirmationMessage: confirmationText,
+                conversationHistory: nextHistory.map((m) => ({
+                  speaker: m.speaker,
+                  content: m.content,
+                })),
+                workspaceMeta: fallbackInteractContext?.workspaceMeta,
+              }),
+            }
+          );
+          const escData = await escRes.json();
+          if (!escRes.ok) {
+            throw new Error(escData.error || 'Unable to send message to human support.');
+          }
+          humanSessionCreatedRef.current = true;
+          if (Array.isArray(escData.messages)) {
+            escData.messages.forEach((m: { id?: string }) => {
+              if (m?.id) knownServerMsgIdsRef.current.add(m.id);
+            });
+          }
+          return;
+        }
+
         const escRes = await fetch(
           `/api/widget/${encodeURIComponent(agent.id)}/escalate`,
           {
@@ -1598,6 +1723,35 @@ export function ChatbotPanel({
             payload.productImages
           );
 
+          const explicitHumanRequest =
+            /\b(talk|speak|chat|connect|transfer|escalate|switch)\s+(?:me\s+)?(?:to|with)\s+(?:a\s+|an\s+|the\s+)?(human|person|agent|representative|live\s*support|support\s*agent|real\s*person)\b/i.test(
+              cleanText
+            ) ||
+            /\b(i\s+want\s+a\s+human|human\s+support\s+please|need\s+a\s+human|connect\s+to\s+an\s+agent)\b/i.test(
+              cleanText
+            );
+          const replyConfirmsHandoff =
+            /\b(connecting\s+you\s+(?:with|to)\s+(?:a\s+)?human|forwarding\s+(?:you|your\s+request)\s+to\s+(?:our\s+)?human|transferring\s+you\s+to\s+(?:a\s+)?human|switched?\s+to\s+human\s+mode)\b/i.test(
+              fullText
+            );
+          const shouldEscalateNow =
+            !isEscalatedRef.current &&
+            Boolean(cfg?.humanSupportEnabled || cfg?.humanSupport?.showEscalationButtons) &&
+            (Boolean(payload.shouldEscalate) ||
+              explicitHumanRequest ||
+              replyConfirmsHandoff);
+
+          if (shouldEscalateNow) {
+            setStreamingMessageId(null);
+            setMessages((prev) => prev.filter((m) => m.id !== agentMsgId));
+            void triggerAutoEscalation(cleanText, {
+              includeConfirmation: true,
+              confirmationMessage: effectiveChatMode.handoffMessage,
+            });
+            resolve();
+            return;
+          }
+
           setMessages((prev) => {
             const exists = prev.some((m) => m.id === agentMsgId);
             const nextTurn: ChatTurn = {
@@ -1779,19 +1933,22 @@ export function ChatbotPanel({
       return;
     }
     setNotice(null);
+    if (effectiveChatMode.skipEscalationConfirmation) {
+      void confirmEscalateAction(chip);
+      return;
+    }
     setPendingEscalateChip(chip);
   };
 
-  const confirmEscalateAction = async () => {
-    if (!pendingEscalateChip || escalating) return;
-    const chip = pendingEscalateChip;
+  const confirmEscalateAction = async (directChip?: PromptButtonItem) => {
+    const chip = directChip || pendingEscalateChip;
+    if (!chip || escalating) return;
     const escalatedBannerText =
       cfg?.chatMessage?.conversationEscalated?.trim() ||
       '👨‍💼 Conversation changed to human mode';
     const confirmationText =
       chip.value?.trim() ||
-      cfg?.humanSupport?.humanSupportConfirmationMessage?.trim() ||
-      'We have escalated the conversation to human support. Please share any additional details you want to include in the support request.';
+      effectiveChatMode.handoffMessage;
 
     setEscalating(true);
     setNotice(null);
@@ -1834,7 +1991,10 @@ export function ChatbotPanel({
         });
       }
 
+      humanSessionCreatedRef.current = true;
+      isEscalatedRef.current = true;
       setPendingEscalateChip(null);
+      setAwaitingVisitorChoice(false);
       setIsEscalated(true);
       turnCounterRef.current += 1;
       const userTurnId = `u_${turnCounterRef.current}`;
@@ -3301,17 +3461,6 @@ export function ChatbotPanel({
                         >
                           {msg.content}
                         </span>
-                        {msg.bookingUrl && (
-                          <a
-                            href={msg.bookingUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ color: isDark ? '#93C5FD' : primaryColor }}
-                            className="break-all text-xs underline underline-offset-2 hover:opacity-80"
-                          >
-                            {msg.bookingUrl}
-                          </a>
-                        )}
                       </div>
                     );
                   }
@@ -3529,21 +3678,6 @@ export function ChatbotPanel({
                           )}
                         </div>
                       )}
-
-                      {!isUser &&
-                        msg.bookingUrl &&
-                        msg.id !== streamingMessageId &&
-                        !msg.bookingConfirmation && (
-                          <a
-                            href={msg.bookingUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ color: isDark ? '#93C5FD' : primaryColor }}
-                            className="mt-1 inline-block break-all text-xs underline underline-offset-2 hover:opacity-80"
-                          >
-                            {msg.bookingUrl}
-                          </a>
-                        )}
 
                       {!isUser && msg.supportNotice?.sent && (
                         <div className="mt-1 inline-flex items-center gap-1.5 px-1 text-[11px] font-medium text-emerald-600">
@@ -3898,9 +4032,22 @@ export function ChatbotPanel({
                             dir="auto"
                             aria-label={chip.label}
                             title={chip.value || chip.label}
-                            onClick={() =>
-                              void submitMessageText(chip.value || chip.label)
-                            }
+                            onClick={() => {
+                              if (chip.id === 'visitor_choice_ai') {
+                                setAwaitingVisitorChoice(false);
+                                turnCounterRef.current += 1;
+                                const uId = `u_${turnCounterRef.current}`;
+                                turnCounterRef.current += 1;
+                                const aId = `a_${turnCounterRef.current}`;
+                                setMessages((prev) => [
+                                  ...prev,
+                                  { id: uId, speaker: 'user', content: chip.label },
+                                  { id: aId, speaker: 'agent', content: welcomeMessage, feedback: null },
+                                ]);
+                                return;
+                              }
+                              void submitMessageText(chip.value || chip.label);
+                            }}
                             style={chipStyle}
                             className={chipClassName}
                           >

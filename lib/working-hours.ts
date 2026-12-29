@@ -552,3 +552,153 @@ export function isWithinWorkingHoursNow(
     return false;
   }
 }
+
+export const DEFAULT_LIVE_MESSAGE =
+  'Thanks! Someone from our team will reply here shortly.';
+
+export const DEFAULT_AWAY_MESSAGE =
+  'Thanks for your message. Our team is offline right now and will get back to you during our working hours.';
+
+export const DEFAULT_HUMAN_FORWARDED_MESSAGE =
+  'Your request has been forwarded to our human support team. They will respond soon.';
+
+export interface EffectiveChatModeResult {
+  startInHumanMode: boolean;
+  showVisitorChoice: boolean;
+  inWorkingHours: boolean;
+  useTeamHours: boolean;
+  skipEscalationConfirmation: boolean;
+  handoffMessage: string;
+  awayMessage: string;
+  liveMessage: string;
+  reason: 'agent' | 'ai' | 'schedule_live' | 'schedule_away' | 'schedule_ai' | 'choice';
+}
+
+export function resolveEffectiveChatMode(
+  cfg?: {
+    chatMode?: 'AGENT' | 'AI' | 'SCHEDULE' | 'CHOICE';
+    workingHours?: WorkingHoursConfig;
+    teamHoursOn?: boolean;
+    humanSupportEnabled?: boolean;
+    humanSupport?: {
+      showEscalationButtons?: boolean;
+      humanSupportConfirmationMessage?: string;
+    };
+  },
+  date: Date = new Date()
+): EffectiveChatModeResult {
+  const mode = cfg?.chatMode || 'AI';
+  const normalizedHours = normalizeWorkingHours(cfg?.workingHours);
+  const inWorkingHours = isWithinWorkingHoursNow(normalizedHours, date);
+  const liveMessage =
+    normalizedHours.liveMessage?.trim() || DEFAULT_LIVE_MESSAGE;
+  const awayMessage =
+    normalizedHours.awayMessage?.trim() || DEFAULT_AWAY_MESSAGE;
+  const configuredConfirmation =
+    cfg?.humanSupport?.humanSupportConfirmationMessage?.trim() ||
+    DEFAULT_HUMAN_FORWARDED_MESSAGE;
+  const humanSupportEnabled = Boolean(
+    cfg?.humanSupportEnabled || cfg?.humanSupport?.showEscalationButtons
+  );
+  const useTeamHours =
+    mode === 'SCHEDULE' ? true : Boolean(cfg?.teamHoursOn);
+
+  if (mode === 'AGENT') {
+    return {
+      startInHumanMode: true,
+      showVisitorChoice: false,
+      inWorkingHours,
+      useTeamHours: false,
+      skipEscalationConfirmation: true,
+      handoffMessage: configuredConfirmation,
+      awayMessage,
+      liveMessage,
+      reason: 'agent',
+    };
+  }
+
+  if (mode === 'SCHEDULE') {
+    if (inWorkingHours) {
+      return {
+        startInHumanMode: true,
+        showVisitorChoice: false,
+        inWorkingHours: true,
+        useTeamHours: true,
+        skipEscalationConfirmation: true,
+        handoffMessage: liveMessage,
+        awayMessage,
+        liveMessage,
+        reason: 'schedule_live',
+      };
+    }
+    if (normalizedHours.outsideHours === 'AGENT') {
+      return {
+        startInHumanMode: true,
+        showVisitorChoice: false,
+        inWorkingHours: false,
+        useTeamHours: true,
+        skipEscalationConfirmation: true,
+        handoffMessage: awayMessage,
+        awayMessage,
+        liveMessage,
+        reason: 'schedule_away',
+      };
+    }
+    return {
+      startInHumanMode: false,
+      showVisitorChoice: false,
+      inWorkingHours: false,
+      useTeamHours: true,
+      skipEscalationConfirmation: false,
+      handoffMessage: awayMessage,
+      awayMessage,
+      liveMessage,
+      reason: 'schedule_ai',
+    };
+  }
+
+  if (mode === 'CHOICE') {
+    if (humanSupportEnabled) {
+      const skipConfirm = useTeamHours && inWorkingHours;
+      return {
+        startInHumanMode: false,
+        showVisitorChoice: true,
+        inWorkingHours,
+        useTeamHours,
+        skipEscalationConfirmation: skipConfirm,
+        handoffMessage: useTeamHours
+          ? inWorkingHours
+            ? liveMessage
+            : awayMessage
+          : configuredConfirmation,
+        awayMessage,
+        liveMessage,
+        reason: 'choice',
+      };
+    }
+    return {
+      startInHumanMode: false,
+      showVisitorChoice: false,
+      inWorkingHours,
+      useTeamHours,
+      skipEscalationConfirmation: false,
+      handoffMessage: configuredConfirmation,
+      awayMessage,
+      liveMessage,
+      reason: 'ai',
+    };
+  }
+
+  return {
+    startInHumanMode: false,
+    showVisitorChoice: false,
+    inWorkingHours,
+    useTeamHours: false,
+    skipEscalationConfirmation: false,
+    handoffMessage: configuredConfirmation,
+    awayMessage,
+    liveMessage,
+    reason: 'ai',
+  };
+}
+

@@ -388,7 +388,7 @@ export async function prepareCalendlyChatContext(
     return {
       isBookingTurn: true,
       bookingUrl: safeSchedulingUrl,
-      promptAddendum: `\n- BOOKING SYSTEM READY: You have an active scheduling URL (${safeSchedulingUrl}) for ${eventTypeName}. Invite the visitor to schedule directly using the interactive booking button attached to your reply—do NOT respond with the fallback message for booking requests.`,
+      promptAddendum: `\n- BOOKING SYSTEM READY: You have an active scheduling URL (${safeSchedulingUrl}) for ${eventTypeName}. Share the link directly inside your chat message so the visitor can book—do NOT mention any scheduling or booking button (there is no button), and do NOT respond with the fallback message for booking requests.`,
     };
   }
 
@@ -513,7 +513,7 @@ export async function prepareCalendlyChatContext(
           bookOutcome.fallbackReason === 'additional_input_required'
             ? 'This event requires a quick final confirmation on Calendly.'
             : 'The slot is reserved for quick confirmation.'
-        } Tell ${name} that ${friendlySlot} is open and ready with their name and email pre-filled, and invite them to click the booking button below to confirm without leaving the chat.`,
+        } Tell ${name} that ${friendlySlot} is open and ready with their name and email pre-filled, and share the link directly in your chat message (${prefilledUrl || safeSchedulingUrl}) so they can confirm. Do NOT mention any booking or scheduling button.`,
       };
     }
 
@@ -553,12 +553,12 @@ export async function prepareCalendlyChatContext(
             : !name
               ? 'their full name'
               : 'their email address'
-        } to book it right here in chat, or let them click the booking button below.`
+        } to book it right here in chat, or share the direct link (${directSlotUrl}) inside your reply. Do NOT mention any booking button.`
       : '';
 
     const availabilityNote =
       slots.length > 0
-        ? `LIVE CALENDLY AVAILABILITY (${timeZone}) for "${eventTypeName}" (${eventTypeDuration} min): ${daySummaries}.${matchedNote}\n- CHAT BOOKING INSTRUCTIONS: Check the real open times above to answer accurately. Offer a few clear open times (never dump an overwhelming list), and let the visitor know they can simply reply with their preferred time, full name, and email address right here in the chat to book—or use the direct Calendly button below.`
+        ? `LIVE CALENDLY AVAILABILITY (${timeZone}) for "${eventTypeName}" (${eventTypeDuration} min): ${daySummaries}.${matchedNote}\n- CHAT BOOKING INSTRUCTIONS: Check the real open times above to answer accurately. Offer a few clear open times (never dump an overwhelming list), and let the visitor know they can simply reply with their preferred time, full name, and email address right here in the chat to book—or share the direct Calendly link (${directSlotUrl}) inside your reply. Do NOT mention any scheduling or booking button.`
         : `LIVE CALENDLY CHECK: No open slots were found in the next 7–14 days for "${eventTypeName}". Let the visitor know kindly and share the direct Calendly link (${safeSchedulingUrl}) so they can check further out.`;
 
     return {
