@@ -1,10 +1,16 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { WIDGET_SCRIPT_ORIGIN } from '@/lib/widget-origins';
+import {
+  AnalyticsMetricKey,
+  AnalyticsRange,
+  computeAnalytics,
+  startOfLocalDay,
+} from '@/lib/analytics';
 import {
   Archive,
   ArrowLeft,
@@ -443,21 +449,12 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const [newEscalationEmail, setNewEscalationEmail] = useState('');
   const [newConvNotificationEmail, setNewConvNotificationEmail] = useState('');
   const [savingLeadsConfig, setSavingLeadsConfig] = useState(false);
-  const [analyticsNowDayStart] = useState<number>(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  });
-  const [analyticsRange, setAnalyticsRange] = useState<7 | 30 | 90>(30);
-  const [analyticsChartMetric, setAnalyticsChartMetric] = useState<
-    | 'widgetOpens'
-    | 'conversations'
-    | 'aiReplies'
-    | 'visitors'
-    | 'leads'
-    | 'escalations'
-    | 'unanswered'
-  >('conversations');
+  const [analyticsNowDayStart, setAnalyticsNowDayStart] = useState<number>(() =>
+    startOfLocalDay(Date.now())
+  );
+  const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>(30);
+  const [analyticsChartMetric, setAnalyticsChartMetric] =
+    useState<AnalyticsMetricKey>('conversations');
   const [hoveredAnalyticsBarIdx, setHoveredAnalyticsBarIdx] = useState<
     number | null
   >(null);
@@ -470,6 +467,63 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const [analyticsAnalyzedAt, setAnalyticsAnalyzedAt] = useState<number | null>(
     null
   );
+  const [analyticsPrefsLoadedFor, setAnalyticsPrefsLoadedFor] = useState<string | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (!agentId || typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem(`jwokta-analytics-topics:${agentId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          topics?: unknown;
+          mode?: unknown;
+          analyzedAt?: unknown;
+        };
+        setAnalyticsTopics(
+          Array.isArray(parsed.topics)
+            ? parsed.topics.filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+            : []
+        );
+        setAnalyticsTopicMode(parsed.mode === 'list' ? 'list' : 'auto');
+        setAnalyticsAnalyzedAt(
+          typeof parsed.analyzedAt === 'number' && Number.isFinite(parsed.analyzedAt)
+            ? parsed.analyzedAt
+            : null
+        );
+      } else {
+        setAnalyticsTopics([]);
+        setAnalyticsTopicMode('auto');
+        setAnalyticsAnalyzedAt(null);
+      }
+    } catch {
+      setAnalyticsTopics([]);
+      setAnalyticsTopicMode('auto');
+      setAnalyticsAnalyzedAt(null);
+    } finally {
+      setAnalyticsTopicsDirty(false);
+      setAnalyticsPrefsLoadedFor(agentId);
+    }
+  }, [agentId]);
+
+  useEffect(() => {
+    if (!agentId || analyticsPrefsLoadedFor !== agentId || typeof window === 'undefined') {
+      return;
+    }
+    try {
+      window.localStorage.setItem(
+        `jwokta-analytics-topics:${agentId}`,
+        JSON.stringify({
+          topics: analyticsTopics,
+          mode: analyticsTopicMode,
+          analyzedAt: analyticsAnalyzedAt,
+        })
+      );
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [agentId, analyticsPrefsLoadedFor, analyticsTopics, analyticsTopicMode, analyticsAnalyzedAt]);
 
   const agent = useMemo(
     () => agents.find((a) => a.id === agentId) || null,
@@ -847,239 +901,29 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     return Math.round(total / agentCalls.length);
   }, [agentCalls]);
 
-  const analyticsData = useMemo(() => {
-    const dayMs = 86400000;
-    const windowStart = analyticsNowDayStart - (analyticsRange - 1) * dayMs;
-    const windowEnd = analyticsNowDayStart + dayMs;
-    const prevStart = windowStart - analyticsRange * dayMs;
-
-    const toDayStart = (raw?: string): number => {
-      if (!raw) return analyticsNowDayStart;
-      const lower = raw.trim().toLowerCase();
-      if (lower.includes('just now') || lower === 'today') {
-        return analyticsNowDayStart;
-      }
-      if (lower === 'yesterday') {
-        return analyticsNowDayStart - dayMs;
-      }
-      const relMatch = lower.match(/^(\d+)\s*([mhd])\s*ago$/);
-      if (relMatch) {
-        const amount = Number(relMatch[1]);
-        const unit = relMatch[2];
-        if (unit === 'd') return analyticsNowDayStart - amount * dayMs;
-        return analyticsNowDayStart;
-      }
-      const parsed = Date.parse(raw);
-      if (Number.isFinite(parsed)) {
-        const d = new Date(parsed);
-        d.setHours(0, 0, 0, 0);
-        return d.getTime();
-      }
-      return analyticsNowDayStart;
-    };
-
-    const countAiReplies = (transcript: string) => {
-      if (!transcript.trim()) return 0;
-      const matches = transcript.match(
-        /(?:^|\n)\s*(?:Agent|Assistant|AI|Bot)\s*:/gi
-      );
-      return matches && matches.length > 0 ? matches.length : 1;
-    };
-
-    const isEscalation = (call: CallRecord) =>
-      Boolean(call.isEscalated) ||
-      call.callStatus === 'missed' ||
-      /escalat|human support|human agent/i.test(call.transcript || '');
-
-    const isUnanswered = (call: CallRecord) =>
-      call.callStatus === 'voicemail' ||
-      /don't know|could not answer|unable to find/i.test(call.transcript || '');
-
-    const periodCalls = agentCalls.filter((c) => {
-      const ds = toDayStart(c.timestamp);
-      return ds >= windowStart && ds < windowEnd;
-    });
-    const prevCalls = agentCalls.filter((c) => {
-      const ds = toDayStart(c.timestamp);
-      return ds >= prevStart && ds < windowStart;
-    });
-
-    const periodLeads = agentLeads.filter((l) => {
-      const ds = toDayStart(l.createdAt);
-      return ds >= windowStart && ds < windowEnd;
-    });
-    const prevLeads = agentLeads.filter((l) => {
-      const ds = toDayStart(l.createdAt);
-      return ds >= prevStart && ds < windowStart;
-    });
-
-    const days = Array.from({ length: analyticsRange }, (_, idx) => {
-      const dayStart = windowStart + idx * dayMs;
-      const d = new Date(dayStart);
-      const label = d.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-      });
-      const fullDate = d.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      });
-
-      const dayCalls = periodCalls.filter(
-        (c) => toDayStart(c.timestamp) === dayStart
-      );
-      const dayLeads = periodLeads.filter(
-        (l) => toDayStart(l.createdAt) === dayStart
-      );
-      const uniqueVisitors = new Set(
-        dayCalls.map((c) => c.callerName || c.sourceDomain || c.id)
-      ).size;
-
-      return {
-        dayStart,
-        label,
-        fullDate,
-        widgetOpens: 0,
-        conversations: dayCalls.length,
-        aiReplies: dayCalls.reduce(
-          (sum, c) => sum + countAiReplies(c.transcript || ''),
-          0
-        ),
-        visitors: uniqueVisitors,
-        leads: dayLeads.length,
-        escalations: dayCalls.filter(isEscalation).length,
-        unanswered: dayCalls.filter(isUnanswered).length,
-      };
-    });
-
-    const totalConversations = periodCalls.length;
-    const totalAiReplies = days.reduce((s, d) => s + d.aiReplies, 0);
-    const totalVisitors = days.reduce((s, d) => s + d.visitors, 0);
-    const totalLeads = periodLeads.length;
-    const totalEscalations = days.reduce((s, d) => s + d.escalations, 0);
-    const totalWidgetOpens = days.reduce((s, d) => s + d.widgetOpens, 0);
-
-    const prevConversations = prevCalls.length;
-    const convVsPrevPct =
-      prevConversations > 0
-        ? Math.round((totalConversations / prevConversations) * 100)
-        : 0;
-    const prevLeadsCount = prevLeads.length;
-    const leadsVsPrevPct =
-      prevLeadsCount > 0 ? Math.round((totalLeads / prevLeadsCount) * 100) : 0;
-
-    const classifiedCount =
-      analyticsAnalyzedAt !== null ? periodCalls.length : 0;
-
-    const resolvedCount =
-      classifiedCount > 0
-        ? periodCalls.filter((c) => !isEscalation(c)).length
-        : 0;
-    const handedOffCount =
-      classifiedCount > 0 ? periodCalls.filter(isEscalation).length : 0;
-    const negativeCount =
-      classifiedCount > 0
-        ? periodCalls.filter((c) =>
-            /frustrat|terrible|bad|unhelpful|wrong|angry/i.test(
-              c.transcript || ''
-            )
-          ).length
-        : 0;
-
-    const topicCounts =
-      classifiedCount > 0
-        ? analyticsTopics
-            .map((topic) => {
-              const lower = topic.toLowerCase();
-              const count = periodCalls.filter((c) =>
-                (c.transcript || '').toLowerCase().includes(lower)
-              ).length;
-              return { topic, count };
-            })
-            .filter((item) => item.count > 0)
-            .sort((a, b) => b.count - a.count)
-        : [];
-
-    const faqGroups =
-      classifiedCount > 0
-        ? Array.from(
-            periodCalls.reduce((map, c) => {
-              const userLine = (c.transcript || '')
-                .split('\n')
-                .find((line) => /^(?:Visitor|User|Customer):/i.test(line.trim()));
-              const cleaned = userLine
-                ? userLine.replace(/^(?:Visitor|User|Customer):\s*/i, '').trim()
-                : '';
-              if (cleaned) {
-                map.set(cleaned, (map.get(cleaned) || 0) + 1);
-              }
-              return map;
-            }, new Map<string, number>())
-          )
-            .map(([question, count]) => ({ question, count }))
-            .sort((a, b) => b.count - a.count)
-            .slice(0, 5)
-        : [];
-
-    const unansweredQuestions = periodCalls
-      .filter(isUnanswered)
-      .map((c) => {
-        const userLine = (c.transcript || '')
-          .split('\n')
-          .find((line) => /^(?:Visitor|User|Customer):/i.test(line.trim()));
-        return {
-          id: c.id,
-          question: userLine
-            ? userLine.replace(/^(?:Visitor|User|Customer):\s*/i, '').trim()
-            : c.callerName || 'Visitor question',
-          timestamp: c.timestamp,
-        };
-      })
-      .slice(0, 8);
-
-    const maxMetricValue = Math.max(
-      1,
-      ...days.map((d) => d[analyticsChartMetric])
-    );
-
-    return {
-      days,
-      maxMetricValue,
-      totalConversations,
-      totalAiReplies,
-      totalVisitors,
-      totalLeads,
-      totalEscalations,
-      totalWidgetOpens,
-      convVsPrevPct,
-      leadsVsPrevPct,
-      classifiedCount,
-      resolvedPct:
-        classifiedCount > 0
-          ? Math.round((resolvedCount / classifiedCount) * 100)
-          : null,
-      handedOffPct:
-        classifiedCount > 0
-          ? Math.round((handedOffCount / classifiedCount) * 100)
-          : null,
-      negativePct:
-        classifiedCount > 0
-          ? Math.round((negativeCount / classifiedCount) * 100)
-          : null,
-      topicCounts,
-      faqGroups,
-      unansweredQuestions,
-    };
-  }, [
-    analyticsNowDayStart,
-    analyticsRange,
-    analyticsChartMetric,
-    agentCalls,
-    agentLeads,
-    analyticsAnalyzedAt,
-    analyticsTopics,
-  ]);
+  const analyticsData = useMemo(
+    () =>
+      computeAnalytics({
+        calls: agentCalls,
+        leads: agentLeads,
+        feedbackList: agentFeedbackList,
+        nowDayStart: analyticsNowDayStart,
+        range: analyticsRange,
+        metric: analyticsChartMetric,
+        customTopics: analyticsTopics,
+        topicMode: analyticsTopicMode,
+      }),
+    [
+      agentCalls,
+      agentLeads,
+      agentFeedbackList,
+      analyticsNowDayStart,
+      analyticsRange,
+      analyticsChartMetric,
+      analyticsTopics,
+      analyticsTopicMode,
+    ]
+  );
 
   const handleExportAnalyticsCsv = () => {
     const rows = [
@@ -6542,30 +6386,23 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                 })()}
 
                 {activeTab === 'analytics' && (
-                  <div className="space-y-8">
+                  <div className="space-y-6 sm:space-y-8">
                     {/* Header Row */}
-                    <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+                    <div className="flex flex-col justify-between gap-4 sm:gap-6 lg:flex-row lg:items-center">
                       <div>
                         <div className="inline-flex items-center gap-3">
-                          <h1 className="text-3xl font-bold text-gray-900">
+                          <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
                             Analytics
                           </h1>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3 self-start">
-                        <button
-                          type="button"
-                          onClick={handleExportAnalyticsCsv}
-                          className="bg-white text-sm font-semibold text-gray-600 shadow-xs rounded-lg border border-gray-200 px-3 py-1.5 hover:text-gray-900"
-                        >
-                          Export CSV
-                        </button>
-                        <div className="inline-flex bg-white shadow-xs rounded-lg border border-gray-200 p-0.5">
+                      <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+                        <div className="grid w-full grid-cols-3 rounded-lg border border-gray-200 bg-white p-0.5 shadow-xs sm:inline-flex sm:w-auto">
                           {(
                             [
-                              { days: 7, label: 'Last 7 days' },
-                              { days: 30, label: 'Last 30 days' },
-                              { days: 90, label: 'Last 90 days' },
+                              { days: 7 as const, label: 'Last 7 days', shortLabel: '7d' },
+                              { days: 30 as const, label: 'Last 30 days', shortLabel: '30d' },
+                              { days: 90 as const, label: 'Last 90 days', shortLabel: '90d' },
                             ] as const
                           ).map((opt) => {
                             const active = analyticsRange === opt.days;
@@ -6579,81 +6416,89 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 }}
                                 className={
                                   active
-                                    ? 'rounded-md px-3 py-1.5 text-sm font-semibold transition-colors duration-150 hover:text-gray-900 bg-gray-50 text-gray-900 shadow-xs ring-1 ring-inset ring-gray-200'
-                                    : 'rounded-md px-3 py-1.5 text-sm font-semibold text-gray-500 transition-colors duration-150 hover:text-gray-900'
+                                    ? 'whitespace-nowrap rounded-md bg-gray-50 px-2.5 py-1.5 text-center text-xs font-semibold text-gray-900 shadow-xs ring-1 ring-inset ring-gray-200 transition-colors duration-150 hover:text-gray-900 sm:px-3 sm:text-sm'
+                                    : 'whitespace-nowrap rounded-md px-2.5 py-1.5 text-center text-xs font-semibold text-gray-500 transition-colors duration-150 hover:text-gray-900 sm:px-3 sm:text-sm'
                                 }
                               >
-                                {opt.label}
+                                <span className="sm:hidden">{opt.shortLabel}</span>
+                                <span className="hidden sm:inline">{opt.label}</span>
                               </button>
                             );
                           })}
                         </div>
+                        <button
+                          type="button"
+                          onClick={handleExportAnalyticsCsv}
+                          className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-semibold text-gray-600 shadow-xs hover:text-gray-900 sm:w-auto"
+                        >
+                          Export CSV
+                        </button>
                       </div>
                     </div>
 
                     {/* 6 Metric Cards (no "New" badges) */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3">
-                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
-                        <p className="text-sm font-semibold text-gray-700">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
+                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                        <p className="text-xs font-semibold text-gray-700 sm:text-sm">
                           Conversations
                         </p>
-                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
-                          <p className="text-3xl font-bold text-gray-900">
+                        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                          <p className="text-2xl font-bold text-gray-900 tabular-nums sm:text-3xl">
                             {analyticsData.totalConversations}
                           </p>
                         </div>
                       </div>
-                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
-                        <p className="text-sm font-semibold text-gray-700">
+                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                        <p className="text-xs font-semibold text-gray-700 sm:text-sm">
                           AI replies
                         </p>
-                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
-                          <p className="text-3xl font-bold text-gray-900">
+                        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                          <p className="text-2xl font-bold text-gray-900 tabular-nums sm:text-3xl">
                             {analyticsData.totalAiReplies}
                           </p>
                         </div>
                       </div>
-                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
+                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
                         <p
-                          className="text-sm font-semibold text-gray-700"
+                          className="text-xs font-semibold text-gray-700 sm:text-sm"
                           title="Sum of each day's unique visitors. A returning visitor counts once per active day."
                         >
                           Visitors
                         </p>
-                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
-                          <p className="text-3xl font-bold text-gray-900">
+                        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                          <p className="text-2xl font-bold text-gray-900 tabular-nums sm:text-3xl">
                             {analyticsData.totalVisitors}
                           </p>
                         </div>
                       </div>
-                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
-                        <p className="text-sm font-semibold text-gray-700">
+                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                        <p className="text-xs font-semibold text-gray-700 sm:text-sm">
                           Leads
                         </p>
-                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
-                          <p className="text-3xl font-bold text-gray-900">
+                        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                          <p className="text-2xl font-bold text-gray-900 tabular-nums sm:text-3xl">
                             {analyticsData.totalLeads}
                           </p>
                         </div>
                       </div>
-                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
-                        <p className="text-sm font-semibold text-gray-700">
+                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                        <p className="text-xs font-semibold text-gray-700 sm:text-sm">
                           Escalations
                         </p>
-                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
-                          <p className="text-3xl font-bold text-gray-900">
+                        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                          <p className="text-2xl font-bold text-gray-900 tabular-nums sm:text-3xl">
                             {analyticsData.totalEscalations}
                           </p>
                         </div>
                       </div>
-                      <div className="bg-white shadow-sm rounded-xl border border-gray-200 p-6">
-                        <p className="text-sm font-semibold text-gray-700">
+                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                        <p className="text-xs font-semibold text-gray-700 sm:text-sm">
                           Positive feedback
                         </p>
-                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-2">
+                        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                           {feedbackStats.totalRated > 0 ? (
-                            <div className="flex items-baseline gap-2.5">
-                              <p className="text-3xl font-bold text-gray-900 tabular-nums">
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              <p className="text-2xl font-bold text-gray-900 tabular-nums sm:text-3xl">
                                 {feedbackStats.positivePct}%
                               </p>
                               <span className="text-xs font-medium text-gray-500 tabular-nums">
@@ -6671,39 +6516,43 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
                     {/* Daily Chart Card */}
                     {(() => {
-                      const metricOptions = [
+                      const metricOptions: {
+                        key: AnalyticsMetricKey;
+                        label: string;
+                        heading: string;
+                      }[] = [
                         {
-                          key: 'widgetOpens' as const,
+                          key: 'widgetOpens',
                           label: 'Widget opens',
                           heading: 'Daily widget opens',
                         },
                         {
-                          key: 'conversations' as const,
+                          key: 'conversations',
                           label: 'Conversations',
                           heading: 'Daily conversations',
                         },
                         {
-                          key: 'aiReplies' as const,
+                          key: 'aiReplies',
                           label: 'AI replies',
                           heading: 'Daily AI replies',
                         },
                         {
-                          key: 'visitors' as const,
+                          key: 'visitors',
                           label: 'Visitors',
                           heading: 'Daily visitors',
                         },
                         {
-                          key: 'leads' as const,
+                          key: 'leads',
                           label: 'Leads',
                           heading: 'Daily leads',
                         },
                         {
-                          key: 'escalations' as const,
+                          key: 'escalations',
                           label: 'Escalations',
                           heading: 'Daily escalations',
                         },
                         {
-                          key: 'unanswered' as const,
+                          key: 'unanswered',
                           label: 'Unanswered',
                           heading: 'Daily unanswered',
                         },
@@ -6712,20 +6561,26 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         metricOptions.find(
                           (m) => m.key === analyticsChartMetric
                         ) || metricOptions[1];
-                      const labelStep =
+                      const desktopLabelStep =
                         analyticsRange === 7
                           ? 1
                           : analyticsRange === 30
                             ? 3
                             : 10;
+                      const mobileLabelStep =
+                        analyticsRange === 7
+                          ? 2
+                          : analyticsRange === 30
+                            ? 7
+                            : 22;
 
                       return (
-                        <div className="bg-white shadow-sm rounded-xl border border-gray-200">
-                          <div className="flex flex-col gap-4 border-b border-gray-200 p-6 sm:flex-row sm:items-center sm:justify-between">
-                            <h2 className="text-lg font-semibold text-gray-900">
+                        <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+                          <div className="flex flex-col gap-3 border-b border-gray-200 p-4 sm:gap-4 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+                            <h2 className="text-base font-semibold text-gray-900 sm:text-lg">
                               {activeOption.heading}
                             </h2>
-                            <div className="flex flex-wrap gap-1">
+                            <div className="-mx-1 flex gap-1 overflow-x-auto pb-0.5 sm:mx-0 sm:flex-wrap sm:pb-0">
                               {metricOptions.map((opt) => {
                                 const isActive =
                                   analyticsChartMetric === opt.key;
@@ -6733,13 +6588,14 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   <button
                                     key={opt.key}
                                     type="button"
-                                    onClick={() =>
-                                      setAnalyticsChartMetric(opt.key)
-                                    }
+                                    onClick={() => {
+                                      setAnalyticsChartMetric(opt.key);
+                                      setHoveredAnalyticsBarIdx(null);
+                                    }}
                                     className={
                                       isActive
-                                        ? 'rounded-md px-2.5 py-1 text-sm font-medium transition-colors duration-150 hover:text-gray-900 bg-blue-50 text-blue-700'
-                                        : 'rounded-md px-2.5 py-1 text-sm font-medium text-gray-500 transition-colors duration-150 hover:text-gray-900'
+                                        ? 'shrink-0 whitespace-nowrap rounded-md bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 transition-colors duration-150 hover:text-gray-900 sm:text-sm'
+                                        : 'shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium text-gray-500 transition-colors duration-150 hover:text-gray-900 sm:text-sm'
                                     }
                                   >
                                     {opt.label}
@@ -6749,16 +6605,16 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                             </div>
                           </div>
 
-                          <div className="relative p-6 pt-4">
+                          <div className="relative p-4 pt-3 sm:p-6 sm:pt-4">
                             <div
-                              className="relative flex h-[320px] flex-col pt-6"
+                              className="relative flex h-[260px] flex-col pt-6 sm:h-[320px]"
                               onMouseLeave={() =>
                                 setHoveredAnalyticsBarIdx(null)
                               }
                             >
-                              <div className="flex min-h-0 flex-1 gap-3">
+                              <div className="flex min-h-0 flex-1 gap-2 sm:gap-3">
                                 {/* Y-Axis */}
-                                <div className="flex w-7 shrink-0 flex-col justify-between pb-6 text-right text-xs text-[#667085] tabular-nums">
+                                <div className="flex w-7 shrink-0 flex-col justify-between pb-6 text-right text-[11px] text-[#667085] tabular-nums sm:text-xs">
                                   <span>{analyticsData.maxMetricValue}</span>
                                   <span>0</span>
                                 </div>
@@ -6767,7 +6623,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 <div className="relative flex min-w-0 flex-1 flex-col">
                                   <div className="relative flex flex-1 items-end border-t border-b border-[#f2f4f7]">
                                     <div
-                                      className="grid h-full w-full items-end gap-1 px-1"
+                                      className="grid h-full w-full items-end gap-[2px] px-0.5 sm:gap-1 sm:px-1"
                                       style={{
                                         gridTemplateColumns: `repeat(${analyticsData.days.length}, minmax(0, 1fr))`,
                                       }}
@@ -6785,16 +6641,33 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                         );
                                         const isHovered =
                                           hoveredAnalyticsBarIdx === idx;
+                                        const tooltipPosClass =
+                                          idx < 3
+                                            ? 'left-0'
+                                            : idx >
+                                                analyticsData.days.length - 4
+                                              ? 'right-0'
+                                              : 'left-1/2 -translate-x-1/2';
                                         return (
-                                          <div
+                                          <button
                                             key={day.dayStart}
+                                            type="button"
                                             onMouseEnter={() =>
                                               setHoveredAnalyticsBarIdx(idx)
                                             }
-                                            className="relative flex h-full items-end justify-center group"
+                                            onClick={() =>
+                                              setHoveredAnalyticsBarIdx(
+                                                (prev) =>
+                                                  prev === idx ? null : idx
+                                              )
+                                            }
+                                            aria-label={`${day.fullDate}: ${val} ${activeOption.label}`}
+                                            className="group relative flex h-full w-full cursor-pointer items-end justify-center focus:outline-none"
                                           >
                                             {isHovered && (
-                                              <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs shadow-md">
+                                              <div
+                                                className={`pointer-events-none absolute bottom-full z-20 mb-2 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-left text-xs shadow-md ${tooltipPosClass}`}
+                                              >
                                                 <p className="font-semibold text-gray-900">
                                                   {day.fullDate}
                                                 </p>
@@ -6823,7 +6696,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                                   val > 0 ? `${pct}%` : '0%',
                                               }}
                                             />
-                                          </div>
+                                          </button>
                                         );
                                       })}
                                     </div>
@@ -6831,7 +6704,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
                                   {/* X-Axis */}
                                   <div
-                                    className="grid h-6 items-center gap-1 px-1 pt-1.5 text-center text-xs text-[#667085]"
+                                    className="grid h-6 items-center gap-[2px] px-0.5 pt-1.5 text-center text-[10px] text-[#667085] sm:gap-1 sm:px-1 sm:text-xs"
                                     style={{
                                       gridTemplateColumns: `repeat(${analyticsData.days.length}, minmax(0, 1fr))`,
                                     }}
@@ -6839,10 +6712,19 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                     {analyticsData.days.map((day, idx) => (
                                       <span
                                         key={day.dayStart}
-                                        className="truncate"
+                                        className="overflow-visible whitespace-nowrap"
                                         title={day.label}
                                       >
-                                        {idx % labelStep === 0 ? day.label : ''}
+                                        {idx % mobileLabelStep === 0 ? (
+                                          <span className="sm:hidden">
+                                            {day.label}
+                                          </span>
+                                        ) : null}
+                                        {idx % desktopLabelStep === 0 ? (
+                                          <span className="hidden sm:inline">
+                                            {day.label}
+                                          </span>
+                                        ) : null}
                                       </span>
                                     ))}
                                   </div>
@@ -6857,32 +6739,32 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     {/* Middle 2-Column Grid */}
                     <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-2">
                       {/* Top Topics */}
-                      <div className="bg-white shadow-sm rounded-xl border border-gray-200">
-                        <div className="border-b border-gray-200 p-6">
-                          <h2 className="text-lg font-semibold text-gray-900">
+                      <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+                        <div className="border-b border-gray-200 p-4 sm:p-6">
+                          <h2 className="text-base font-semibold text-gray-900 sm:text-lg">
                             Top topics
                           </h2>
-                          <p className="text-sm text-gray-500 mt-1">
+                          <p className="mt-1 text-sm text-gray-500">
                             What visitors asked about in this period.
                           </p>
                         </div>
 
                         {analyticsData.topicCounts.length === 0 ? (
-                          <p className="text-sm font-medium text-gray-400 p-6">
-                            No classified conversations in this period yet.
-                            Topics appear shortly after conversations end.
+                          <p className="p-4 text-sm font-medium text-gray-400 sm:p-6">
+                            No conversations in this period yet. Topics appear
+                            automatically as visitors chat with your agent.
                           </p>
                         ) : (
-                          <div className="divide-y divide-gray-100 p-6 space-y-3">
+                          <div className="divide-y divide-gray-100 p-4 sm:p-6">
                             {analyticsData.topicCounts.map((item) => (
                               <div
                                 key={item.topic}
-                                className="flex items-center justify-between pt-2 first:pt-0 text-sm"
+                                className="flex items-center justify-between gap-3 py-2.5 text-sm first:pt-0 last:pb-0"
                               >
                                 <span className="font-medium text-gray-900">
                                   {item.topic}
                                 </span>
-                                <span className="text-gray-500 tabular-nums">
+                                <span className="shrink-0 text-gray-500 tabular-nums">
                                   {item.count}
                                 </span>
                               </div>
@@ -6890,13 +6772,13 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                           </div>
                         )}
 
-                        <div className="border-t border-gray-200 p-6">
+                        <div className="border-t border-gray-200 p-4 sm:p-6">
                           <div className="space-y-4">
                             <div>
                               <h3 className="text-sm font-semibold text-gray-900">
                                 Topic list
                               </h3>
-                              <p className="max-w-2xl text-sm text-gray-500 mt-1">
+                              <p className="mt-1 max-w-2xl text-sm text-gray-500">
                                 Name the categories that matter to your
                                 business. New conversations are filed against
                                 this list as they are classified.
@@ -6932,7 +6814,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               </div>
                             )}
 
-                            <div className="flex flex-wrap items-center gap-3">
+                            <div className="flex items-center gap-2.5 sm:gap-3">
                               <input
                                 type="text"
                                 placeholder="Add a topic, e.g. billing"
@@ -6961,7 +6843,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   setAnalyticsTopicInput('');
                                   setAnalyticsTopicsDirty(true);
                                 }}
-                                className="w-56 text-sm shadow-xs rounded-lg border border-gray-200 px-3 py-1.5 focus:outline-none focus:border-blue-600"
+                                className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm shadow-xs focus:border-blue-600 focus:outline-none sm:w-56 sm:flex-none"
                               />
                               <button
                                 type="button"
@@ -6984,7 +6866,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   setAnalyticsTopicInput('');
                                   setAnalyticsTopicsDirty(true);
                                 }}
-                                className="bg-blue-600 text-sm font-semibold text-white rounded-lg px-3 py-1.5 hover:bg-blue-700"
+                                className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700"
                               >
                                 Add
                               </button>
@@ -7055,9 +6937,9 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setAnalyticsAnalyzedAt(
-                                      analyticsNowDayStart + 1
-                                    );
+                                    const now = Date.now();
+                                    setAnalyticsNowDayStart(startOfLocalDay(now));
+                                    setAnalyticsAnalyzedAt(now);
                                     setAnalyticsTopicsDirty(false);
                                     pushToast({
                                       title:
@@ -7075,9 +6957,11 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   Re-analyze conversations
                                 </button>
                                 <p className="text-sm text-gray-500">
-                                  {analyticsTopicsDirty || !analyticsAnalyzedAt
-                                    ? 'Topic list changed - re-analyze to re-file past conversations under it.'
-                                    : 'Past conversations are up to date with your topic settings.'}
+                                  {analyticsTopicsDirty
+                                    ? 'Topic settings saved — click Re-analyze to refresh timestamp.'
+                                    : analyticsAnalyzedAt
+                                      ? `Last analyzed ${new Date(analyticsAnalyzedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}.`
+                                      : 'Conversations are classified automatically from live chat history.'}
                                 </p>
                               </div>
                             </div>
@@ -7087,65 +6971,63 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
                       {/* Right Stack: Conversation Outcomes + Engagement Funnel */}
                       <div className="flex flex-col gap-4 sm:gap-6">
-                        <div className="bg-white shadow-sm rounded-xl border border-gray-200">
-                          <div className="border-b border-gray-200 p-6">
-                            <h2 className="text-lg font-semibold text-gray-900">
+                        <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+                          <div className="border-b border-gray-200 p-4 sm:p-6">
+                            <h2 className="text-base font-semibold text-gray-900 sm:text-lg">
                               Conversation outcomes
                             </h2>
-                            <p className="text-sm text-gray-500 mt-1">
+                            <p className="mt-1 text-sm text-gray-500">
                               Share of classified conversations in this period.
                             </p>
                           </div>
-                          <dl className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-3">
+                          <dl className="grid grid-cols-3 gap-3 p-4 sm:gap-4 sm:p-6">
                             <div>
-                              <dt className="text-sm font-semibold text-gray-700">
+                              <dt className="text-xs font-semibold text-gray-700 sm:text-sm">
                                 Resolved by AI
                               </dt>
-                              <dd className="text-3xl font-bold text-gray-900 mt-2">
+                              <dd className="mt-1.5 text-2xl font-bold text-gray-900 tabular-nums sm:mt-2 sm:text-3xl">
                                 {analyticsData.resolvedPct !== null
                                   ? `${analyticsData.resolvedPct}%`
                                   : '—'}
                               </dd>
                             </div>
                             <div>
-                              <dt className="text-sm font-semibold text-gray-700">
+                              <dt className="text-xs font-semibold text-gray-700 sm:text-sm">
                                 Handed off
                               </dt>
-                              <dd className="text-3xl font-bold text-gray-900 mt-2">
+                              <dd className="mt-1.5 text-2xl font-bold text-gray-900 tabular-nums sm:mt-2 sm:text-3xl">
                                 {analyticsData.handedOffPct !== null
                                   ? `${analyticsData.handedOffPct}%`
                                   : '—'}
                               </dd>
                             </div>
                             <div>
-                              <dt className="text-sm font-semibold text-gray-700">
+                              <dt className="text-xs font-semibold text-gray-700 sm:text-sm">
                                 Negative sentiment
                               </dt>
-                              <dd className="text-3xl font-bold text-gray-900 mt-2">
+                              <dd className="mt-1.5 text-2xl font-bold text-gray-900 tabular-nums sm:mt-2 sm:text-3xl">
                                 {analyticsData.negativePct !== null
                                   ? `${analyticsData.negativePct}%`
                                   : '—'}
                               </dd>
                             </div>
                           </dl>
-                          <p className="text-xs text-gray-400 border-t border-gray-100 px-6 py-3">
-                            Based on {analyticsData.classifiedCount} classified
-                            conversations. Conversations are classified about 30
-                            minutes after they go quiet.
+                          <p className="border-t border-gray-100 px-4 py-3 text-xs text-gray-400 sm:px-6">
+                            Based on {analyticsData.classifiedCount} conversations in this period.
                           </p>
                         </div>
 
-                        <div className="bg-white shadow-sm rounded-xl border border-gray-200">
-                          <div className="border-b border-gray-200 p-6">
-                            <h2 className="text-lg font-semibold text-gray-900">
+                        <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+                          <div className="border-b border-gray-200 p-4 sm:p-6">
+                            <h2 className="text-base font-semibold text-gray-900 sm:text-lg">
                               Engagement funnel
                             </h2>
-                            <p className="text-sm text-gray-500 mt-1">
-                              From opening the widget to starting a conversation
-                              to leaving contact details.
+                            <p className="mt-1 text-sm text-gray-500">
+                              From active widget sessions to conversations and
+                              captured leads.
                             </p>
                           </div>
-                          <ol className="space-y-4 p-6">
+                          <ol className="space-y-4 p-4 sm:p-6">
                             <li>
                               <div className="flex items-baseline justify-between gap-4">
                                 <p className="text-sm font-semibold text-gray-700">
@@ -7236,40 +7118,40 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               </div>
                             </li>
                           </ol>
-                          <p className="text-xs text-gray-400 border-t border-gray-100 px-6 py-3">
-                            Widget opens count visits where the widget was
-                            opened (reopening in the same visit counts once);
-                            conversations require at least one message.
+                          <p className="border-t border-gray-100 px-4 py-3 text-xs text-gray-400 sm:px-6">
+                            Active sessions count unique widget sessions with
+                            activity; conversations require at least one
+                            message.
                           </p>
                         </div>
                       </div>
 
                       {/* Frequently Asked Questions */}
                       <div className="xl:col-span-2">
-                        <div className="bg-white shadow-sm rounded-xl border border-gray-200">
-                          <div className="border-b border-gray-200 p-6">
-                            <h2 className="text-lg font-semibold text-gray-900">
+                        <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+                          <div className="border-b border-gray-200 p-4 sm:p-6">
+                            <h2 className="text-base font-semibold text-gray-900 sm:text-lg">
                               Frequently asked questions
                             </h2>
-                            <p className="text-sm text-gray-500 mt-1">
+                            <p className="mt-1 text-sm text-gray-500">
                               The exact questions visitors keep asking, grouped
                               by meaning and ranked by how often they came up in
                               this period.
                             </p>
                           </div>
                           {analyticsData.faqGroups.length === 0 ? (
-                            <p className="text-sm font-medium text-gray-400 p-6">
+                            <p className="p-4 text-sm font-medium text-gray-400 sm:p-6">
                               No question groups in this period yet. They appear
-                              as conversations are classified.
+                              automatically as visitors send messages.
                             </p>
                           ) : (
-                            <ul className="divide-y divide-gray-100 p-6">
+                            <ul className="divide-y divide-gray-100 p-4 sm:p-6">
                               {analyticsData.faqGroups.map((faq) => (
                                 <li
                                   key={faq.question}
-                                  className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0 text-sm"
+                                  className="flex items-start justify-between gap-4 py-3 text-sm first:pt-0 last:pb-0"
                                 >
-                                  <span className="text-gray-900">
+                                  <span className="min-w-0 break-words text-gray-900">
                                     {faq.question}
                                   </span>
                                   <span className="shrink-0 font-medium text-gray-500 tabular-nums">
@@ -7284,29 +7166,29 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     </div>
 
                     {/* Unanswered Questions */}
-                    <div className="bg-white shadow-sm rounded-xl border border-gray-200">
-                      <div className="border-b border-gray-200 p-6">
-                        <h2 className="text-lg font-semibold text-gray-900">
+                    <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+                      <div className="border-b border-gray-200 p-4 sm:p-6">
+                        <h2 className="text-base font-semibold text-gray-900 sm:text-lg">
                           Unanswered questions
                         </h2>
-                        <p className="text-sm text-gray-500 mt-1">
+                        <p className="mt-1 text-sm text-gray-500">
                           Questions your chatbot could not answer from its
                           knowledge base. Add answers to close the gaps.
                         </p>
                       </div>
                       {analyticsData.unansweredQuestions.length === 0 ? (
-                        <p className="text-sm font-medium text-gray-400 p-6">
+                        <p className="p-4 text-sm font-medium text-gray-400 sm:p-6">
                           No unanswered questions here. Your knowledge base is
                           keeping up.
                         </p>
                       ) : (
-                        <ul className="divide-y divide-gray-100 p-6">
+                        <ul className="divide-y divide-gray-100 p-4 sm:p-6">
                           {analyticsData.unansweredQuestions.map((item) => (
                             <li
                               key={item.id}
-                              className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0 text-sm"
+                              className="flex items-start justify-between gap-4 py-3 text-sm first:pt-0 last:pb-0"
                             >
-                              <span className="text-gray-900">
+                              <span className="min-w-0 break-words text-gray-900">
                                 {item.question}
                               </span>
                               <span className="shrink-0 text-xs text-gray-400">

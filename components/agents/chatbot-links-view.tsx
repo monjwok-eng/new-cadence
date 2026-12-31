@@ -1389,14 +1389,14 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
       {/* Add Links Modal */}
       {addModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex min-h-full items-end justify-center overflow-y-auto bg-gray-950/40 p-4 text-center sm:items-center sm:p-0"
+          className="fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-gray-950/40 p-3 text-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-links-modal-title"
         >
           {addMethod === null ? (
-            <div className="relative overflow-hidden bg-white shadow-xl transition-all rounded-2xl text-left sm:w-full sm:max-w-3xl sm:my-8">
-              <div className="flex items-start gap-6 px-6 py-5">
+            <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl bg-white text-left shadow-xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:max-w-3xl">
+              <div className="flex shrink-0 items-start gap-4 px-4 py-4 sm:gap-6 sm:px-6 sm:py-5">
                 <div className="min-w-0 flex-1">
                   <h3
                     className="text-base font-medium text-gray-950 sm:text-lg"
@@ -1453,7 +1453,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                 <button
                   type="button"
                   onClick={closeAddModal}
-                  className="text-gray-600 transition-all duration-150 -mx-1.5 -my-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-950"
+                  className="shrink-0 text-gray-600 transition-all duration-150 -mx-1.5 -my-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-950"
                 >
                   <span className="sr-only">Close Modal</span>
                   <svg
@@ -1474,13 +1474,13 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                 </button>
               </div>
 
-              <div className="space-y-6 border-y border-gray-200 p-6">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto border-t border-gray-200 p-4 sm:space-y-6 sm:border-y sm:p-6">
                 <p className="text-sm font-medium text-gray-950">
                   Choose a type to add links:
                 </p>
-                <div className="grid grid-cols-1 gap-4 text-center sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 text-center sm:gap-4 lg:grid-cols-3">
                   {/* Multiple Links */}
-                  <div className="relative bg-white shadow-xs transition-all duration-200 rounded-xl border border-gray-200 p-4 hover:border-blue-500">
+                  <div className="relative rounded-xl border border-gray-200 bg-white p-3 shadow-xs transition-all duration-200 hover:border-blue-500 sm:p-4">
                     <svg
                       aria-hidden="true"
                       className="size-6 text-blue-500 mx-auto"
@@ -1502,7 +1502,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                         d="M10.833 3h-5.5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5.5"
                       />
                     </svg>
-                    <p className="text-sm font-medium text-gray-950 mt-3">
+                    <p className="mt-2.5 text-sm font-medium text-gray-950 sm:mt-3">
                       Multiple Links
                       <button
                         type="button"
@@ -1515,13 +1515,13 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                         <span className="absolute inset-0" aria-hidden="true" />
                       </button>
                     </p>
-                    <p className="text-sm font-normal text-gray-600 mt-1">
+                    <p className="mt-1 text-xs font-normal leading-snug text-gray-600 sm:text-sm">
                       Import content from multiple links at once
                     </p>
                   </div>
 
                   {/* Sitemap */}
-                  <div className="relative bg-white shadow-xs transition-all duration-200 rounded-xl border border-gray-200 p-4 hover:border-blue-500">
+                  <div className="relative rounded-xl border border-gray-200 bg-white p-3 shadow-xs transition-all duration-200 hover:border-blue-500 sm:p-4">
                     <svg
                       aria-hidden="true"
                       className="size-6 text-blue-500 mx-auto"
@@ -1536,7 +1536,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                         d="M15 7V3a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1ZM8 21v-4a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1ZM22 21v-4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1ZM12 8v1m0 0c0 .932 0 1.398.178 1.765.236.49.69.88 1.262 1.083.43.152.973.152 2.06.152H17a2 2 0 0 1 2 2v2m-7-7c0 .932 0 1.398-.178 1.765-.236.49-.69.88-1.262 1.083C10.13 12 9.587 12 8.5 12H7a2 2 0 0 0-2 2v2"
                       />
                     </svg>
-                    <p className="text-sm font-medium text-gray-950 mt-3">
+                    <p className="mt-2.5 text-sm font-medium text-gray-950 sm:mt-3">
                       Sitemap
                       <button
                         type="button"
@@ -1549,13 +1549,13 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                         <span className="absolute inset-0" aria-hidden="true" />
                       </button>
                     </p>
-                    <p className="text-sm font-normal text-gray-600 mt-1">
+                    <p className="mt-1 text-xs font-normal leading-snug text-gray-600 sm:text-sm">
                       Import content from the URLs mentioned in your sitemap
                     </p>
                   </div>
 
                   {/* Scrape Website */}
-                  <div className="relative bg-white shadow-xs transition-all duration-200 rounded-xl border border-gray-200 p-4 hover:border-blue-500">
+                  <div className="relative rounded-xl border border-gray-200 bg-white p-3 shadow-xs transition-all duration-200 hover:border-blue-500 sm:p-4">
                     <svg
                       aria-hidden="true"
                       className="size-6 text-blue-500 mx-auto"
@@ -1571,7 +1571,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                         d="m20.067 19.4 2.6 2.6m-1.3-7.15a5.85 5.85 0 1 0-11.7 0 5.85 5.85 0 0 0 11.7 0ZM2.667 6.5v-3a1.5 1.5 0 0 1 1.5-1.5h3m-1 20h-2a1.5 1.5 0 0 1-1.5-1.5v-3m20-11v-3a1.5 1.5 0 0 0-1.5-1.5h-3m-15.5 8.5v3M14.167 2h-3"
                       />
                     </svg>
-                    <p className="text-sm font-medium text-gray-950 mt-3">
+                    <p className="mt-2.5 text-sm font-medium text-gray-950 sm:mt-3">
                       Scrape Website
                       <button
                         type="button"
@@ -1584,13 +1584,13 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                         <span className="absolute inset-0" aria-hidden="true" />
                       </button>
                     </p>
-                    <p className="text-sm font-normal text-gray-600 mt-1">
+                    <p className="mt-1 text-xs font-normal leading-snug text-gray-600 sm:text-sm">
                       Recursively extract content from an entire website
                     </p>
                   </div>
 
                   {/* YouTube */}
-                  <div className="relative bg-white shadow-xs transition-all duration-200 rounded-xl border border-gray-200 p-4 hover:border-blue-500">
+                  <div className="relative rounded-xl border border-gray-200 bg-white p-3 shadow-xs transition-all duration-200 hover:border-blue-500 sm:p-4">
                     <svg
                       aria-hidden="true"
                       className="size-6 text-blue-500 mx-auto"
@@ -1600,7 +1600,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                     >
                       <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
                     </svg>
-                    <p className="text-sm font-medium text-gray-950 mt-3">
+                    <p className="mt-2.5 text-sm font-medium text-gray-950 sm:mt-3">
                       YouTube
                       <button
                         type="button"
@@ -1613,7 +1613,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                         <span className="absolute inset-0" aria-hidden="true" />
                       </button>
                     </p>
-                    <p className="text-sm font-normal text-gray-600 mt-1">
+                    <p className="mt-1 text-xs font-normal leading-snug text-gray-600 sm:text-sm">
                       Import content from YouTube videos, playlists, or channels
                     </p>
                   </div>
@@ -1623,10 +1623,10 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
           ) : (
             <form
               onSubmit={handleAddLinksSubmit}
-              className="relative overflow-hidden bg-white shadow-xl transition-all rounded-2xl text-left sm:w-full sm:max-w-3xl sm:my-8"
+              className="relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl bg-white text-left shadow-xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:max-w-3xl"
             >
               {/* Form Header */}
-              <div className="flex items-start gap-6 px-6 py-5">
+              <div className="flex shrink-0 items-start gap-4 px-4 py-4 sm:gap-6 sm:px-6 sm:py-5">
                 <div className="min-w-0 flex-1">
                   <button
                     type="button"
@@ -1739,7 +1739,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
 
               {/* Scrollable Form Body */}
               {addMethod === 'youtube' ? (
-                <div className="h-[50vh] overflow-y-auto space-y-6 border-y border-gray-200 p-6">
+                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto border-y border-gray-200 p-4 sm:space-y-6 sm:p-6">
                   <div className="sm:col-span-2">
                     <div className="flex justify-between">
                       <label
@@ -1812,7 +1812,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                   )}
                 </div>
               ) : (
-                <div className="h-[50vh] overflow-y-auto space-y-6 border-y border-gray-200 p-6">
+                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto border-y border-gray-200 p-4 sm:space-y-6 sm:p-6">
                   {/* Primary URL(s) Input */}
                   {addMethod === 'bulk-links' ? (
                     <div className="sm:col-span-2">
@@ -2270,13 +2270,13 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
               )}
 
               {/* Form Footer */}
-              <div className="flex items-center justify-between gap-6 bg-gray-50 px-6 py-5">
+              <div className="flex shrink-0 items-center justify-between gap-4 bg-gray-50 px-4 py-4 sm:gap-6 sm:px-6 sm:py-5">
                 <div></div>
                 <div className="flex items-center justify-end gap-3">
                   <button
                     type="submit"
                     disabled={submittingAdd}
-                    className="relative inline-flex items-center justify-center gap-2 bg-blue-500 text-base font-medium text-white shadow-sm transition-all duration-200 rounded-lg px-3 py-2 hover:bg-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+                    className="relative inline-flex items-center justify-center gap-2 rounded-lg bg-blue-500 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {submittingAdd && <Loader2 className="h-4 w-4 animate-spin" />}
                     {submittingAdd ? 'Adding...' : 'Add Links'}
@@ -2291,12 +2291,12 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
       {/* See Content Modal */}
       {viewContentItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-gray-950/40 p-4"
+          className="fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-gray-950/40 p-3 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="relative overflow-hidden bg-white shadow-xl transition-all rounded-2xl text-left sm:w-full sm:max-w-2xl sm:my-8">
-            <div className="flex items-start justify-between border-b border-gray-200 px-6 py-5">
+          <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl bg-white text-left shadow-xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:max-w-2xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-gray-200 px-4 py-4 sm:px-6 sm:py-5">
               <div className="min-w-0 flex-1">
                 <h3 className="text-base font-semibold text-gray-950 sm:text-lg">
                   Content Preview
@@ -2304,7 +2304,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                 <p className="mt-1 break-all text-xs text-gray-500 font-mono">
                   {viewContentItem.sourceUrl || viewContentItem.sourceName}
                 </p>
-                <div className="mt-2 flex items-center gap-2 text-xs text-gray-600">
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-600">
                   <span className="font-medium bg-gray-100 px-2 py-0.5 rounded text-gray-700">
                     {classifySourceCategory(viewContentItem)}
                   </span>
@@ -2317,19 +2317,19 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
               <button
                 type="button"
                 onClick={() => setViewContentItem(null)}
-                className="text-gray-500 hover:text-gray-800 p-1.5 rounded-lg hover:bg-gray-100"
+                className="shrink-0 text-gray-500 hover:text-gray-800 p-1.5 rounded-lg hover:bg-gray-100"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="max-h-[60vh] overflow-y-auto p-6 bg-gray-50">
-              <div className="rounded-xl border border-gray-200 bg-white p-4 font-mono text-xs leading-relaxed text-gray-800 whitespace-pre-wrap">
+            <div className="min-h-0 flex-1 overflow-y-auto bg-gray-50 p-4 sm:p-6">
+              <div className="rounded-xl border border-gray-200 bg-white p-4 font-mono text-xs leading-relaxed text-gray-800 whitespace-pre-wrap break-words">
                 {viewContentItem.content || 'No extracted content available for this source.'}
               </div>
             </div>
 
-            <div className="flex items-center justify-between border-t border-gray-200 bg-white px-6 py-4">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-4 sm:px-6">
               <button
                 type="button"
                 onClick={() => {
@@ -2361,12 +2361,12 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
       {/* Update Config Modal */}
       {editConfigItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-gray-950/40 p-4"
+          className="fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-gray-950/40 p-3 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="relative overflow-hidden bg-white shadow-xl transition-all rounded-2xl text-left sm:w-full sm:max-w-xl sm:my-8">
-            <div className="flex items-start justify-between border-b border-gray-200 px-6 py-5">
+          <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl bg-white text-left shadow-xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:max-w-xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-gray-200 px-4 py-4 sm:px-6 sm:py-5">
               <div>
                 <h3 className="text-base font-semibold text-gray-950 sm:text-lg">
                   Update Link Configuration
@@ -2384,7 +2384,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
               </button>
             </div>
 
-            <div className="space-y-4 p-6">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
               <div>
                 <label className="block text-sm font-medium text-gray-900">
                   Source Title / Name
@@ -2429,7 +2429,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
+            <div className="flex shrink-0 items-center justify-end gap-3 border-t border-gray-200 bg-gray-50 px-4 py-4 sm:px-6">
               <button
                 type="button"
                 onClick={() => setEditConfigItem(null)}

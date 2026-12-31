@@ -828,15 +828,15 @@ export function AddFilesModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex min-h-full items-end justify-center overflow-y-auto bg-gray-950/40 p-4 text-center sm:items-center"
+      className="fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-gray-950/40 p-3 text-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-files-modal-title"
     >
       {/* Picker Modal */}
       {addFileSource === null && (
-        <div className="relative overflow-hidden bg-white shadow-xl transition-all rounded-2xl text-left sm:w-full sm:max-w-3xl sm:my-8">
-          <div className="flex items-start gap-6 px-6 py-5">
+        <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl bg-white text-left shadow-xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:max-w-3xl">
+          <div className="flex shrink-0 items-start gap-4 px-4 py-4 sm:gap-6 sm:px-6 sm:py-5">
             <div className="min-w-0 flex-1">
               <h3 className="text-base font-medium text-gray-950 sm:text-lg" id="add-files-modal-title">
                 Add Files
@@ -860,23 +860,23 @@ export function AddFilesModal({
             <button
               type="button"
               onClick={handleClose}
-              className="text-gray-600 transition-all duration-150 -mx-1.5 -my-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-950"
+              className="shrink-0 text-gray-600 transition-all duration-150 -mx-1.5 -my-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-950"
             >
               <span className="sr-only">Close Modal</span>
               <X aria-hidden="true" className="size-5" />
             </button>
           </div>
 
-          <div className="space-y-6 border-y border-gray-200 p-6">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto border-t border-gray-200 p-4 sm:space-y-6 sm:border-y sm:p-6">
             <p className="text-sm font-medium text-gray-950">Choose a type to add files:</p>
-            <div className="grid grid-cols-1 gap-4 text-center sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 text-center sm:gap-4 lg:grid-cols-3">
               {SOURCE_OPTIONS.map((opt) => (
                 <div
                   key={opt.id}
-                  className="relative bg-white shadow-xs transition-all duration-200 rounded-xl border border-gray-200 p-4 hover:border-blue-500"
+                  className="relative rounded-xl border border-gray-200 bg-white p-3 shadow-xs transition-all duration-200 hover:border-blue-500 sm:p-4"
                 >
                   {renderProviderLogo(opt.id)}
-                  <p className="text-sm font-medium text-gray-950 mt-3">
+                  <p className="mt-2.5 text-sm font-medium text-gray-950 sm:mt-3">
                     {opt.title}
                     <button
                       type="button"
@@ -891,7 +891,9 @@ export function AddFilesModal({
                       <span className="absolute inset-0" aria-hidden="true" />
                     </button>
                   </p>
-                  <p className="text-sm font-normal text-gray-600 mt-1">{opt.desc}</p>
+                  <p className="mt-1 text-xs font-normal leading-snug text-gray-600 sm:text-sm">
+                    {opt.desc}
+                  </p>
                 </div>
               ))}
             </div>
@@ -903,9 +905,9 @@ export function AddFilesModal({
       {addFileSource === 'local-files' && (
         <form
           onSubmit={handleUploadLocalFiles}
-          className="relative overflow-hidden bg-white shadow-xl transition-all rounded-2xl text-left sm:w-full sm:max-w-3xl sm:my-8"
+          className="relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl bg-white text-left shadow-xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:max-w-3xl"
         >
-          <div className="flex items-start gap-6 px-6 py-5">
+          <div className="flex shrink-0 items-start gap-4 px-4 py-4 sm:gap-6 sm:px-6 sm:py-5">
             <div className="min-w-0 flex-1">
               <button
                 type="button"
@@ -962,7 +964,7 @@ export function AddFilesModal({
             </button>
           </div>
 
-          <div className="h-[50vh] overflow-y-auto space-y-6 border-y border-gray-200 p-6">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto border-y border-gray-200 p-4 sm:space-y-6 sm:p-6">
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -977,7 +979,7 @@ export function AddFilesModal({
                 }
               }}
               onClick={() => localInputRef.current?.click()}
-              className={`w-full border-dashed shadow-xs transition-all duration-200 space-y-4 rounded-xl border p-8 text-center cursor-pointer ${
+              className={`w-full cursor-pointer space-y-3 rounded-xl border border-dashed p-5 text-center shadow-xs transition-all duration-200 sm:space-y-4 sm:p-8 ${
                 isDragging
                   ? 'border-blue-500 bg-blue-50/60'
                   : 'border-gray-300 bg-gray-50 hover:bg-white'
@@ -1076,7 +1078,7 @@ export function AddFilesModal({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-6 bg-gray-50 px-6 py-5">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 bg-gray-50 px-4 py-4 sm:gap-6 sm:px-6 sm:py-5">
             <div className="text-xs text-gray-500 tabular-nums">
               {selectedFiles.length > 0
                 ? `${selectedFiles.length} ${selectedFiles.length === 1 ? 'file' : 'files'} selected · ${existingFilesCount} stored`
@@ -1086,7 +1088,7 @@ export function AddFilesModal({
               <button
                 type="submit"
                 disabled={selectedFiles.length === 0 || uploadingDocs}
-                className="relative inline-flex items-center justify-center gap-2 bg-blue-500 text-base font-medium text-white shadow-sm transition-all duration-200 rounded-lg px-3 py-2 hover:bg-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                className="relative inline-flex items-center justify-center gap-2 rounded-lg bg-blue-500 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {uploadingDocs && <Loader2 className="size-4 animate-spin" />}
                 {uploadingDocs ? 'Uploading Files...' : 'Upload Files'}
@@ -1098,8 +1100,8 @@ export function AddFilesModal({
 
       {/* External Data Source Connections Modal */}
       {activeExternalSource && (
-        <div className="relative overflow-hidden bg-white shadow-xl transition-all rounded-2xl text-left sm:w-full sm:max-w-3xl sm:my-8">
-          <div className="px-6 py-5">
+        <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl bg-white text-left shadow-xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:max-w-3xl">
+          <div className="shrink-0 px-4 py-4 sm:px-6 sm:py-5">
             <button
               type="button"
               onClick={handleBackToPicker}
@@ -1109,7 +1111,7 @@ export function AddFilesModal({
               Back to all external data sources
             </button>
 
-            <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
+            <div className="mt-3 flex flex-wrap items-start justify-between gap-3 sm:gap-4">
               <div className="min-w-0 flex-1">
                 <h3 className="text-base font-medium text-gray-950 sm:text-lg" id="add-files-modal-title">
                   Manage {providerDisplayLabel(activeExternalSource)} Connections
@@ -1139,14 +1141,14 @@ export function AddFilesModal({
                     {activeConnection && (
                       <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
                     )}
-                    <span className="max-w-[160px] truncate">
+                    <span className="max-w-[140px] truncate sm:max-w-[160px]">
                       {activeConnection ? activeConnection.accountLabel : 'Select Connection'}
                     </span>
                     <ChevronDown className="size-4 text-gray-400" />
                   </button>
 
                   {connectionDropdownOpen && (
-                    <div className="absolute right-0 z-20 mt-1.5 w-64 rounded-xl border border-gray-200 bg-white py-1.5 shadow-lg">
+                    <div className="absolute right-0 z-20 mt-1.5 w-64 max-w-[calc(100vw-2.5rem)] rounded-xl border border-gray-200 bg-white py-1.5 shadow-lg">
                       {activeConnection ? (
                         <>
                           <div className="px-3 py-2 text-xs text-gray-500 border-b border-gray-100">
@@ -1219,7 +1221,7 @@ export function AddFilesModal({
             </div>
           </div>
 
-          <div className="min-h-[320px] max-h-[56vh] overflow-y-auto border-y border-gray-200 p-6 space-y-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto border-y border-gray-200 p-4 sm:p-6">
             {settingsPanelOpen && (
               <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm">
                 <div className="flex items-center justify-between gap-4">
@@ -1455,7 +1457,7 @@ export function AddFilesModal({
           </div>
 
           {activeConnection && (
-            <div className="flex items-center justify-between gap-6 bg-gray-50 px-6 py-4">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 bg-gray-50 px-4 py-4 sm:gap-6 sm:px-6">
               <p className="text-xs text-gray-500">
                 {selectedItemIds.length} {selectedItemIds.length === 1 ? 'file' : 'files'} selected
               </p>
