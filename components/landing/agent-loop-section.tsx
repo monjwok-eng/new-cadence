@@ -13,40 +13,39 @@ export function AgentLoopSection() {
     >
       <div className="mx-auto max-w-[1240px] bg-white px-5 py-12 sm:px-8 sm:py-16 lg:border-x lg:border-b lg:border-border-subtle-v2 lg:px-14 lg:py-16">
         <div className="mx-auto flex max-w-[660px] flex-col items-center gap-7 sm:gap-8 lg:max-w-none lg:gap-9">
-          {/* Section Header Copy & Primary Black CTA */}
-          <div className="w-full">
-            <motion.h2
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-60px' }}
-              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full pb-4 text-center font-display text-[2.15rem] font-bold leading-[1.08] tracking-[-0.03em] text-[#1b1b1b] sm:text-[2.7rem] lg:text-[3rem]"
-            >
-              Handover to human seamlessly
-            </motion.h2>
+          {/* Section Header Title */}
+          <motion.h2
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-60px' }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="order-1 w-full text-center font-display text-[2.15rem] font-bold leading-[1.08] tracking-[-0.03em] text-[#1b1b1b] sm:text-[2.7rem] lg:-mb-5 lg:text-[3rem]"
+          >
+            Handover to human seamlessly
+          </motion.h2>
 
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-60px' }}
-              transition={{ duration: 0.5, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full text-left md:text-center"
-            >
-              <p className="mb-4 max-w-[600px] text-[1.125rem] font-normal leading-[1.5] tracking-[-0.01em] text-[#27272a] sm:text-[1.2rem] md:mx-auto md:mb-6">
-                Let your JWOKTA sales agent handle the routine stuff. Your team jumps
-                in for high-value conversations that close deals.
-              </p>
+          {/* Section Description Copy & Primary Black CTA (below card on mobile, above card on desktop) */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-60px' }}
+            transition={{ duration: 0.5, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+            className="order-3 w-full text-left md:text-center lg:order-2"
+          >
+            <p className="mb-6 max-w-[600px] text-[1.125rem] font-normal leading-[1.5] tracking-[-0.01em] text-[#27272a] sm:text-[1.2rem] md:mx-auto">
+              Let your JWOKTA sales agent handle the routine stuff. Your team jumps
+              in for high-value conversations that close deals.
+            </p>
 
-              <div className="md:mb-2">
-                <Link
-                  href="/signup"
-                  className="inline-flex h-[48px] w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] bg-[#1b1b1b] px-7 text-[15px] font-semibold tracking-[-0.01em] text-white transition-colors duration-150 ease-out hover:bg-[#333333] active:bg-[#111111] focus-visible:outline-2 focus-visible:outline-[#1b1b1b] focus-visible:outline-offset-2 md:w-auto"
-                >
-                  Boost your team with AI
-                </Link>
-              </div>
-            </motion.div>
-          </div>
+            <div className="md:mb-2">
+              <Link
+                href="/signup"
+                className="inline-flex h-[48px] w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] bg-[#1b1b1b] px-7 text-[15px] font-semibold tracking-[-0.01em] text-white transition-colors duration-150 ease-out hover:bg-[#333333] active:bg-[#111111] focus-visible:outline-2 focus-visible:outline-[#1b1b1b] focus-visible:outline-offset-2 md:w-auto"
+              >
+                Boost your team with AI
+              </Link>
+            </div>
+          </motion.div>
 
           {/* Peach-Orange Seamless Handover Showcase Card */}
           <motion.div
@@ -54,7 +53,7 @@ export function AgentLoopSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: '-40px' }}
             transition={{ duration: 0.55, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
-            className="@container relative w-full max-w-[540px] overflow-hidden rounded-[22px] sm:max-w-[610px] sm:rounded-[26px] aspect-[780/760] sm:aspect-[820/700] lg:max-w-none lg:aspect-[1128/500]"
+            className="order-2 @container relative w-full max-w-[540px] overflow-hidden rounded-[22px] sm:max-w-[610px] sm:rounded-[26px] aspect-[780/760] sm:aspect-[820/700] lg:order-3 lg:max-w-none lg:aspect-[1128/500]"
             style={{
               background:
                 'radial-gradient(circle at 22% 56%, rgba(255, 244, 235, 0.82) 0%, rgba(255, 214, 186, 0.3) 34%, transparent 60%), radial-gradient(circle at 60% 88%, rgba(255, 218, 190, 0.62) 0%, transparent 45%), linear-gradient(100deg, #FBDCC8 0%, #F8BE98 38%, #F59D66 68%, #F08345 100%)',

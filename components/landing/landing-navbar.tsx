@@ -215,12 +215,12 @@ export function LandingNavbar({
       {bannerVisible && (
         <aside
           aria-label="Sales opportunity report"
-          className="relative w-full overflow-hidden bg-[#f0f99e] text-[#18181b]"
+          className="group/banner relative w-full overflow-hidden bg-[#f0f99e] text-[#18181b]"
         >
-          <div className="mx-auto flex max-w-(--breakpoint-xl) items-center justify-center px-12 py-2.5 sm:py-1.5 lg:min-h-[64px] lg:px-14 lg:py-1.5">
+          <div className="mx-auto flex max-w-(--breakpoint-xl) items-center justify-center px-12 py-2.5 sm:min-h-[54px] sm:py-1.5 lg:min-h-[64px] lg:px-14 lg:py-1.5">
             <p className="mb-0 flex flex-col items-center justify-center gap-1.5 text-center text-[14px] leading-[1.4] text-[#18181b] sm:flex-row sm:flex-wrap sm:gap-x-3 sm:gap-y-1 sm:text-[14.5px] lg:flex-nowrap lg:gap-x-3.5 lg:text-[15.5px]">
               <span
-                className="hidden shrink-0 items-center justify-center sm:inline-flex"
+                className="pointer-events-none hidden shrink-0 items-center justify-center overflow-hidden sm:inline-flex sm:-my-1.5 sm:py-1.5 sm:-mr-3 sm:max-w-0 sm:-translate-x-2 sm:scale-90 sm:opacity-0 sm:transition-all sm:duration-300 sm:ease-[cubic-bezier(0.22,1,0.36,1)] sm:group-hover/banner:mr-0 sm:group-hover/banner:max-w-[68px] sm:group-hover/banner:px-1.5 sm:group-hover/banner:translate-x-0 sm:group-hover/banner:scale-100 sm:group-hover/banner:opacity-100 sm:group-focus-within/banner:mr-0 sm:group-focus-within/banner:max-w-[68px] sm:group-focus-within/banner:px-1.5 sm:group-focus-within/banner:translate-x-0 sm:group-focus-within/banner:scale-100 sm:group-focus-within/banner:opacity-100 lg:-mr-3.5 lg:group-hover/banner:mr-0 lg:group-hover/banner:max-w-[80px] lg:group-focus-within/banner:mr-0 lg:group-focus-within/banner:max-w-[80px]"
                 aria-hidden="true"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -231,7 +231,7 @@ export function LandingNavbar({
                   height={138}
                   loading="eager"
                   decoding="async"
-                  className="block h-[42px] w-auto object-contain drop-shadow-[0_3px_8px_rgba(24,24,27,0.18)] lg:h-[52px]"
+                  className="block h-[42px] w-auto max-w-none object-contain drop-shadow-[0_3px_8px_rgba(24,24,27,0.18)] lg:h-[52px]"
                 />
               </span>
               <span>
