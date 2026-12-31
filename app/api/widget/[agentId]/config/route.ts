@@ -62,7 +62,9 @@ export async function GET(
           launcherLabel: widget.launcherLabel || 'Talk with us',
           leadCaptureEnabled: Boolean(widget.leadCaptureEnabled),
           status: widget.status,
-          widgetConfig: widget.widgetConfig,
+          widgetConfig: widget.widgetConfig
+            ? (({ blockedIps: _blockedIps, ...rest }) => rest)(widget.widgetConfig)
+            : undefined,
         },
       },
       {

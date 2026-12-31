@@ -63,7 +63,9 @@ function isConversationLockedFromMessages(messages: HumanChatMessage[]): boolean
 }
 
 function stripMetaMessage(messages: HumanChatMessage[]): HumanChatMessage[] {
-  return messages.filter((m) => m.id !== CONVERSATION_META_MSG_ID);
+  return messages.filter(
+    (m) => m.id !== CONVERSATION_META_MSG_ID && !m.id.startsWith('block_')
+  );
 }
 
 function serializeBoundedMessages(messages: HumanChatMessage[]): string {
@@ -103,7 +105,23 @@ export async function GET(
       );
     }
 
-    const snap = await getDoc(doc(db, 'public_widget_escalations', sessionId));
+    const clientIp =
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      req.headers.get('x-real-ip')?.trim() ||
+      '';
+    const [widget, snap] = await Promise.all([
+      fetchPublicWidgetConfig(agentId),
+      getDoc(doc(db, 'public_widget_escalations', sessionId)),
+    ]);
+    const blockedList = Array.isArray(widget?.widgetConfig?.blockedIps)
+      ? widget.widgetConfig.blockedIps
+      : [];
+    const isBlocked = Boolean(
+      blockedList.includes(sessionId) ||
+        blockedList.includes(`session:${sessionId}`) ||
+        (clientIp && blockedList.includes(clientIp))
+    );
+
     if (!snap.exists()) {
       return NextResponse.json(
         {
@@ -111,6 +129,7 @@ export async function GET(
           found: false,
           status: 'none',
           isLocked: false,
+          isBlocked,
           messages: [],
         },
         { headers: widgetCorsHeaders() }
@@ -137,6 +156,7 @@ export async function GET(
         found: true,
         status: String(data.status || 'open'),
         isLocked,
+        isBlocked,
         updatedAtMs,
         messages,
       },

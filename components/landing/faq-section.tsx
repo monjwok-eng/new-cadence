@@ -18,16 +18,16 @@ const FAQ_ITEMS: FaqItem[] = [
       'Enter your website URL and JWOKTA automatically crawls your pages, help articles, and product catalog in minutes. You can also upload PDFs, DOCX files, or custom FAQs and test responses in the playground right away.',
   },
   {
-    id: 'voice-and-chat',
-    question: 'Does JWOKTA support both voice and chat conversations?',
+    id: 'ai-and-chat',
+    question: 'What channels does JWOKTA support?',
     answer:
-      'Yes. Every agent can handle natural, low-latency browser voice calls as well as text chat, email, and Slack—all powered by the same unified knowledge base and brand tone.',
+      'Every AI agent handles real-time website chat conversations as well as email and Slack—all powered by the same unified knowledge base and brand tone.',
   },
   {
     id: 'free-trial',
     question: 'What is included in the 14-day free trial?',
     answer:
-      'You get full access to the agent builder, website crawling, embeddable chat & voice widget, and conversation analytics for 14 days—with no credit card required to start.',
+      'You get full access to the agent builder, website crawling, embeddable chat widget, and conversation analytics for 14 days—with no credit card required to start.',
   },
   {
     id: 'human-handover',

@@ -963,7 +963,7 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
                   <p className="text-xs text-gray-500">
                     {editingProduct
                       ? 'Update product details and pricing'
-                      : 'Catalog item for AI voice and text search'}
+                      : 'Catalog item for AI search'}
                   </p>
                 </div>
               </div>
@@ -1335,7 +1335,7 @@ export function ProductsInventoryView({ scopedAgentId }: ProductsInventoryViewPr
       <ConfirmDialog
         open={!!productToDelete}
         title="Delete Product"
-        description={`Are you sure you want to delete "${productToDelete?.name}"? This product will be removed from your catalog and voice chatbot recommendations.`}
+        description={`Are you sure you want to delete "${productToDelete?.name}"? This product will be removed from your catalog and AI chatbot recommendations.`}
         confirmLabel={isDeleting ? 'Deleting...' : 'Delete Product'}
         destructive
         loading={isDeleting}

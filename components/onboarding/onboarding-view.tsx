@@ -341,7 +341,7 @@ export function OnboardingView() {
         const agentId = await addAgent({
           name: agentName,
           businessName: businessLabel.slice(0, 120),
-          description: `${payload.agentRole} voice and chat agent configured during onboarding.`,
+          description: `${payload.agentRole} AI agent configured during onboarding.`,
           personality,
           customInstructions: fullInstructions,
           voiceId: defaultVoice.id,
@@ -1041,7 +1041,7 @@ export function OnboardingView() {
             </div>
             <p className="mt-3 text-sm leading-relaxed text-neutral-600">
               {legalDialog === 'terms'
-                ? 'Your JWOKTA workspace, voice chatbots, and indexed knowledge sources belong exclusively to your organization. You control allowed domains and agent activation at all times.'
+                ? 'Your JWOKTA workspace, AI chatbots, and indexed knowledge sources belong exclusively to your organization. You control allowed domains and agent activation at all times.'
                 : 'JWOKTA stores workspace profiles and knowledge snippets inside isolated tenant databases. Visitor transcripts and leads are readable only by verified workspace members.'}
             </p>
             <div className="mt-5 flex justify-end">

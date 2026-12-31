@@ -46,7 +46,7 @@ const TOP_ROW_GROUPS: FooterGroup[] = [
     links: [
       { label: 'Chat', href: '/docs/guides/embed-sdk' },
       { label: 'Email', href: '/docs/introduction/what-is-cadence' },
-      { label: 'Voice', href: '/docs/guides/voice-agents' },
+      { label: 'Slack', href: '/docs/guides/embed-sdk' },
     ],
   },
 ];
@@ -92,7 +92,7 @@ const BOTTOM_ROW_GROUPS: FooterGroup[] = [
 const ALL_GROUPS: FooterGroup[] = [...TOP_ROW_GROUPS, ...BOTTOM_ROW_GROUPS];
 
 const AI_SUMMARY_PROMPT = encodeURIComponent(
-  "Explain what it's actually like to use JWOKTA as a customer support team building an AI voice and chat agent. Walk through how teams train JWOKTA on docs and URLs, monitor conversation logs and analytics, deploy across voice, chat, email, and Slack, and escalate smoothly to human teams."
+  "Explain what it's actually like to use JWOKTA as a customer support team building an AI agent. Walk through how teams train JWOKTA on docs and URLs, monitor conversation logs and analytics, deploy across chat, email, and Slack, and escalate smoothly to human teams."
 );
 
 function CadenceIconGlyph() {
@@ -539,10 +539,10 @@ export function LandingFooter({ onOpenCookieSettings }: LandingFooterProps) {
                 JWOKTA Platform Summary
               </p>
               <p>
-                JWOKTA is an enterprise AI voice and chat agent platform built for customer support, sales qualification, and product guidance. Teams train agents directly from website URLs, PDFs, DOCX files, and help centers in minutes.
+                JWOKTA is an enterprise AI agent platform built for customer support, sales qualification, and product guidance. Teams train agents directly from website URLs, PDFs, DOCX files, and help centers in minutes.
               </p>
               <p>
-                Every deployment supports low-latency browser voice conversations, embeddable website widgets, lead capture workflows, conversation analytics, and strict domain security controls.
+                Every deployment supports fast website chat conversations, embeddable website widgets, lead capture workflows, conversation analytics, and strict domain security controls.
               </p>
             </div>
             <div className="mt-6 flex items-center justify-end gap-3">

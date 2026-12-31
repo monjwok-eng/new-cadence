@@ -3033,26 +3033,6 @@ export function ChatbotPanel({
                       : 'border-zinc-200 bg-white text-zinc-800'
                   }`}
                 >
-                  {voiceModeActive && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        toggleVoiceSpeaker();
-                        setMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
-                        isDark ? 'hover:bg-zinc-800' : 'hover:bg-zinc-100'
-                      }`}
-                    >
-                      {speakerMuted ? (
-                        <VolumeX className="size-3.5" />
-                      ) : (
-                        <Volume2 className="size-3.5" />
-                      )}
-                      <span>{speakerMuted ? 'Unmute speaker' : 'Mute speaker'}</span>
-                    </button>
-                  )}
                   {!hideRefreshButton && (
                     <button
                       type="button"
@@ -3175,196 +3155,6 @@ export function ChatbotPanel({
         </header>
       </div>
 
-      {/* Voice Mode View or Messages Body */}
-      {resolvedTab === 'chat' && voiceModeActive ? (
-        <>
-          <div className="flex min-h-0 flex-1 flex-col items-center gap-4 px-5">
-            <div style={{ flexGrow: 1, height: '0px' }} />
-            <div className="flex shrink-0 flex-col items-center">
-              <div
-                className="relative flex shrink-0 items-center justify-center"
-                style={{ width: '200px', height: '200px' }}
-              >
-                <div
-                  className="shrink-0 transition-transform duration-200"
-                  style={{
-                    width: '200px',
-                    height: '200px',
-                    transform: `scale(${orbScale})`,
-                  }}
-                >
-                  <div aria-hidden="true" className="relative aspect-square size-full">
-                    <canvas
-                      ref={voiceCanvasRef}
-                      className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
-                      width={270}
-                      height={270}
-                      style={{ width: '135%', height: '135%' }}
-                    />
-                  </div>
-                </div>
-              </div>
-              <p
-                className={`mt-3 text-sm font-medium ${
-                  isDark ? 'text-zinc-300' : 'text-zinc-600'
-                }`}
-              >
-                {voiceStatusLabel}
-              </p>
-              {voiceTranscript && (
-                <p
-                  className={`mt-1 max-w-[260px] text-center text-xs ${
-                    isDark ? 'text-zinc-400' : 'text-zinc-500'
-                  }`}
-                >
-                  &ldquo;{voiceTranscript}&rdquo;
-                </p>
-              )}
-              {voiceNotice && (
-                <p className="mt-1.5 max-w-[260px] text-center text-xs text-rose-500">
-                  {voiceNotice}
-                </p>
-              )}
-            </div>
-            <div style={{ flexGrow: 1 }} />
-          </div>
-          <output className="sr-only">{voiceStatusLabel}</output>
-
-          <div className="relative z-50 flex shrink-0 flex-col justify-end">
-            <div className="relative flex shrink-0 items-end gap-2 px-4 pb-4">
-              <div className="flex min-w-0 flex-1 [&>:first-child]:m-0 [&>:first-child]:w-full [&_[data-testid=chat-send]]:hidden">
-                <div className="mx-4 mb-4 flex flex-col gap-3 [@media(max-height:400px)]:mb-2">
-                  <div
-                    className={`flex flex-col gap-2 overflow-clip rounded-[var(--cb-radius-input,24px)] border-[1.5px] p-2 shadow-sm transition-colors ${
-                      isDark
-                        ? 'border-zinc-700 bg-zinc-900'
-                        : 'border-zinc-200 bg-white'
-                    }`}
-                  >
-                    <div className="flex flex-row items-center">
-                      <div className="flex flex-row gap-1 self-end" />
-                      <div className="relative min-w-0 flex-1">
-                        <textarea
-                          id="message"
-                          name="message"
-                          data-testid="chat-input"
-                          dir="auto"
-                          aria-label={placeholderText}
-                          maxLength={8000}
-                          rows={1}
-                          tabIndex={0}
-                          placeholder={placeholderText}
-                          disabled
-                          style={{ height: '40px' }}
-                          className={`flex max-h-40 min-h-0 w-full resize-none overflow-y-auto rounded-none border-0 bg-transparent px-2 py-2 text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
-                            isDark
-                              ? 'text-zinc-100 placeholder:text-zinc-500'
-                              : 'text-zinc-900 placeholder:text-zinc-400'
-                          }`}
-                        />
-                      </div>
-                      <div className="flex flex-row gap-1 self-end">
-                        <button
-                          type="button"
-                          disabled
-                          aria-label="Send"
-                          data-testid="chat-send"
-                          style={{
-                            backgroundColor: primaryColor,
-                            color: textColor,
-                          }}
-                          className="flex h-8 w-8 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-1.5"
-                        >
-                          <ArrowUp className="size-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={endVoiceMode}
-                          aria-label="End voice session"
-                          className={`flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--cb-radius-chip,9999px)] px-3 text-sm font-medium transition-opacity hover:opacity-90 ${
-                            isDark
-                              ? 'bg-white text-zinc-950'
-                              : 'bg-zinc-950 text-white'
-                          }`}
-                        >
-                          <div className="h-6 w-6">
-                            <div className="flex h-6 w-full flex-1 items-center justify-center gap-[2px]">
-                              {[6, 12, 16, 10, 14, 8].map((barHeight, idx) => {
-                                const isActiveBar =
-                                  voicePhase !== 'connecting' && !micMuted;
-                                return (
-                                  <div
-                                    key={idx}
-                                    className={`w-[2px] rounded-full bg-current transition-all duration-200 ${
-                                      isActiveBar ? 'animate-pulse' : ''
-                                    }`}
-                                    style={{
-                                      height: isActiveBar
-                                        ? `${barHeight}px`
-                                        : '2px',
-                                      animationDelay: `${idx * 110}ms`,
-                                    }}
-                                  />
-                                );
-                              })}
-                            </div>
-                          </div>
-                          <span className="text-sm font-medium">End</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={toggleVoiceMic}
-                aria-label={micMuted ? 'Unmute' : 'Mute'}
-                data-voice-primary-action="true"
-                className={`flex h-11 w-11 sm:h-13 sm:w-13 shrink-0 items-center justify-center rounded-[var(--cb-radius-control,9999px)] border-2 p-1.5 transition-colors ${
-                  micMuted
-                    ? isDark
-                      ? 'border-rose-800 bg-rose-950/60 text-rose-400'
-                      : 'border-rose-300 bg-rose-50 text-rose-600'
-                    : isDark
-                      ? 'border-zinc-700 bg-transparent text-zinc-300 hover:bg-zinc-900'
-                      : 'border-zinc-200 bg-transparent text-zinc-500 hover:bg-zinc-50'
-                }`}
-              >
-                {micMuted ? (
-                  <MicOff className="h-5 w-5" />
-                ) : (
-                  <Mic className="h-5 w-5" />
-                )}
-              </button>
-            </div>
-
-            <div
-              className={`pb-3 flex items-center justify-center gap-1.5 text-xs ${
-                isDark ? 'text-zinc-400' : 'text-zinc-600'
-              }`}
-            >
-              <img
-                src="/images/logos/jwokta-icon.png"
-                alt="JWOKTA"
-                className="h-4 w-4 shrink-0 object-contain"
-              />
-              <span>
-                Powered by{' '}
-                <span
-                  className={`font-semibold ${
-                    isDark ? 'text-zinc-200' : 'text-zinc-900'
-                  }`}
-                >
-                  JWOKTA
-                </span>
-              </span>
-            </div>
-          </div>
-        </>
-      ) : (
-      <>
       {/* Messages Body */}
       <div
         id="chatbase-chat-container"
@@ -4215,56 +4005,6 @@ export function ChatbotPanel({
                   : 'border-zinc-700/90 bg-white focus-within:border-zinc-950'
               }`}
             >
-              {dictating ? (
-                <div>
-                  <div
-                    className={`flex flex-1 items-center gap-2 ${
-                      isDark ? 'text-zinc-400' : 'text-zinc-500'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      aria-label="Cancel recording"
-                      data-dictation-cancel="true"
-                      onClick={cancelDictation}
-                      className={`isolate flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--cb-radius-control,9999px)] border p-2 text-sm font-medium shadow-sm outline-hidden transition duration-200 ${
-                        isDark
-                          ? 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                          : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
-                      }`}
-                    >
-                      <X className="size-4" aria-hidden="true" />
-                    </button>
-
-                    <div
-                      ref={dictationWaveContainerRef}
-                      aria-label="Live audio waveform"
-                      className="flex h-6 w-full min-w-0 flex-1 items-center justify-center gap-[2px] overflow-hidden"
-                    >
-                      {dictationBars.map((barHeight, idx) => (
-                        <div
-                          key={idx}
-                          className="w-[2px] shrink-0 rounded-full bg-current transition-[height] duration-75"
-                          style={{ height: `${barHeight}px` }}
-                        />
-                      ))}
-                    </div>
-
-                    <button
-                      type="button"
-                      aria-label="Finish recording"
-                      onClick={finishDictation}
-                      style={{
-                        backgroundColor: primaryColor,
-                        color: textColor,
-                      }}
-                      className="isolate flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--cb-radius-control,9999px)] border-none p-2 text-sm font-medium shadow-sm outline-hidden transition duration-200 hover:opacity-90"
-                    >
-                      <Check className="size-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              ) : (
                 <div className="flex flex-row items-center gap-1">
                   <div className="flex flex-row gap-0.5 self-end">
                     <button
@@ -4354,44 +4094,6 @@ export function ChatbotPanel({
                   </div>
 
                   <div className="flex flex-row items-center gap-1.5 self-end">
-                    <button
-                      type="button"
-                      data-dictation-mic=""
-                      aria-label="Start dictation"
-                      onClick={() => void handleDictation()}
-                      className={`relative flex h-9 w-9 items-center justify-center rounded-[var(--cb-radius-control,9999px)] bg-transparent p-1.5 shadow-none transition duration-200 ${
-                        isDark
-                          ? 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
-                          : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
-                      }`}
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        color="currentColor"
-                        aria-hidden="true"
-                        className="h-[20px] w-[20px]"
-                      >
-                        <path
-                          d="M17 7V11C17 13.7614 14.7614 16 12 16C9.23858 16 7 13.7614 7 11V7C7 4.23858 9.23858 2 12 2C14.7614 2 17 4.23858 17 7Z"
-                          stroke="currentColor"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="1.5"
-                        />
-                        <path
-                          d="M20 11C20 15.4183 16.4183 19 12 19M12 19C7.58172 19 4 15.4183 4 11M12 19V22M12 22H14.5M12 22H9.5"
-                          stroke="currentColor"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="1.5"
-                        />
-                      </svg>
-                    </button>
-
                     {sending ? (
                       <button
                         type="button"
@@ -4409,7 +4111,7 @@ export function ChatbotPanel({
                           className="h-3 w-3 rounded-[2px] bg-white"
                         />
                       </button>
-                    ) : inputValue.trim().length > 0 || attachedFiles.length > 0 ? (
+                    ) : (
                       <button
                         type="submit"
                         disabled={!canSend}
@@ -4422,29 +4124,12 @@ export function ChatbotPanel({
                       >
                         <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.2} />
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        data-voice-toggle="true"
-                        aria-label="Start voice mode"
-                        onClick={() => void startVoiceMode()}
-                        style={{
-                          backgroundColor: primaryColor,
-                          color: textColor,
-                        }}
-                        className="flex h-10 w-10 items-center justify-center rounded-[var(--cb-radius-control,9999px)] p-2 shadow-none transition duration-200 hover:opacity-90"
-                      >
-                        <AudioLines className="h-[18px] w-[18px]" strokeWidth={2.2} />
-                      </button>
                     )}
                   </div>
                 </div>
-              )}
             </form>
           </div>
         </div>
-      )}
-      </>
       )}
 
       {pendingEscalateChip && (

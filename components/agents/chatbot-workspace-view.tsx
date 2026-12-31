@@ -335,7 +335,10 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const [chatNewTag, setChatNewTag] = useState('');
   const [chatImportantOverrides, setChatImportantOverrides] = useState<Record<string, boolean>>({});
   const [chatLockedOverrides, setChatLockedOverrides] = useState<Record<string, boolean>>({});
-  const [chatBlockedIps, setChatBlockedIps] = useState<string[]>([]);
+  const [chatBlockedOverrides, setChatBlockedOverrides] = useState<Record<string, boolean>>({});
+  const [chatSystemEventsById, setChatSystemEventsById] = useState<
+    Record<string, Array<{ id: string; text: string; createdAtMs: number }>>
+  >({});
   const [chatDeletedIds, setChatDeletedIds] = useState<string[]>([]);
   const [chatMoreMenuOpen, setChatMoreMenuOpen] = useState(false);
   const [chatDetailsOpen, setChatDetailsOpen] = useState(false);
@@ -2527,7 +2530,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                 <EmptyState
                   icon={Sparkles}
                   title="Chatbot not found"
-                  description="This voice chatbot may have been deleted or belongs to a different workspace."
+                  description="This AI chatbot may have been deleted or belongs to a different workspace."
                   actionLabel="Return to Chatbots"
                   onAction={() => router.push('/dashboard')}
                 />
@@ -4613,8 +4616,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                             ? agent.widgetConfig.blockedIps
                             : [];
                           const isBlockedIp =
-                            persistedBlockedIps.includes(blockKey) ||
-                            chatBlockedIps.includes(blockKey);
+                            chatBlockedOverrides[blockKey] ??
+                            persistedBlockedIps.includes(blockKey);
 
                           const formatRelativeOrTime = (ms?: number) => {
                             if (!ms) return activeSelectedCall.timestamp;
@@ -4804,7 +4807,24 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                             return entries;
                           };
 
-                          const threadEntries = buildThreadEntries();
+                          const baseThreadEntries = buildThreadEntries();
+                          const optimisticSystemEvents = (
+                            chatSystemEventsById[activeSelectedCall.id] || []
+                          )
+                            .filter(
+                              (ev) => !baseThreadEntries.some((entry) => entry.id === ev.id)
+                            )
+                            .map((ev) => ({
+                              id: ev.id,
+                              role: 'system' as const,
+                              senderName: 'System',
+                              text: ev.text,
+                              createdAtMs: ev.createdAtMs,
+                            }));
+                          const threadEntries = [
+                            ...baseThreadEntries,
+                            ...optimisticSystemEvents,
+                          ];
                           const matchedVisitorLead = agentLeads.find(
                             (lead) =>
                               lead.id === activeSelectedCall.id ||
@@ -5576,6 +5596,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                               type="button"
                                               onClick={async () => {
                                                 const nextBlocked = !isBlockedIp;
+                                                const targetId = activeSelectedCall.id;
                                                 const currentList = Array.isArray(
                                                   agent.widgetConfig?.blockedIps
                                                 )
@@ -5584,34 +5605,53 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                                 const nextBlockedList = nextBlocked
                                                   ? Array.from(new Set([...currentList, blockKey]))
                                                   : currentList.filter((item) => item !== blockKey);
-                                                setChatBlockedIps((prev) =>
-                                                  nextBlocked
-                                                    ? Array.from(new Set([...prev, blockKey]))
-                                                    : prev.filter((item) => item !== blockKey)
-                                                );
-                                                setChatMoreMenuOpen(false);
-                                                try {
-                                                  await updateAgent(agent.id, {
-                                                    widgetConfig: {
-                                                      ...(agent.widgetConfig || {}),
-                                                      blockedIps: nextBlockedList,
+                                                const nowMs = Date.now();
+                                                const sysMsgId = `block_${nowMs}_${Math.random().toString(36).slice(2, 6)}`;
+                                                const blockSystemText = nextBlocked
+                                                  ? 'You have blocked this user'
+                                                  : 'You have unblocked this user';
+
+                                                setChatBlockedOverrides((prev) => ({
+                                                  ...prev,
+                                                  [blockKey]: nextBlocked,
+                                                }));
+                                                setChatSystemEventsById((prev) => ({
+                                                  ...prev,
+                                                  [targetId]: [
+                                                    ...(prev[targetId] || []),
+                                                    {
+                                                      id: sysMsgId,
+                                                      text: blockSystemText,
+                                                      createdAtMs: nowMs,
                                                     },
-                                                  });
-                                                  pushToast({
-                                                    title: nextBlocked
-                                                      ? 'Visitor blocked'
-                                                      : 'Visitor unblocked',
-                                                    variant: 'success',
-                                                  });
+                                                  ],
+                                                }));
+                                                setChatMoreMenuOpen(false);
+
+                                                try {
+                                                  await Promise.all([
+                                                    updateAgent(agent.id, {
+                                                      widgetConfig: {
+                                                        ...(agent.widgetConfig || {}),
+                                                        blockedIps: nextBlockedList,
+                                                      },
+                                                    }),
+                                                    upsertConversationMeta(
+                                                      targetId,
+                                                      {},
+                                                      {
+                                                        fallbackMeta: buildActiveFallbackMeta(),
+                                                        appendSystemText: blockSystemText,
+                                                        systemMessageId: sysMsgId,
+                                                      }
+                                                    ),
+                                                  ]);
                                                 } catch (err) {
-                                                  pushToast({
-                                                    title: 'Failed to update block list',
-                                                    description:
-                                                      err instanceof Error
-                                                        ? err.message
-                                                        : 'Unable to update blocked visitors.',
-                                                    variant: 'error',
-                                                  });
+                                                  console.error('Failed to update block list:', err);
+                                                  setChatBlockedOverrides((prev) => ({
+                                                    ...prev,
+                                                    [blockKey]: isBlockedIp,
+                                                  }));
                                                 }
                                               }}
                                               className="flex w-full items-center gap-3 text-sm font-medium text-gray-600 transition-all duration-150 px-4 py-2 text-left hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
@@ -9951,7 +9991,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
       <ConfirmDialog
         open={confirmDeleteOpen}
-        title="Delete voice chatbot?"
+        title="Delete AI chatbot?"
         description={
           agent
             ? `This will permanently delete "${agent.name}" and disconnect its public widget embed snippet.`

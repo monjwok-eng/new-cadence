@@ -29,7 +29,7 @@ export function BottomCtaSection() {
             transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             className="mt-4 text-[17px] leading-[1.48] text-gray-600 md:mt-6 md:max-w-[717px] md:text-center md:text-desktop-h7-regular"
           >
-            Join thousands of teams using JWOKTA to build AI agents that deliver exceptional support at scale — across chat, email, and voice.
+            Join thousands of teams using JWOKTA to build AI agents that deliver exceptional support at scale — across chat, email, and Slack.
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 12 }}

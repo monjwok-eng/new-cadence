@@ -13,20 +13,20 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'JWOKTA — AI Voice Agent Platform',
+  title: 'JWOKTA — AI Agent Platform',
   description:
-    'Create, train, and manage AI voice and chat agents for automated website customer conversations.',
+    'Create, train, and manage AI agents for automated website customer conversations.',
   openGraph: {
-    title: 'JWOKTA — AI Voice Agent Platform',
+    title: 'JWOKTA — AI Agent Platform',
     description:
-      'Create, train, and manage AI voice and chat agents for automated website customer conversations.',
+      'Create, train, and manage AI agents for automated website customer conversations.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'JWOKTA — AI Voice Agent Platform',
+    title: 'JWOKTA — AI Agent Platform',
     description:
-      'Create, train, and manage AI voice and chat agents for automated website customer conversations.',
+      'Create, train, and manage AI agents for automated website customer conversations.',
   },
 };
 

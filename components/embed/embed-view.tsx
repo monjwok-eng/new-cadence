@@ -153,8 +153,8 @@ export function EmbedView({
 
         <EmptyState
           icon={Code2}
-          title="No voice chatbots to install yet"
-          description="Create your first website voice chatbot first, then copy its Chatbot ID and embed snippets here."
+          title="No chatbots to install yet"
+          description="Create your first website AI chatbot first, then copy its Chatbot ID and embed snippets here."
           actionLabel="Create Chatbot"
           onAction={() => router.push('/create-chatbot')}
         />
@@ -238,9 +238,9 @@ function EmbedEditor({
 
   const jsEmbedCode = universalJsEmbedCode;
 
-  const htmlIframeEmbedCode = `<iframe\n  src="${appOrigin}/embed/widget/${id}"\n  width="400"\n  height="600"\n  frameborder="0"\n  allow="microphone; autoplay; clipboard-write"\n  referrerpolicy="strict-origin">\n</iframe>`;
+  const htmlIframeEmbedCode = `<iframe\n  src="${appOrigin}/embed/widget/${id}"\n  width="400"\n  height="600"\n  frameborder="0"\n  allow="clipboard-write"\n  referrerpolicy="strict-origin">\n</iframe>`;
 
-  const jsxIframeEmbedCode = `<iframe\n  src="${appOrigin}/embed/widget/${id}"\n  width={400}\n  height={600}\n  style={{ border: 'none' }}\n  allow="microphone; autoplay; clipboard-write"\n  referrerPolicy="strict-origin"\n/>`;
+  const jsxIframeEmbedCode = `<iframe\n  src="${appOrigin}/embed/widget/${id}"\n  width={400}\n  height={600}\n  style={{ border: 'none' }}\n  allow="clipboard-write"\n  referrerPolicy="strict-origin"\n/>`;
 
   const iframeEmbedCode =
     embedFormat === 'html' ? htmlIframeEmbedCode : jsxIframeEmbedCode;

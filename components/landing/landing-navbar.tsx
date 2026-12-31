@@ -15,12 +15,12 @@ interface NavDropdownItem {
 const PRODUCT_ITEMS: NavDropdownItem[] = [
   {
     label: 'Agent Builder',
-    description: 'Train voice & chat agents on your website URLs and documents.',
+    description: 'Train AI agents on your website URLs and documents.',
     href: '/create-chatbot',
   },
   {
-    label: 'Voice Agents Guide',
-    description: 'Learn how JWOKTA handles natural, low-latency conversational voice interactions.',
+    label: 'AI Agents Guide',
+    description: 'Learn how JWOKTA handles fast, grounded website chat interactions.',
     href: '/docs/guides/voice-agents',
   },
   {
@@ -30,7 +30,7 @@ const PRODUCT_ITEMS: NavDropdownItem[] = [
   },
   {
     label: 'Integrations & Embed',
-    description: 'Deploy across websites, voice, Slack, and CRM tools.',
+    description: 'Deploy across websites, Slack, and CRM tools.',
     href: '/docs/guides/embed-sdk',
   },
 ];
@@ -38,7 +38,7 @@ const PRODUCT_ITEMS: NavDropdownItem[] = [
 const SOLUTIONS_ITEMS: NavDropdownItem[] = [
   {
     label: 'Customer Support',
-    description: 'Resolve complex support queries 24/7 across voice, chat, and email.',
+    description: 'Resolve complex support queries 24/7 across chat and email.',
     href: '/use-cases/customer-support-agent',
   },
   {
@@ -56,7 +56,7 @@ const SOLUTIONS_ITEMS: NavDropdownItem[] = [
 const RESOURCES_ITEMS: NavDropdownItem[] = [
   {
     label: 'Quickstart Guide',
-    description: 'Launch a trained voice and chat widget on your site in minutes.',
+    description: 'Launch a trained AI chat widget on your site in minutes.',
     href: '/docs/introduction/quickstart',
   },
   {

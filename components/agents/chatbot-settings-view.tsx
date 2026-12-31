@@ -1118,7 +1118,7 @@ export function ChatbotSettingsView({
     },
     personas: {
       title: 'Personas',
-      subtitle: 'Customize identity, tone of voice, and spoken voice profile.',
+      subtitle: 'Customize identity, tone, and behavior.',
     },
     instructions: {
       title: 'Instructions',
@@ -3493,50 +3493,6 @@ export function ChatbotSettingsView({
                         </div>
                       </div>
 
-                      <hr className="border-gray-200" />
-
-                      <div className="space-y-2">
-                        <span className="block text-sm font-medium text-gray-900">
-                          Voice Profile
-                        </span>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                          {VOICE_OPTIONS.map((voice) => {
-                            const selected = voice.id === voiceId;
-                            return (
-                              <div
-                                key={voice.id}
-                                onClick={() => setVoiceId(voice.id)}
-                                role="radio"
-                                aria-checked={selected}
-                                tabIndex={0}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    setVoiceId(voice.id);
-                                  }
-                                }}
-                                className={`cursor-pointer rounded-xl border p-3.5 transition-colors ${
-                                  selected
-                                    ? 'border-blue-600 bg-blue-50/60'
-                                    : 'border-gray-200 bg-white hover:border-gray-300'
-                                }`}
-                              >
-                                <div className="min-w-0">
-                                  <p className="text-sm font-semibold text-gray-900">
-                                    {voice.name}
-                                  </p>
-                                  <p className="mt-0.5 text-xs text-gray-500">
-                                    {voice.accent}
-                                  </p>
-                                  <p className="mt-0.5 text-[11px] text-gray-400">
-                                    {voice.tone}
-                                  </p>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
                     </div>
                   )}
 

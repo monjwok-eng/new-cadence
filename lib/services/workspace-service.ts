@@ -470,6 +470,15 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
     /^\d{6,20}$/.test(config.googleChatProjectNumber.trim())
       ? { googleChatProjectNumber: config.googleChatProjectNumber.trim() }
       : {}),
+    blockedIps: Array.isArray(config.blockedIps)
+      ? Array.from(
+          new Set(
+            config.blockedIps
+              .map((ip) => sanitizeText(String(ip), 80))
+              .filter(Boolean)
+          )
+        ).slice(0, 100)
+      : undefined,
   };
   let json = JSON.stringify(clean);
   if (json.length > 4000 && clean.workingHours) {
@@ -2666,6 +2675,8 @@ export async function upsertConversationMeta(
   options?: {
     unreadByAgent?: boolean;
     desiredStatus?: EscalationStatus;
+    appendSystemText?: string;
+    systemMessageId?: string;
     fallbackMeta?: {
       workspaceId: string;
       workspaceOwnerId: string;
@@ -2680,6 +2691,22 @@ export async function upsertConversationMeta(
     return;
   }
   const path = `public_widget_escalations/${sessionId}`;
+  const cleanSystemText = options?.appendSystemText
+    ? sanitizeText(options.appendSystemText, 240)
+    : '';
+  const buildSystemMsg = (): HumanChatMessage | null =>
+    cleanSystemText
+      ? {
+          id:
+            options?.systemMessageId ||
+            `sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          sender: 'system' as const,
+          senderName: 'System',
+          text: cleanSystemText,
+          createdAtMs: Date.now(),
+        }
+      : null;
+
   try {
     const docRef = doc(db, 'public_widget_escalations', sessionId);
     const snap = await getDoc(docRef);
@@ -2694,7 +2721,11 @@ export async function upsertConversationMeta(
         ...(metaPatch.locked !== undefined ? { locked: metaPatch.locked } : {}),
         ...(metaPatch.visitorIp !== undefined ? { visitorIp: metaPatch.visitorIp } : {}),
       };
-      const nextMessages = applyConversationMetaMessage(seeded, nextMeta);
+      const sysMsg = buildSystemMsg();
+      const nextMessages = applyConversationMetaMessage(
+        sysMsg ? [...seeded, sysMsg] : seeded,
+        nextMeta
+      );
       const lastVisible = stripConversationMetaMessage(nextMessages).slice(-1)[0];
       const desiredStatus = options?.desiredStatus || 'ai_resumed';
       await setDoc(docRef, {
@@ -2736,7 +2767,11 @@ export async function upsertConversationMeta(
     if (metaPatch.important === false) delete mergedMeta.important;
     if (metaPatch.locked === false) delete mergedMeta.locked;
 
-    const nextMessages = applyConversationMetaMessage(currentMessages, mergedMeta);
+    const sysMsg = buildSystemMsg();
+    const nextMessages = applyConversationMetaMessage(
+      sysMsg ? [...currentMessages, sysMsg] : currentMessages,
+      mergedMeta
+    );
     const updatePayload: Record<string, unknown> = {
       messagesJson: serializeEscalationMessages(nextMessages),
       updatedAt: serverTimestamp(),

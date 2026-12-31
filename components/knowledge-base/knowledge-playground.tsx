@@ -105,7 +105,7 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
                 Knowledge Test Playground
               </h2>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                Test how your assigned voice agent answers customer questions using RAG.
+                Test how your assigned AI agent answers customer questions using RAG.
               </p>
             </div>
           </div>
@@ -116,7 +116,7 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
                 htmlFor="playground-agent"
                 className="block text-xs font-medium text-neutral-700 dark:text-neutral-300"
               >
-                Select Voice Chatbot
+                Select AI Chatbot
               </label>
               <select
                 id="playground-agent"
@@ -164,7 +164,7 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 disabled:opacity-60 whitespace-nowrap"
             >
               <Send className="h-4 w-4" />
-              {loading ? 'Generating Answer...' : 'Ask Voice Chatbot'}
+              {loading ? 'Generating Answer...' : 'Ask AI Chatbot'}
             </button>
           </form>
         </div>
@@ -205,7 +205,7 @@ export function KnowledgePlayground({ scopedAgentId }: { scopedAgentId?: string 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-indigo-700 dark:text-indigo-400">
                   <div className="flex items-center gap-2">
                     <Bot className="h-4 w-4" />
-                    <span>Chatbot Answer ({selectedAgent?.name || 'Voice Chatbot'})</span>
+                    <span>Chatbot Answer ({selectedAgent?.name || 'AI Chatbot'})</span>
                   </div>
                   {result.customResponseMatched && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-blue-600/10 px-2 py-0.5 text-[11px] font-semibold text-blue-700">

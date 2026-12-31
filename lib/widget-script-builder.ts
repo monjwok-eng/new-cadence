@@ -70,7 +70,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
           '&page=' +
           encodeURIComponent(pageUrl);
         iframe.title = agentName + ' - Powered by JWOKTA';
-        iframe.setAttribute('allow', 'microphone; autoplay; clipboard-write');
+        iframe.setAttribute('allow', 'clipboard-write');
         iframe.style.width = '100%';
         iframe.style.height = '100%';
         iframe.style.border = 'none';
@@ -422,7 +422,7 @@ export const SHARED_WIDGET_RUNTIME_JS = String.raw`
           '&page=' +
           encodeURIComponent(pageUrl);
         iframeEl.title = agentName + ' - Powered by JWOKTA';
-        iframeEl.setAttribute('allow', 'microphone; autoplay; clipboard-write');
+        iframeEl.setAttribute('allow', 'clipboard-write');
         iframeEl.style.width = '100%';
         iframeEl.style.height = '100%';
         iframeEl.style.border = 'none';
