@@ -2543,7 +2543,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                       <div>
                         <div className="inline-flex items-center gap-3">
-                          <h1 className="text-[28px] sm:text-[30px] font-bold tracking-[-0.025em] text-neutral-900">
+                          <h1 className="font-display text-[30px] sm:text-[32px] font-bold leading-[1.1] tracking-[-0.03em] text-[#18181b]">
                             Dashboard
                           </h1>
                         </div>
@@ -2818,7 +2818,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     {/* Status & Preview */}
                     <div className="space-y-4 sm:space-y-6">
                       <div className="inline-flex items-center gap-3">
-                        <h2 className="text-[18px] font-semibold tracking-[-0.018em] text-neutral-900">
+                        <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#18181b]">
                           Status &amp; Preview
                         </h2>
                       </div>
@@ -2829,17 +2829,17 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                             <div className="flex items-start gap-3">
                               <PenLine className="h-5 w-5 shrink-0 text-neutral-600 mt-0.5" />
                               <div className="max-w-xl">
-                                <p className="text-[14px] font-semibold text-neutral-800">
+                                <p className="text-[14px] font-semibold tracking-[-0.01em] text-[#18181b]">
                                   Your chatbot doesn&apos;t know anything yet.
                                 </p>
-                                <p className="mt-1 text-[13.5px] font-normal leading-relaxed text-neutral-600">
+                                <p className="mt-1 text-[13.5px] font-normal leading-relaxed text-[#52525b]">
                                   Add links, files, or custom responses to train your chatbot and bring it to life!
                                 </p>
                                 <div className="mt-4 flex flex-wrap items-center gap-2.5">
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('links')}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-gray-200 bg-white px-3.5 py-1.5 text-[13.5px] font-semibold tracking-[-0.01em] text-[#18181b] shadow-xs transition-colors duration-150 hover:bg-gray-50 active:scale-[0.99]"
                                   >
                                     <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Links
@@ -2847,7 +2847,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('files')}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-gray-200 bg-white px-3.5 py-1.5 text-[13.5px] font-semibold tracking-[-0.01em] text-[#18181b] shadow-xs transition-colors duration-150 hover:bg-gray-50 active:scale-[0.99]"
                                   >
                                     <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Files
@@ -2855,7 +2855,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('custom-responses')}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-gray-200 bg-white px-3.5 py-1.5 text-[13.5px] font-semibold tracking-[-0.01em] text-[#18181b] shadow-xs transition-colors duration-150 hover:bg-gray-50 active:scale-[0.99]"
                                   >
                                     <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Custom Responses
@@ -2867,18 +2867,18 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                             <div className="flex items-start gap-3">
                               <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
                               <div className="max-w-xl">
-                                <p className="text-[14px] font-semibold text-neutral-900">
+                                <p className="text-[14px] font-semibold tracking-[-0.01em] text-[#18181b]">
                                   {agent.name} is trained with {agentKnowledge.length}{' '}
                                   knowledge source{agentKnowledge.length === 1 ? '' : 's'}.
                                 </p>
-                                <p className="mt-1 text-[13.5px] font-normal leading-relaxed text-neutral-600">
+                                <p className="mt-1 text-[13.5px] font-normal leading-relaxed text-[#52525b]">
                                   Your chatbot can answer questions from your indexed sources ({pagesConsumed} page{pagesConsumed === 1 ? '' : 's'}). Test it anytime using the floating chat bubble.
                                 </p>
                                 <div className="mt-4 flex flex-wrap items-center gap-2.5">
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('links')}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-gray-200 bg-white px-3.5 py-1.5 text-[13.5px] font-semibold tracking-[-0.01em] text-[#18181b] shadow-xs transition-colors duration-150 hover:bg-gray-50 active:scale-[0.99]"
                                   >
                                     <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Links
@@ -2886,7 +2886,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('files')}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-gray-200 bg-white px-3.5 py-1.5 text-[13.5px] font-semibold tracking-[-0.01em] text-[#18181b] shadow-xs transition-colors duration-150 hover:bg-gray-50 active:scale-[0.99]"
                                   >
                                     <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Files
@@ -2894,7 +2894,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('custom-responses')}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-gray-200 bg-white px-3.5 py-1.5 text-[13.5px] font-semibold tracking-[-0.01em] text-[#18181b] shadow-xs transition-colors duration-150 hover:bg-gray-50 active:scale-[0.99]"
                                   >
                                     <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Custom Responses
@@ -2912,7 +2912,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     {/* Installation */}
                     <div className="space-y-4 sm:space-y-6">
                       <div className="inline-flex items-center gap-3">
-                        <h2 className="text-[18px] font-semibold tracking-[-0.018em] text-neutral-900">
+                        <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#18181b]">
                           Installation
                         </h2>
                       </div>
@@ -2923,14 +2923,14 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                           <div className="flex items-start gap-3">
                             <Copy className="h-5 w-5 shrink-0 text-blue-600 mt-0.5" />
                             <div className="min-w-0 flex-1">
-                              <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-blue-950">
+                              <h3 className="font-display text-[15px] font-semibold tracking-[-0.015em] text-blue-950">
                                 Chatbot ID
                               </h3>
                               <p className="mt-1 text-[13.5px] font-normal leading-relaxed text-blue-800/80">
                                 This is your unique chatbot identifier. Use this ID when integrating with third-party platforms like WordPress plugins.
                               </p>
                               <div className="mt-4 flex flex-wrap items-center gap-2">
-                                <code className="select-all rounded-lg border border-blue-200/70 bg-blue-100/80 px-3 py-1.5 font-mono text-[13px] text-blue-900">
+                                <code className="select-all rounded-[10px] border border-blue-200/70 bg-blue-100/80 px-3 py-1.5 font-mono text-[13px] text-blue-900">
                                   {agent.id}
                                 </code>
                                 <button
@@ -2938,7 +2938,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   onClick={() =>
                                     handleCopyDashboardValue('id', agent.id)
                                   }
-                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200/80 bg-white/80 px-2.5 py-1.5 text-[13px] font-medium text-blue-700 shadow-2xs transition-all duration-150 hover:bg-white hover:text-blue-800 active:scale-[0.98]"
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-blue-200/80 bg-white/85 px-3 py-1.5 text-[13px] font-semibold tracking-[-0.01em] text-blue-700 shadow-2xs transition-colors duration-150 hover:bg-white hover:text-blue-800 active:scale-[0.98]"
                                 >
                                   {copiedDashKey === 'id' ? (
                                     <>
@@ -2964,14 +2964,14 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                           <div className="flex items-start gap-3">
                             <Code2 className="h-5 w-5 shrink-0 text-blue-600 mt-0.5" />
                             <div className="min-w-0 flex-1">
-                              <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-blue-950">
+                              <h3 className="font-display text-[15px] font-semibold tracking-[-0.015em] text-blue-950">
                                 Embed Code
                               </h3>
                               <p className="mt-1 text-[13.5px] font-normal leading-relaxed text-blue-800/80">
                                 Copy this universal snippet and paste it into your HTML, React, or Next.js site to embed your chatbot.
                               </p>
                               <div className="mt-4">
-                                <div className="relative max-w-2xl rounded-lg border border-blue-200/70 bg-blue-100/80 p-3.5">
+                                <div className="relative max-w-2xl rounded-[10px] border border-blue-200/70 bg-blue-100/80 p-3.5">
                                   <code className="block select-all break-words pr-20 font-mono text-[12px] leading-relaxed text-blue-900">
                                     {dashboardEmbedCode}
                                   </code>
@@ -2983,7 +2983,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                         dashboardEmbedCode
                                       )
                                     }
-                                    className="absolute right-2 top-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200/80 bg-white/90 px-2.5 py-1 text-[12.5px] font-medium text-blue-700 shadow-2xs transition-all duration-150 hover:bg-white hover:text-blue-800 active:scale-[0.98]"
+                                    className="absolute right-2 top-2 inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-blue-200/80 bg-white/90 px-3 py-1 text-[12.5px] font-semibold tracking-[-0.01em] text-blue-700 shadow-2xs transition-colors duration-150 hover:bg-white hover:text-blue-800 active:scale-[0.98]"
                                   >
                                     {copiedDashKey === 'embed' ? (
                                       <>
