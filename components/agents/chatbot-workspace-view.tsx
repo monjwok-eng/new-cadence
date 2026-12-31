@@ -4808,7 +4808,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                           };
 
                           const baseThreadEntries = buildThreadEntries();
-                          const optimisticSystemEvents = (
+                          const optimisticSystemEvents: ThreadEntry[] = (
                             chatSystemEventsById[activeSelectedCall.id] || []
                           )
                             .filter(
@@ -4821,7 +4821,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               text: ev.text,
                               createdAtMs: ev.createdAtMs,
                             }));
-                          const threadEntries = [
+                          const threadEntries: ThreadEntry[] = [
                             ...baseThreadEntries,
                             ...optimisticSystemEvents,
                           ];
