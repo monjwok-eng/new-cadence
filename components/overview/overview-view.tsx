@@ -7,7 +7,6 @@ import {
   Check,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
-import { BrandMark } from '@/components/ui/brand-loader';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FloatingChatbotLauncher } from '@/components/embed/floating-chatbot-launcher';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -169,9 +168,13 @@ export function OverviewView() {
                   <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                     <Link
                       href={`/agents/${agent.id}`}
-                      className="flex h-12 w-12 items-center justify-center overflow-hidden ring-1 ring-gray-200 rounded-full bg-blue-600 text-white shrink-0"
+                      className="flex h-12 w-12 items-center justify-center overflow-hidden ring-1 ring-gray-200 rounded-full bg-white shrink-0"
                     >
-                      <BrandMark className="h-6 w-7 text-white" />
+                      <img
+                        src="/images/logos/jwokta-icon.png"
+                        alt="JWOKTA"
+                        className="h-8 w-8 object-contain"
+                      />
                     </Link>
 
                     <div className="min-w-0 flex-1 overflow-hidden text-ellipsis mr-auto">
