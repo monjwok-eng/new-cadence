@@ -334,22 +334,22 @@ export function LandingNavbar({
 
           {/* Desktop Right CTAs */}
           <div className="hidden shrink-0 items-center lg:flex">
-            <div className="flex items-center gap-2 whitespace-nowrap">
+            <div className="flex items-center gap-2.5 whitespace-nowrap">
               <Link
                 href="/login"
-                className="shrink-0 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] py-2 pl-4 pr-2 text-desktop-body-s-medium text-black transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 hover:[@media(hover:hover)]:text-[var(--nav-item-text-active)]"
+                className="shrink-0 whitespace-nowrap rounded-[10px] py-2 pl-4 pr-2 text-desktop-body-s-medium text-black transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 hover:[@media(hover:hover)]:text-[var(--nav-item-text-active)]"
               >
                 Login
               </Link>
               <Link
                 href="/enterprise"
-                className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-[var(--nav-cta-border)] bg-[color:var(--nav-cta-bg)] bg-[image:var(--nav-cta-sheen)] px-4 py-2 text-desktop-body-s-medium text-black shadow-[var(--nav-cta-shadow)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-[color:var(--nav-cta-bg)] disabled:pointer-events-none disabled:opacity-50 hover:[@media(hover:hover)]:bg-[color:var(--nav-cta-hover-bg)] hover:[@media(hover:hover)]:text-black"
+                className="inline-flex h-[42px] shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] border-[1.5px] border-[#1b1b1b] bg-white px-5 text-[14.5px] font-semibold tracking-[-0.01em] text-[#1b1b1b] transition-colors duration-150 ease-out hover:bg-[#f4f4f5] active:bg-[#e4e4e7] focus-visible:outline-2 focus-visible:outline-[#1b1b1b] focus-visible:outline-offset-2"
               >
                 Get a demo
               </Link>
               <Link
                 href="/signup"
-                className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[calc(var(--cornerL)*1px)] border border-[var(--nav-primary-border)] bg-[color:var(--nav-primary-bg)] bg-[image:var(--nav-primary-sheen)] px-4 py-2 text-desktop-body-s-medium text-[var(--nav-primary-text)] shadow-[var(--nav-primary-shadow)] transition-[background-color,color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-text-heading-v2 focus-visible:outline-offset-2 active:!bg-[color:var(--nav-primary-bg)] disabled:pointer-events-none disabled:opacity-50 hover:[@media(hover:hover)]:bg-[color:var(--nav-primary-hover-bg)]"
+                className="inline-flex h-[42px] shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] border-[1.5px] border-[#ef0006] bg-[#ef0006] px-5 text-[14.5px] font-semibold tracking-[-0.01em] text-white transition-colors duration-150 ease-out hover:border-[#d40005] hover:bg-[#d40005] active:border-[#b80004] active:bg-[#b80004] focus-visible:outline-2 focus-visible:outline-[#ef0006] focus-visible:outline-offset-2"
               >
                 Start free trial
               </Link>
