@@ -2543,7 +2543,9 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                       <div>
                         <div className="inline-flex items-center gap-3">
-                          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
+                          <h1 className="text-[28px] sm:text-[30px] font-bold tracking-[-0.025em] text-neutral-900">
+                            Dashboard
+                          </h1>
                         </div>
                       </div>
                     </div>
@@ -2554,10 +2556,10 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       <button
                         type="button"
                         onClick={() => handleSelectTab('links')}
-                        className={`group text-left bg-white shadow-sm transition-all duration-150 rounded-xl ${
+                        className={`group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl ${
                           linksCount === 0
-                            ? 'border-2 border-dashed border-blue-200 hover:bg-blue-50/30 hover:shadow-md hover:border-blue-300'
-                            : 'border border-gray-200 hover:shadow-md'
+                            ? 'border-[1.5px] border-dashed border-blue-200/90 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-300'
+                            : 'border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
                         }`}
                       >
                         <div className="p-6">
@@ -2566,24 +2568,24 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               <svg aria-hidden="true" className="h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM128.57,189.66l-5.46,5.45a44,44,0,0,1-62.22-62.22l24-24a44.08,44.08,0,0,1,55.56-5.48,8,8,0,0,1-8.9,13.3A28,28,0,0,0,96.2,120.2l-24,24a28,28,0,0,0,39.6,39.6l5.45-5.46a8,8,0,0,1,11.32,11.32Zm66.54-66.55-24,24a44.08,44.08,0,0,1-55.56,5.48,8,8,0,0,1,8.9-13.3,28.06,28.06,0,0,0,35.35-3.49l24-24a28,28,0,0,0-39.6-39.6l-5.45,5.46a8,8,0,0,1-11.32-11.32l5.46-5.45a44,44,0,0,1,62.22,62.22Z" /></svg>
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-gray-700 transition-colors duration-150 group-hover:text-gray-900">
+                              <p className="text-[13.5px] font-medium text-neutral-600 transition-colors duration-150 group-hover:text-neutral-900">
                                 Total Links
                               </p>
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                                 <p
-                                  className={`flex-1 text-3xl font-bold tabular-nums ${
-                                    linksCount === 0 ? 'text-gray-400' : 'text-gray-900'
+                                  className={`flex-1 text-[30px] font-bold tracking-[-0.025em] tabular-nums ${
+                                    linksCount === 0 ? 'text-neutral-400' : 'text-neutral-900'
                                   }`}
                                 >
                                   {linksCount}
                                 </p>
                                 {linksCount === 0 ? (
-                                  <div className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white transition-all duration-150 hover:bg-blue-700 hover:shadow-sm">
-                                    <Plus className="h-4 w-4" strokeWidth={2.5} />
+                                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(37,99,235,0.24)] transition-all duration-150 hover:bg-blue-700">
+                                    <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
                                     Add
                                   </div>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 text-sm font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
+                                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
                                     View Links
                                     <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                                   </span>
@@ -2598,10 +2600,10 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       <button
                         type="button"
                         onClick={() => handleSelectTab('files')}
-                        className={`group text-left bg-white shadow-sm transition-all duration-150 rounded-xl ${
+                        className={`group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl ${
                           filesCount === 0
-                            ? 'border-2 border-dashed border-blue-200 hover:bg-blue-50/30 hover:shadow-md hover:border-blue-300'
-                            : 'border border-gray-200 hover:shadow-md'
+                            ? 'border-[1.5px] border-dashed border-blue-200/90 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-300'
+                            : 'border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
                         }`}
                       >
                         <div className="p-6">
@@ -2610,24 +2612,24 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               <svg aria-hidden="true" className="h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M213.66,66.34l-40-40A8,8,0,0,0,168,24H88A16,16,0,0,0,72,40V56H56A16,16,0,0,0,40,72V216a16,16,0,0,0,16,16H168a16,16,0,0,0,16-16V200h16a16,16,0,0,0,16-16V72A8,8,0,0,0,213.66,66.34ZM136,192H88a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Zm0-32H88a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Zm64,24H184V104a8,8,0,0,0-2.34-5.66l-40-40A8,8,0,0,0,136,56H88V40h76.69L200,75.31Z" /></svg>
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-gray-700 transition-colors duration-150 group-hover:text-gray-900">
+                              <p className="text-[13.5px] font-medium text-neutral-600 transition-colors duration-150 group-hover:text-neutral-900">
                                 Total Files
                               </p>
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                                 <p
-                                  className={`flex-1 text-3xl font-bold tabular-nums ${
-                                    filesCount === 0 ? 'text-gray-400' : 'text-gray-900'
+                                  className={`flex-1 text-[30px] font-bold tracking-[-0.025em] tabular-nums ${
+                                    filesCount === 0 ? 'text-neutral-400' : 'text-neutral-900'
                                   }`}
                                 >
                                   {filesCount}
                                 </p>
                                 {filesCount === 0 ? (
-                                  <div className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white transition-all duration-150 hover:bg-blue-700 hover:shadow-sm">
-                                    <Plus className="h-4 w-4" strokeWidth={2.5} />
+                                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(37,99,235,0.24)] transition-all duration-150 hover:bg-blue-700">
+                                    <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
                                     Add
                                   </div>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 text-sm font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
+                                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
                                     View Files
                                     <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                                   </span>
@@ -2642,10 +2644,10 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       <button
                         type="button"
                         onClick={() => handleSelectTab('custom-responses')}
-                        className={`group text-left bg-white shadow-sm transition-all duration-150 rounded-xl ${
+                        className={`group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl ${
                           customResponsesCount === 0
-                            ? 'border-2 border-dashed border-blue-200 hover:bg-blue-50/30 hover:shadow-md hover:border-blue-300'
-                            : 'border border-gray-200 hover:shadow-md'
+                            ? 'border-[1.5px] border-dashed border-blue-200/90 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-300'
+                            : 'border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
                         }`}
                       >
                         <div className="p-6">
@@ -2654,26 +2656,26 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               <svg aria-hidden="true" className="h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M116,72v88a48.05,48.05,0,0,1-48,48,8,8,0,0,1,0-16,32,32,0,0,0,32-32v-8H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56h60A16,16,0,0,1,116,72ZM216,56H156a16,16,0,0,0-16,16v64a16,16,0,0,0,16,16h60v8a32,32,0,0,1-32,32,8,8,0,0,0,0,16,48.05,48.05,0,0,0,48-48V72A16,16,0,0,0,216,56Z" /></svg>
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-gray-700 transition-colors duration-150 group-hover:text-gray-900">
+                              <p className="text-[13.5px] font-medium text-neutral-600 transition-colors duration-150 group-hover:text-neutral-900">
                                 Total Custom Responses
                               </p>
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                                 <p
-                                  className={`flex-1 text-3xl font-bold tabular-nums ${
+                                  className={`flex-1 text-[30px] font-bold tracking-[-0.025em] tabular-nums ${
                                     customResponsesCount === 0
-                                      ? 'text-gray-400'
-                                      : 'text-gray-900'
+                                      ? 'text-neutral-400'
+                                      : 'text-neutral-900'
                                   }`}
                                 >
                                   {customResponsesCount}
                                 </p>
                                 {customResponsesCount === 0 ? (
-                                  <div className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white transition-all duration-150 hover:bg-blue-700 hover:shadow-sm">
-                                    <Plus className="h-4 w-4" strokeWidth={2.5} />
+                                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(37,99,235,0.24)] transition-all duration-150 hover:bg-blue-700">
+                                    <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
                                     Add
                                   </div>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 text-sm font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
+                                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
                                     View Responses
                                     <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                                   </span>
@@ -2685,22 +2687,22 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       </button>
 
                       {/* Total Messages */}
-                      <div className="group rounded-xl border border-gray-200 bg-white shadow-sm transition-all duration-150 hover:shadow-md">
+                      <div className="group rounded-xl border border-neutral-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]">
                         <div className="p-6">
                           <div className="flex items-start gap-3">
                             <svg aria-hidden="true" className="h-8 w-8 shrink-0 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,48H48V48H72v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24Z" /></svg>
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-gray-700 transition-colors duration-200 group-hover:text-gray-900">
+                              <p className="text-[13.5px] font-medium text-neutral-600 transition-colors duration-200 group-hover:text-neutral-900">
                                 Total Messages
                               </p>
                               <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-                                <p className="flex-1 text-3xl font-bold text-gray-900 tabular-nums">
+                                <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
                                   {agentCalls.length}
                                 </p>
                                 <button
                                   type="button"
                                   onClick={() => handleSelectTab('logs')}
-                                  className="inline-flex items-center gap-1 text-sm font-semibold leading-6 text-blue-600 transition-all duration-150 hover:gap-1.5 hover:text-blue-700"
+                                  className="inline-flex cursor-pointer items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 hover:gap-1.5 hover:text-blue-700"
                                 >
                                   View Chat History
                                   <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -2712,22 +2714,22 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       </div>
 
                       {/* Positive Feedback */}
-                      <div className="group rounded-xl border border-gray-200 bg-white shadow-sm transition-all duration-150 hover:shadow-md">
+                      <div className="group rounded-xl border border-neutral-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]">
                         <div className="p-6">
                           <div className="flex items-start gap-3">
                             <svg aria-hidden="true" className="h-8 w-8 shrink-0 text-green-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M234,80.12A24,24,0,0,0,216,72H160V56a40,40,0,0,0-40-40,8,8,0,0,0-7.16,4.42L75.06,96H32a16,16,0,0,0-16,16v88a16,16,0,0,0,16,16H204a24,24,0,0,0,23.82-21l12-96A24,24,0,0,0,234,80.12ZM32,112H72v88H32Z" /></svg>
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-gray-700 transition-colors duration-200 group-hover:text-gray-900">
+                              <p className="text-[13.5px] font-medium text-neutral-600 transition-colors duration-200 group-hover:text-neutral-900">
                                 Positive Feedback
                               </p>
                               <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-                                <p className="flex-1 text-3xl font-bold text-gray-900 tabular-nums">
+                                <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
                                   {feedbackStats.positivePct}%
                                 </p>
                                 <button
                                   type="button"
                                   onClick={() => handleSelectTab('logs')}
-                                  className="inline-flex items-center gap-1 text-sm font-semibold leading-6 text-blue-600 transition-all duration-150 hover:gap-1.5 hover:text-blue-700"
+                                  className="inline-flex cursor-pointer items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 hover:gap-1.5 hover:text-blue-700"
                                 >
                                   View Feedback
                                   <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -2739,22 +2741,22 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       </div>
 
                       {/* Negative Feedback */}
-                      <div className="group rounded-xl border border-gray-200 bg-white shadow-sm transition-all duration-150 hover:shadow-md">
+                      <div className="group rounded-xl border border-neutral-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]">
                         <div className="p-6">
                           <div className="flex items-start gap-3">
                             <svg aria-hidden="true" className="h-8 w-8 shrink-0 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M239.82,157l-12-96A24,24,0,0,0,204,40H32A16,16,0,0,0,16,56v88a16,16,0,0,0,16,16H75.06l37.78,75.58A8,8,0,0,0,120,240a40,40,0,0,0,40-40V184h56a24,24,0,0,0,23.82-27ZM72,144H32V56H72Z" /></svg>
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-gray-700 transition-colors duration-200 group-hover:text-gray-900">
+                              <p className="text-[13.5px] font-medium text-neutral-600 transition-colors duration-200 group-hover:text-neutral-900">
                                 Negative Feedback
                               </p>
                               <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-                                <p className="flex-1 text-3xl font-bold text-gray-900 tabular-nums">
+                                <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
                                   {feedbackStats.negativePct}%
                                 </p>
                                 <button
                                   type="button"
                                   onClick={() => handleSelectTab('custom-responses')}
-                                  className="inline-flex items-center gap-1 text-sm font-semibold leading-6 text-blue-600 transition-all duration-150 hover:gap-1.5 hover:text-blue-700"
+                                  className="inline-flex cursor-pointer items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 hover:gap-1.5 hover:text-blue-700"
                                 >
                                   Review Queue
                                   <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -2766,13 +2768,13 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       </div>
 
                       {/* Total Pages Consumed */}
-                      <div className="group rounded-xl border border-gray-200 bg-white shadow-sm transition-all duration-150 hover:shadow-md">
+                      <div className="group rounded-xl border border-neutral-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]">
                         <div className="p-6">
                           <div className="flex items-start gap-3">
                             <svg aria-hidden="true" className="h-8 w-8 shrink-0 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM80,208H48V48H80Zm96-56H112a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm0-32H112a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Z" /></svg>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
-                                <p className="text-sm font-semibold text-gray-700 transition-colors duration-200 group-hover:text-gray-900">
+                                <p className="text-[13.5px] font-medium text-neutral-600 transition-colors duration-200 group-hover:text-neutral-900">
                                   Total Pages Consumed
                                 </p>
                                 <div
@@ -2788,12 +2790,12 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                     aria-label="A page represents 2,500 cleaned characters of content from your sources. Each webpage, document, or content unit is divided into pages based on this measurement."
                                     className="group/info cursor-pointer p-1"
                                   >
-                                    <Info className="h-4 w-4 text-gray-400 group-hover/info:text-gray-600" />
+                                    <Info className="h-4 w-4 text-neutral-400 group-hover/info:text-neutral-600" />
                                   </button>
                                   {pagesInfoOpen && (
                                     <div
                                       role="tooltip"
-                                      className="absolute bottom-full left-0 z-30 mb-2 w-64 rounded-lg bg-gray-900 p-2.5 text-xs font-normal leading-relaxed text-white shadow-lg"
+                                      className="absolute bottom-full left-0 z-30 mb-2 w-64 rounded-lg bg-neutral-900 p-2.5 text-xs font-normal leading-relaxed text-white shadow-lg"
                                     >
                                       A page represents 2,500 cleaned characters of content from your sources. Each webpage, document, or content unit is divided into pages based on this measurement.
                                     </div>
@@ -2801,7 +2803,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 </div>
                               </div>
                               <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-                                <p className="flex-1 text-3xl font-bold text-gray-900 tabular-nums">
+                                <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
                                   {pagesConsumed}
                                 </p>
                               </div>
@@ -2811,51 +2813,51 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       </div>
                     </div>
 
-                    <hr className="border-gray-200" />
+                    <hr className="border-neutral-200/80" />
 
                     {/* Status & Preview */}
                     <div className="space-y-4 sm:space-y-6">
                       <div className="inline-flex items-center gap-3">
-                        <h2 className="text-xl font-bold text-gray-900">
+                        <h2 className="text-[18px] font-semibold tracking-[-0.018em] text-neutral-900">
                           Status &amp; Preview
                         </h2>
                       </div>
 
-                      <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-50 shadow-sm">
+                      <div className="relative overflow-hidden rounded-xl border border-neutral-200/90 bg-neutral-50/70 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                         <div className="p-6">
                           {agentKnowledge.length === 0 ? (
                             <div className="flex items-start gap-3">
-                              <PenLine className="h-6 w-6 shrink-0 text-gray-600" />
+                              <PenLine className="h-5 w-5 shrink-0 text-neutral-600 mt-0.5" />
                               <div className="max-w-xl">
-                                <p className="text-sm font-semibold text-gray-600">
+                                <p className="text-[14px] font-semibold text-neutral-800">
                                   Your chatbot doesn&apos;t know anything yet.
                                 </p>
-                                <p className="mt-1 text-sm font-normal text-gray-700">
+                                <p className="mt-1 text-[13.5px] font-normal leading-relaxed text-neutral-600">
                                   Add links, files, or custom responses to train your chatbot and bring it to life!
                                 </p>
-                                <div className="mt-4 flex flex-wrap items-center gap-3">
+                                <div className="mt-4 flex flex-wrap items-center gap-2.5">
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('links')}
-                                    className="inline-flex items-center gap-1.5 rounded-md border border-gray-600 px-3 py-1.5 text-sm font-semibold leading-6 text-gray-600 transition-all duration-150 hover:bg-gray-100 hover:text-gray-700"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
                                   >
-                                    <Plus className="h-4 w-4 text-blue-600" strokeWidth={2.5} />
+                                    <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Links
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('files')}
-                                    className="inline-flex items-center gap-1.5 rounded-md border border-gray-600 px-3 py-1.5 text-sm font-semibold leading-6 text-gray-600 transition-all duration-150 hover:bg-gray-100 hover:text-gray-700"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
                                   >
-                                    <Plus className="h-4 w-4 text-blue-600" strokeWidth={2.5} />
+                                    <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Files
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('custom-responses')}
-                                    className="inline-flex items-center gap-1.5 rounded-md border border-gray-600 px-3 py-1.5 text-sm font-semibold leading-6 text-gray-600 transition-all duration-150 hover:bg-gray-100 hover:text-gray-700"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
                                   >
-                                    <Plus className="h-4 w-4 text-blue-600" strokeWidth={2.5} />
+                                    <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Custom Responses
                                   </button>
                                 </div>
@@ -2863,38 +2865,38 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                             </div>
                           ) : (
                             <div className="flex items-start gap-3">
-                              <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
+                              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
                               <div className="max-w-xl">
-                                <p className="text-sm font-semibold text-gray-800">
+                                <p className="text-[14px] font-semibold text-neutral-900">
                                   {agent.name} is trained with {agentKnowledge.length}{' '}
                                   knowledge source{agentKnowledge.length === 1 ? '' : 's'}.
                                 </p>
-                                <p className="mt-1 text-sm font-normal text-gray-600">
+                                <p className="mt-1 text-[13.5px] font-normal leading-relaxed text-neutral-600">
                                   Your chatbot can answer questions from your indexed sources ({pagesConsumed} page{pagesConsumed === 1 ? '' : 's'}). Test it anytime using the floating chat bubble.
                                 </p>
-                                <div className="mt-4 flex flex-wrap items-center gap-3">
+                                <div className="mt-4 flex flex-wrap items-center gap-2.5">
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('links')}
-                                    className="inline-flex items-center gap-1.5 rounded-md border border-gray-600 px-3 py-1.5 text-sm font-semibold leading-6 text-gray-600 transition-all duration-150 hover:bg-gray-100 hover:text-gray-700"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
                                   >
-                                    <Plus className="h-4 w-4 text-blue-600" strokeWidth={2.5} />
+                                    <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Links
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('files')}
-                                    className="inline-flex items-center gap-1.5 rounded-md border border-gray-600 px-3 py-1.5 text-sm font-semibold leading-6 text-gray-600 transition-all duration-150 hover:bg-gray-100 hover:text-gray-700"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
                                   >
-                                    <Plus className="h-4 w-4 text-blue-600" strokeWidth={2.5} />
+                                    <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Files
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleSelectTab('custom-responses')}
-                                    className="inline-flex items-center gap-1.5 rounded-md border border-gray-600 px-3 py-1.5 text-sm font-semibold leading-6 text-gray-600 transition-all duration-150 hover:bg-gray-100 hover:text-gray-700"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 active:scale-[0.99]"
                                   >
-                                    <Plus className="h-4 w-4 text-blue-600" strokeWidth={2.5} />
+                                    <Plus className="h-3.5 w-3.5 text-blue-600" strokeWidth={2.5} />
                                     Add Custom Responses
                                   </button>
                                 </div>
@@ -2905,30 +2907,30 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       </div>
                     </div>
 
-                    <hr className="border-gray-200" />
+                    <hr className="border-neutral-200/80" />
 
                     {/* Installation */}
                     <div className="space-y-4 sm:space-y-6">
                       <div className="inline-flex items-center gap-3">
-                        <h2 className="text-xl font-bold text-gray-900">
+                        <h2 className="text-[18px] font-semibold tracking-[-0.018em] text-neutral-900">
                           Installation
                         </h2>
                       </div>
 
                       {/* Chatbot ID */}
-                      <div className="rounded-xl border border-blue-200 bg-blue-50 shadow-sm">
+                      <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                         <div className="p-6">
                           <div className="flex items-start gap-3">
-                            <Copy className="h-6 w-6 shrink-0 text-blue-600" />
+                            <Copy className="h-5 w-5 shrink-0 text-blue-600 mt-0.5" />
                             <div className="min-w-0 flex-1">
-                              <h3 className="text-base font-bold text-blue-900">
+                              <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-blue-950">
                                 Chatbot ID
                               </h3>
-                              <p className="mt-1 text-sm font-normal text-blue-700">
+                              <p className="mt-1 text-[13.5px] font-normal leading-relaxed text-blue-800/80">
                                 This is your unique chatbot identifier. Use this ID when integrating with third-party platforms like WordPress plugins.
                               </p>
                               <div className="mt-4 flex flex-wrap items-center gap-2">
-                                <code className="select-all rounded-lg bg-blue-100 px-3 py-2 font-mono text-sm text-blue-800">
+                                <code className="select-all rounded-lg border border-blue-200/70 bg-blue-100/80 px-3 py-1.5 font-mono text-[13px] text-blue-900">
                                   {agent.id}
                                 </code>
                                 <button
@@ -2936,16 +2938,16 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   onClick={() =>
                                     handleCopyDashboardValue('id', agent.id)
                                   }
-                                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-blue-600 transition-all duration-150 hover:bg-blue-100 hover:text-blue-500"
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200/80 bg-white/80 px-2.5 py-1.5 text-[13px] font-medium text-blue-700 shadow-2xs transition-all duration-150 hover:bg-white hover:text-blue-800 active:scale-[0.98]"
                                 >
                                   {copiedDashKey === 'id' ? (
                                     <>
-                                      <Check className="h-4 w-4" />
-                                      Copied
+                                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                      <span className="text-emerald-700">Copied</span>
                                     </>
                                   ) : (
                                     <>
-                                      <Copy className="h-4 w-4" />
+                                      <Copy className="h-3.5 w-3.5" />
                                       Copy
                                     </>
                                   )}
@@ -2957,20 +2959,20 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       </div>
 
                       {/* Embed Code */}
-                      <div className="rounded-xl border border-blue-200 bg-blue-50 shadow-sm">
+                      <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                         <div className="p-6">
                           <div className="flex items-start gap-3">
-                            <Code2 className="h-6 w-6 shrink-0 text-blue-600" />
+                            <Code2 className="h-5 w-5 shrink-0 text-blue-600 mt-0.5" />
                             <div className="min-w-0 flex-1">
-                              <h3 className="text-base font-bold text-blue-900">
+                              <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-blue-950">
                                 Embed Code
                               </h3>
-                              <p className="mt-1 text-sm font-normal text-blue-700">
+                              <p className="mt-1 text-[13.5px] font-normal leading-relaxed text-blue-800/80">
                                 Copy this universal snippet and paste it into your HTML, React, or Next.js site to embed your chatbot.
                               </p>
                               <div className="mt-4">
-                                <div className="relative max-w-2xl rounded-lg bg-blue-100 p-3">
-                                  <code className="block select-all break-words pr-20 font-mono text-xs leading-relaxed text-blue-800">
+                                <div className="relative max-w-2xl rounded-lg border border-blue-200/70 bg-blue-100/80 p-3.5">
+                                  <code className="block select-all break-words pr-20 font-mono text-[12px] leading-relaxed text-blue-900">
                                     {dashboardEmbedCode}
                                   </code>
                                   <button
@@ -2981,16 +2983,16 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                         dashboardEmbedCode
                                       )
                                     }
-                                    className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-blue-600 transition-all duration-150 hover:bg-blue-200 hover:text-blue-500"
+                                    className="absolute right-2 top-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200/80 bg-white/90 px-2.5 py-1 text-[12.5px] font-medium text-blue-700 shadow-2xs transition-all duration-150 hover:bg-white hover:text-blue-800 active:scale-[0.98]"
                                   >
                                     {copiedDashKey === 'embed' ? (
                                       <>
-                                        <Check className="h-4 w-4" />
-                                        Copied
+                                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                        <span className="text-emerald-700">Copied</span>
                                       </>
                                     ) : (
                                       <>
-                                        <Copy className="h-4 w-4" />
+                                        <Copy className="h-3.5 w-3.5" />
                                         Copy
                                       </>
                                     )}

@@ -85,7 +85,7 @@ export function OverviewView() {
       <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
         <div>
           <div className="inline-flex items-center gap-3">
-            <h1 className="text-3xl font-bold text-gray-900">
+            <h1 className="text-[28px] sm:text-[30px] font-bold tracking-[-0.025em] text-neutral-900">
               Chatbots
             </h1>
             <button
@@ -97,11 +97,11 @@ export function OverviewView() {
                   variant: 'default',
                 })
               }
-              className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700"
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-blue-50/90 px-2.5 py-1.5 text-[13px] font-medium tracking-[-0.01em] text-blue-700 ring-1 ring-inset ring-blue-200/90 transition-all duration-150 hover:bg-blue-600 hover:text-white hover:ring-blue-600 active:scale-[0.99]"
             >
               <svg
                 aria-hidden="true"
-                className="h-5 w-5 -ml-0.5"
+                className="h-4.5 w-4.5 -ml-0.5"
                 xmlns="http://www.w3.org/2000/svg"
                 fill="currentColor"
                 viewBox="0 0 256 256"
@@ -115,7 +115,7 @@ export function OverviewView() {
 
         <Link
           href="/create-chatbot"
-          className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:w-auto"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2.5 text-[13.5px] font-semibold tracking-[-0.01em] text-white shadow-[0_1px_2px_rgba(37,99,235,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] transition-all duration-150 hover:bg-blue-700 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:w-auto"
         >
           <svg
             aria-hidden="true"
@@ -132,22 +132,26 @@ export function OverviewView() {
 
       {/* Horizontal Chatbot Cards Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2">
+        <div
+          role="status"
+          aria-label="Loading chatbots"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2"
+        >
           {Array.from({ length: 2 }).map((_, i) => (
             <div
               key={i}
-              className="bg-white shadow-sm rounded-xl border border-gray-200"
+              className="rounded-xl border border-neutral-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
             >
               <div className="p-6">
                 <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                   <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
-                  <div className="min-w-0 flex-1 overflow-hidden text-ellipsis mr-auto">
-                    <Skeleton className="h-7 w-28" />
+                  <div className="mr-auto min-w-0 flex-1 space-y-2 overflow-hidden">
+                    <Skeleton className="h-5 w-36 rounded-md" />
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:justify-end">
-                    <Skeleton className="h-6 w-20" />
-                    <Skeleton className="h-6 w-24" />
-                    <Skeleton className="h-6 w-16" />
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-3 lg:justify-end">
+                    <Skeleton className="h-7 w-22 rounded-lg" />
+                    <Skeleton className="h-7 w-24 rounded-lg" />
+                    <Skeleton className="h-7 w-18 rounded-lg" />
                   </div>
                 </div>
               </div>
@@ -162,13 +166,13 @@ export function OverviewView() {
             return (
               <div
                 key={agent.id}
-                className="bg-white shadow-sm rounded-xl border border-gray-200"
+                className="rounded-xl border border-neutral-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]"
               >
                 <div className="p-6">
                   <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                     <Link
                       href={`/agents/${agent.id}`}
-                      className="flex h-12 w-12 items-center justify-center overflow-hidden ring-1 ring-gray-200 rounded-full bg-white shrink-0"
+                      className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-neutral-200/90 transition-transform duration-150 hover:scale-[1.03]"
                     >
                       <img
                         src="/images/logos/jwokta-icon.png"
@@ -177,39 +181,39 @@ export function OverviewView() {
                       />
                     </Link>
 
-                    <div className="min-w-0 flex-1 overflow-hidden text-ellipsis mr-auto">
+                    <div className="mr-auto min-w-0 flex-1 overflow-hidden text-ellipsis">
                       <Link
                         href={`/agents/${agent.id}`}
-                        className="text-lg font-bold text-gray-900"
+                        className="text-[16.5px] font-semibold tracking-[-0.015em] text-neutral-900 transition-colors duration-150 hover:text-blue-600"
                       >
                         {agent.name}
                       </Link>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:justify-end">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-2 lg:justify-end">
                       <Link
                         href={`/agents/${agent.id}/chat`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold leading-6 text-gray-500 transition-all duration-150 hover:text-gray-900 whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-neutral-600 transition-all duration-150 hover:bg-neutral-100 hover:text-neutral-900"
                       >
-                        <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M228,104a12,12,0,0,1-24,0V69l-59.51,59.51a12,12,0,0,1-17-17L187,52H152a12,12,0,0,1,0-24h64a12,12,0,0,1,12,12Zm-44,24a12,12,0,0,0-12,12v64H52V84h64a12,12,0,0,0,0-24H48A20,20,0,0,0,28,80V208a20,20,0,0,0,20,20H176a20,20,0,0,0,20-20V140A12,12,0,0,0,184,128Z"></path></svg>
+                        <svg aria-hidden="true" className="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M228,104a12,12,0,0,1-24,0V69l-59.51,59.51a12,12,0,0,1-17-17L187,52H152a12,12,0,0,1,0-24h64a12,12,0,0,1,12,12Zm-44,24a12,12,0,0,0-12,12v64H52V84h64a12,12,0,0,0,0-24H48A20,20,0,0,0,28,80V208a20,20,0,0,0,20,20H176a20,20,0,0,0,20-20V140A12,12,0,0,0,184,128Z"></path></svg>
                         Chat Now
                       </Link>
 
                       <button
                         type="button"
                         onClick={(e) => handleCopyEmbed(e, agent.id, agent.name)}
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold leading-6 text-gray-500 transition-all duration-150 hover:text-gray-900 whitespace-nowrap"
+                        className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-neutral-600 transition-all duration-150 hover:bg-neutral-100 hover:text-neutral-900"
                       >
                         {isCopied ? (
                           <>
-                            <Check className="h-5 w-5 text-emerald-600" />
+                            <Check className="h-4 w-4 text-emerald-600" />
                             <span className="text-emerald-600">Copied</span>
                           </>
                         ) : (
                           <>
-                            <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z"></path></svg>
+                            <svg aria-hidden="true" className="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z"></path></svg>
                             Copy Embed
                           </>
                         )}
@@ -220,9 +224,9 @@ export function OverviewView() {
                         aria-label={`Delete ${agent.name}`}
                         disabled={deleting && deleteTarget?.id === agent.id}
                         onClick={() => setDeleteTarget({ id: agent.id, name: agent.name })}
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold leading-6 text-gray-500 transition-all duration-150 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                        className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-neutral-500 transition-all duration-150 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"></path></svg>
+                        <svg aria-hidden="true" className="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"></path></svg>
                         Delete
                       </button>
                     </div>
