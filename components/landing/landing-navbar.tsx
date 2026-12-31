@@ -198,7 +198,7 @@ export function LandingNavbar({
           aria-label="Announcement"
           className="relative w-full bg-[#f0f99e] text-[#18181b]"
         >
-          <div className="mx-auto flex max-w-(--breakpoint-xl) flex-col items-center justify-center gap-1 px-10 py-2.5 text-center text-[14px] leading-[1.4] sm:flex-row sm:gap-2.5 sm:py-2 sm:text-[14.5px]">
+          <div className="mx-auto flex max-w-(--breakpoint-xl) flex-col items-center justify-center gap-1 px-10 py-2.5 text-center text-[14px] leading-[1.4] sm:flex-row sm:gap-2.5 sm:py-2 sm:text-[14.5px] lg:min-h-[56px] lg:gap-3.5 lg:px-14 lg:py-4 lg:text-[16px]">
             <p className="font-normal text-[#18181b]">
               57% of support chats involve potential buyers. How many sales are you missing?
             </p>
@@ -207,16 +207,16 @@ export function LandingNavbar({
               className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#18181b] underline decoration-[1.5px] underline-offset-4 transition-opacity hover:opacity-75"
             >
               <span>Read now</span>
-              <span aria-hidden="true" className="text-[13px] leading-none">↗</span>
+              <span aria-hidden="true" className="text-[13px] leading-none lg:text-[15px]">↗</span>
             </Link>
           </div>
           <button
             type="button"
             onClick={() => setBannerVisible(false)}
             aria-label="Dismiss announcement"
-            className="absolute right-3 top-2.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#18181b]/80 transition-colors hover:bg-black/5 hover:text-[#18181b] sm:top-1/2 sm:-translate-y-1/2"
+            className="absolute right-3 top-2.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#18181b]/80 transition-colors hover:bg-black/5 hover:text-[#18181b] sm:top-1/2 sm:-translate-y-1/2 lg:right-5 lg:h-8 lg:w-8"
           >
-            <X className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+            <X className="h-[18px] w-[18px] lg:h-5 lg:w-5" strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
       )}
