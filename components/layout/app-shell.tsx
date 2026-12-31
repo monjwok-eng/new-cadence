@@ -5,10 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   AlertTriangle,
-  MailCheck,
   MessageSquareMore,
   MessageSquareText,
-  RefreshCw,
   X,
 } from 'lucide-react';
 import {
@@ -305,164 +303,185 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
 
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-white px-4 py-10 text-[#1b1b20]">
-        <div className="mb-8">
-          <CadenceLogo className="h-8 w-auto" />
-        </div>
+      <div className="flex min-h-screen flex-col bg-white text-[#1b1b20]">
+        {/* Top Header */}
+        <header className="flex w-full items-center justify-between px-6 py-5 sm:px-8">
+          <CadenceLogo className="h-7 w-auto" />
+          <button
+            type="button"
+            onClick={async () => {
+              await logout();
+              router.push('/login');
+            }}
+            className="cursor-pointer rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-800 shadow-2xs transition-colors hover:bg-gray-50"
+          >
+            Log out
+          </button>
+        </header>
 
-        <div className="w-full max-w-[440px] rounded-2xl border border-gray-200 bg-white p-7 text-center shadow-[0_8px_30px_rgba(15,23,42,0.06)] sm:p-9">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-100 bg-blue-50 text-blue-600">
-            <MailCheck className="h-6 w-6" />
-          </div>
-          <h1 className="mt-5 text-[22px] font-bold tracking-[-0.02em] text-[#1b1b20]">
-            Verify your email
-          </h1>
-          <p className="mt-2 text-[14.5px] leading-[1.5] text-gray-500">
-            Enter the 6-digit verification code sent to{' '}
-            <span className="font-semibold text-[#1b1b20]">
-              {targetVerifyEmail}
-            </span>
-          </p>
+        {/* Main Centered Content */}
+        <main className="flex flex-1 flex-col items-center justify-center px-4 pb-16 text-center">
+          <div className="w-full max-w-[420px]">
+            <h1 className="text-[26px] font-bold tracking-[-0.02em] text-[#1b1b20] sm:text-[28px]">
+              Confirm your email address
+            </h1>
+            <p className="mt-3 text-[15px] leading-[1.55] text-gray-600">
+              Enter the 6-digit code
+              <br />
+              we sent to{' '}
+              <span className="font-semibold text-[#1b1b20]">
+                {targetVerifyEmail}
+              </span>
+            </p>
 
-          {/* 6-digit verification code inputs */}
-          <div className="mt-7 flex items-center justify-center gap-2 sm:gap-2.5">
-            {verificationCode.map((digit, idx) => (
-              <input
-                key={idx}
-                id={`verify-code-${idx}`}
-                type="text"
-                inputMode="numeric"
-                autoComplete={idx === 0 ? 'one-time-code' : 'off'}
-                maxLength={1}
-                aria-label={`Verification code digit ${idx + 1}`}
-                value={digit}
-                onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, '').slice(-1);
-                  const next = [...verificationCode];
-                  next[idx] = val;
-                  setVerificationCode(next);
-                  setVerifyError('');
-                  setVerifySuccess('');
-                  if (val && idx < 5) {
-                    document.getElementById(`verify-code-${idx + 1}`)?.focus();
-                  }
-                  if (val && next.every((d) => d.length === 1)) {
-                    void handleVerifyCheck(next.join(''));
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Backspace' && !verificationCode[idx] && idx > 0) {
-                    document.getElementById(`verify-code-${idx - 1}`)?.focus();
-                  }
-                }}
-                onPaste={(e) => {
-                  const pasted = e.clipboardData
-                    .getData('text')
-                    .replace(/\D/g, '')
-                    .slice(0, 6);
-                  if (!pasted) return;
-                  e.preventDefault();
-                  const next = ['', '', '', '', '', ''];
-                  pasted.split('').forEach((ch, i) => {
-                    next[i] = ch;
-                  });
-                  setVerificationCode(next);
-                  setVerifyError('');
-                  setVerifySuccess('');
-                  const focusIdx = Math.min(pasted.length, 5);
-                  document.getElementById(`verify-code-${focusIdx}`)?.focus();
-                  if (pasted.length === 6) {
-                    void handleVerifyCheck(pasted);
-                  }
-                }}
-                className="h-13 w-11 rounded-xl border border-gray-200 bg-white text-center font-mono text-lg font-bold text-[#1b1b20] transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none sm:w-12"
-              />
-            ))}
-          </div>
-
-          {verifyError && (
-            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
-              {verifyError}
-            </div>
-          )}
-
-          {verifySuccess && (
-            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700">
-              {verifySuccess}
-            </div>
-          )}
-
-          <div className="mt-7 space-y-2.5">
-            <button
-              type="button"
-              disabled={verifyingCheck || codeValue.length !== 6}
-              onClick={() => void handleVerifyCheck()}
-              className="relative inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl bg-blue-600 px-4 text-[14.5px] font-semibold text-white shadow-[0_2px_8px_rgba(37,99,235,0.22)] transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {verifyingCheck && (
-                <span
-                  aria-hidden="true"
-                  className="btn-wave-shimmer pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+            {/* 6-digit verification code inputs */}
+            <div className="mt-8 flex items-center justify-center gap-2.5 sm:gap-3">
+              {verificationCode.map((digit, idx) => (
+                <input
+                  key={idx}
+                  id={`verify-code-${idx}`}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                  maxLength={1}
+                  disabled={verifyingCheck}
+                  aria-label={`Verification code digit ${idx + 1}`}
+                  value={digit}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '').slice(-1);
+                    const next = [...verificationCode];
+                    next[idx] = val;
+                    setVerificationCode(next);
+                    setVerifyError('');
+                    setVerifySuccess('');
+                    if (val && idx < 5) {
+                      document.getElementById(`verify-code-${idx + 1}`)?.focus();
+                    }
+                    if (val && next.every((d) => d.length === 1)) {
+                      void handleVerifyCheck(next.join(''));
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Backspace' && !verificationCode[idx] && idx > 0) {
+                      document.getElementById(`verify-code-${idx - 1}`)?.focus();
+                    }
+                  }}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData
+                      .getData('text')
+                      .replace(/\D/g, '')
+                      .slice(0, 6);
+                    if (!pasted) return;
+                    e.preventDefault();
+                    const next = ['', '', '', '', '', ''];
+                    pasted.split('').forEach((ch, i) => {
+                      next[i] = ch;
+                    });
+                    setVerificationCode(next);
+                    setVerifyError('');
+                    setVerifySuccess('');
+                    const focusIdx = Math.min(pasted.length, 5);
+                    document.getElementById(`verify-code-${focusIdx}`)?.focus();
+                    if (pasted.length === 6) {
+                      void handleVerifyCheck(pasted);
+                    }
+                  }}
+                  className="h-14 w-11 rounded-xl border border-gray-200 bg-white text-center text-xl font-semibold text-[#1b1b20] caret-blue-600 transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none disabled:opacity-60 sm:h-15 sm:w-12"
                 />
-              )}
-              {verifyingCheck ? (
-                <span className="relative z-10 inline-flex items-center gap-2.5">
-                  <span className="inline-flex items-center gap-[3px]" aria-hidden="true">
-                    {[0, 1, 2, 3].map((bar) => (
-                      <span
-                        key={bar}
-                        className="wave-bar h-3.5 w-[2.5px] rounded-full bg-white"
-                        style={{ animationDelay: `${bar * 0.12}s` }}
-                      />
-                    ))}
-                  </span>
-                  <span>Verifying</span>
-                </span>
-              ) : (
-                'Verify code'
-              )}
-            </button>
+              ))}
+            </div>
 
-            <button
-              type="button"
-              disabled={resendingEmail || resendCooldown > 0 || !targetVerifyEmail}
-              onClick={async () => {
-                if (!targetVerifyEmail) return;
-                setResendingEmail(true);
-                setVerifyError('');
-                setVerifySuccess('');
-                try {
-                  await sendVerificationCode(targetVerifyEmail);
-                  setVerifySuccess(`A new code was sent to ${targetVerifyEmail}.`);
-                } catch (err) {
-                  const msg = err instanceof Error ? err.message : 'Unable to send code.';
-                  setVerifyError(msg);
-                } finally {
-                  setResendingEmail(false);
-                }
-              }}
-              className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 text-[14px] font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {resendingEmail && <RefreshCw className="h-4 w-4 animate-spin" />}
-              {resendingEmail
-                ? 'Sending code...'
-                : resendCooldown > 0
-                  ? `Resend code in ${resendCooldown}s`
-                  : 'Resend code'}
-            </button>
+            {verifyingCheck && (
+              <p className="mt-4 text-xs font-medium text-blue-600">
+                Verifying code...
+              </p>
+            )}
 
-            <button
-              type="button"
-              onClick={async () => {
-                await logout();
-                router.push('/login');
-              }}
-              className="mt-1 w-full cursor-pointer rounded-lg px-4 py-2 text-xs font-medium text-gray-500 transition-colors hover:text-[#1b1b20]"
-            >
-              Sign out and use a different account
-            </button>
+            {verifyError && (
+              <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                {verifyError}
+              </div>
+            )}
+
+            {verifySuccess && (
+              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700">
+                {verifySuccess}
+              </div>
+            )}
+
+            {/* Open Gmail Button */}
+            <div className="mt-7 flex justify-center">
+              <a
+                href="https://mail.google.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2.5 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-[#1b1b20] shadow-2xs transition-colors hover:bg-gray-50"
+              >
+                <svg
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    fill="#4285F4"
+                    d="M22 6.27V18a2 2 0 0 1-2 2h-2V10.5l-6 4.5-6-4.5V20H4a2 2 0 0 1-2-2V6.27c0-1.63 1.85-2.57 3.16-1.59L12 9.81l6.84-5.13C20.15 3.7 22 4.64 22 6.27Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M18 20h2a2 2 0 0 0 2-2V6.27c0-1.63-1.85-2.57-3.16-1.59L18 5.31V20Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 15l6-4.5V5.31L12 9.81 6 5.31V10.5L12 15Z"
+                  />
+                  <path
+                    fill="#FBBC04"
+                    d="M2 6.27V18a2 2 0 0 0 2 2h2V5.31l-.84-.63C3.85 3.7 2 4.64 2 6.27Z"
+                  />
+                  <path
+                    fill="#C5221F"
+                    d="M22 6.27V8.5l-4 3V5.31l.84-.63C20.15 3.7 22 4.64 22 6.27Z"
+                  />
+                </svg>
+                <span>Open Gmail</span>
+              </a>
+            </div>
+
+            {/* Spam / Resend Footer */}
+            <p className="mt-7 text-sm leading-relaxed text-gray-600">
+              Didn&apos;t get an email? Check your{' '}
+              <span className="font-semibold text-[#1b1b20]">spam folder</span>
+              <br />
+              or{' '}
+              <button
+                type="button"
+                disabled={resendingEmail || resendCooldown > 0 || !targetVerifyEmail}
+                onClick={async () => {
+                  if (!targetVerifyEmail) return;
+                  setResendingEmail(true);
+                  setVerifyError('');
+                  setVerifySuccess('');
+                  try {
+                    await sendVerificationCode(targetVerifyEmail);
+                    setVerifySuccess(`A new code was sent to ${targetVerifyEmail}.`);
+                  } catch (err) {
+                    const msg = err instanceof Error ? err.message : 'Unable to send code.';
+                    setVerifyError(msg);
+                  } finally {
+                    setResendingEmail(false);
+                  }
+                }}
+                className="cursor-pointer font-medium text-blue-600 transition-colors hover:text-blue-700 hover:underline disabled:cursor-not-allowed disabled:opacity-60 disabled:no-underline"
+              >
+                {resendingEmail
+                  ? 'sending a new code...'
+                  : resendCooldown > 0
+                    ? `send a new code (${resendCooldown}s)`
+                    : 'send a new code.'}
+              </button>
+            </p>
           </div>
-        </div>
+        </main>
       </div>
     );
   }
