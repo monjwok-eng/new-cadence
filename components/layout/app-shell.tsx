@@ -303,9 +303,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
 
     return (
-      <div className="flex min-h-screen flex-col bg-white text-[#1b1b20]">
+      <div className="flex min-h-screen flex-col bg-white text-[#111827]">
         {/* Top Header */}
-        <header className="flex w-full items-center justify-between px-6 py-5 sm:px-8">
+        <header className="flex w-full items-center justify-between px-5 py-4 sm:px-8 sm:py-5">
           <CadenceLogo className="h-7 w-auto" />
           <button
             type="button"
@@ -313,35 +313,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               await logout();
               router.push('/login');
             }}
-            className="cursor-pointer rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-800 shadow-2xs transition-colors hover:bg-gray-50"
+            className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-[14.5px] font-medium text-[#111827] transition-colors hover:bg-gray-50"
           >
             Log out
           </button>
         </header>
 
         {/* Main Centered Content */}
-        <main className="flex flex-1 flex-col items-center justify-center px-4 pb-16 text-center">
-          <div className="w-full max-w-[420px]">
-            <h1 className="text-[26px] font-bold tracking-[-0.02em] text-[#1b1b20] sm:text-[28px]">
+        <main className="flex flex-1 flex-col items-center justify-center px-4 pb-20 text-center">
+          <div className="w-full max-w-[400px]">
+            <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[#111827] sm:text-[26px]">
               Confirm your email address
             </h1>
-            <p className="mt-3 text-[15px] leading-[1.55] text-gray-600">
+            <p className="mt-3 text-[15px] leading-[1.6] text-[#374151]">
               Enter the 6-digit code
               <br />
               we sent to{' '}
-              <span className="font-semibold text-[#1b1b20]">
+              <span className="font-semibold text-[#111827]">
                 {targetVerifyEmail}
               </span>
             </p>
 
             {/* 6-digit verification code inputs */}
-            <div className="mt-8 flex items-center justify-center gap-2.5 sm:gap-3">
+            <div className="mt-8 flex items-center justify-center gap-2 sm:gap-2.5">
               {verificationCode.map((digit, idx) => (
                 <input
                   key={idx}
                   id={`verify-code-${idx}`}
                   type="text"
                   inputMode="numeric"
+                  autoFocus={idx === 0}
                   autoComplete={idx === 0 ? 'one-time-code' : 'off'}
                   maxLength={1}
                   disabled={verifyingCheck}
@@ -386,25 +387,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       void handleVerifyCheck(pasted);
                     }
                   }}
-                  className="h-14 w-11 rounded-xl border border-gray-200 bg-white text-center text-xl font-semibold text-[#1b1b20] caret-blue-600 transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none disabled:opacity-60 sm:h-15 sm:w-12"
+                  className="h-[52px] w-[42px] rounded-lg border border-gray-300 bg-white text-center text-[20px] font-medium text-[#111827] caret-[#2563eb] transition focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb] focus:outline-none disabled:opacity-60 sm:h-[54px] sm:w-[46px]"
                 />
               ))}
             </div>
 
             {verifyingCheck && (
-              <p className="mt-4 text-xs font-medium text-blue-600">
+              <p className="mt-4 text-xs font-medium text-[#2563eb]">
                 Verifying code...
               </p>
             )}
 
             {verifyError && (
-              <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+              <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700">
                 {verifyError}
               </div>
             )}
 
             {verifySuccess && (
-              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700">
+              <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-700">
                 {verifySuccess}
               </div>
             )}
@@ -415,11 +416,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href="https://mail.google.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2.5 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-[#1b1b20] shadow-2xs transition-colors hover:bg-gray-50"
+                className="inline-flex h-[44px] items-center justify-center gap-2.5 rounded-lg border border-gray-300 bg-white px-5 text-[15px] font-semibold text-[#111827] transition-colors hover:bg-gray-50"
               >
                 <svg
                   aria-hidden="true"
-                  className="h-4 w-4 shrink-0"
+                  className="h-[18px] w-[18px] shrink-0"
                   viewBox="0 0 24 24"
                 >
                   <path
@@ -448,9 +449,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             {/* Spam / Resend Footer */}
-            <p className="mt-7 text-sm leading-relaxed text-gray-600">
+            <p className="mt-7 text-[14.5px] leading-[1.6] text-[#374151]">
               Didn&apos;t get an email? Check your{' '}
-              <span className="font-semibold text-[#1b1b20]">spam folder</span>
+              <span className="font-semibold text-[#111827]">spam folder</span>
               <br />
               or{' '}
               <button
@@ -471,7 +472,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setResendingEmail(false);
                   }
                 }}
-                className="cursor-pointer font-medium text-blue-600 transition-colors hover:text-blue-700 hover:underline disabled:cursor-not-allowed disabled:opacity-60 disabled:no-underline"
+                className="cursor-pointer font-normal text-[#0066ff] transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-60 disabled:no-underline"
               >
                 {resendingEmail
                   ? 'sending a new code...'
