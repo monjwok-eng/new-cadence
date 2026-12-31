@@ -49,21 +49,39 @@ function parseMessagesJson(raw: unknown): HumanChatMessage[] {
   }
 }
 
-function serializeBoundedMessages(messages: HumanChatMessage[]): string {
-  const list = [...messages];
-  while (list.length > 1 && JSON.stringify(list).length > MAX_MESSAGES_JSON_LEN) {
-    list.shift();
+const CONVERSATION_META_MSG_ID = '__meta__';
+
+function isConversationLockedFromMessages(messages: HumanChatMessage[]): boolean {
+  const metaMsg = messages.find((m) => m.id === CONVERSATION_META_MSG_ID);
+  if (!metaMsg?.text) return false;
+  try {
+    const parsed = JSON.parse(metaMsg.text);
+    return Boolean(parsed && typeof parsed === 'object' && parsed.locked);
+  } catch {
+    return false;
   }
-  const serialized = JSON.stringify(list);
+}
+
+function stripMetaMessage(messages: HumanChatMessage[]): HumanChatMessage[] {
+  return messages.filter((m) => m.id !== CONVERSATION_META_MSG_ID);
+}
+
+function serializeBoundedMessages(messages: HumanChatMessage[]): string {
+  const metaItem = messages.find((m) => m.id === CONVERSATION_META_MSG_ID);
+  const rest = messages.filter((m) => m.id !== CONVERSATION_META_MSG_ID);
+  const buildList = () => (metaItem ? [metaItem, ...rest] : [...rest]);
+  while (rest.length > 1 && JSON.stringify(buildList()).length > MAX_MESSAGES_JSON_LEN) {
+    rest.shift();
+  }
+  const serialized = JSON.stringify(buildList());
   if (serialized.length <= MAX_MESSAGES_JSON_LEN) {
     return serialized;
   }
-  const last = list[list.length - 1];
-  return JSON.stringify(
-    last
-      ? [{ ...last, text: last.text.slice(0, 1800) }]
-      : []
-  );
+  const last = rest[rest.length - 1];
+  return JSON.stringify([
+    ...(metaItem ? [metaItem] : []),
+    ...(last ? [{ ...last, text: last.text.slice(0, 1800) }] : []),
+  ]);
 }
 
 export async function OPTIONS() {
@@ -92,6 +110,7 @@ export async function GET(
           success: true,
           found: false,
           status: 'none',
+          isLocked: false,
           messages: [],
         },
         { headers: widgetCorsHeaders() }
@@ -106,7 +125,9 @@ export async function GET(
       );
     }
 
-    const messages = parseMessagesJson(data.messagesJson);
+    const rawMessages = parseMessagesJson(data.messagesJson);
+    const isLocked = isConversationLockedFromMessages(rawMessages);
+    const messages = stripMetaMessage(rawMessages);
     const updatedAtMs =
       data.updatedAt instanceof Timestamp ? data.updatedAt.toMillis() : Date.now();
 
@@ -115,6 +136,7 @@ export async function GET(
         success: true,
         found: true,
         status: String(data.status || 'open'),
+        isLocked,
         updatedAtMs,
         messages,
       },
@@ -163,6 +185,23 @@ export async function POST(
       if (!isDomainAllowed(widget.allowedDomains, hostParam || pageUrl, originHeader, appHost)) {
         return NextResponse.json(
           { error: 'Origin domain not permitted for this chatbot.' },
+          { status: 403, headers: widgetCorsHeaders() }
+        );
+      }
+      const clientIp =
+        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+        req.headers.get('x-real-ip')?.trim() ||
+        '';
+      const blockedList = Array.isArray(widget.widgetConfig?.blockedIps)
+        ? widget.widgetConfig.blockedIps
+        : [];
+      if (
+        blockedList.includes(sessionId) ||
+        blockedList.includes(`session:${sessionId}`) ||
+        (clientIp && blockedList.includes(clientIp))
+      ) {
+        return NextResponse.json(
+          { error: 'Access denied. Your IP address has been blocked from this chat.' },
           { status: 403, headers: widgetCorsHeaders() }
         );
       }
@@ -445,11 +484,18 @@ export async function POST(
         );
       }
 
+      const currentMessages = parseMessagesJson(existingData.messagesJson);
+      if (isConversationLockedFromMessages(currentMessages)) {
+        return NextResponse.json(
+          { error: 'This conversation is locked by support. You cannot switch back to AI.' },
+          { status: 403, headers: widgetCorsHeaders() }
+        );
+      }
+
       const systemBanner =
         sanitizePlain(body?.systemBanner, 240) ||
         'Conversation switched back to AI mode';
       const nowMs = Date.now();
-      const currentMessages = parseMessagesJson(existingData.messagesJson);
       const nextMessages: HumanChatMessage[] = [
         ...currentMessages,
         {
@@ -474,7 +520,7 @@ export async function POST(
           success: true,
           sessionId,
           status: 'ai_resumed',
-          messages: nextMessages,
+          messages: stripMetaMessage(nextMessages),
         },
         { headers: widgetCorsHeaders() }
       );

@@ -60,6 +60,7 @@ import {
   markEscalationUnread,
   sendHumanAgentReply,
   updateEscalationStatus,
+  upsertConversationMeta,
 } from '@/lib/services/workspace-service';
 import { HubHeaderBar } from '@/components/layout/hub-top-nav';
 import { BrandMark } from '@/components/ui/brand-loader';
@@ -332,8 +333,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const [chatTagsById, setChatTagsById] = useState<Record<string, string[]>>({});
   const [chatTagPopoverOpen, setChatTagPopoverOpen] = useState(false);
   const [chatNewTag, setChatNewTag] = useState('');
-  const [chatImportantIds, setChatImportantIds] = useState<string[]>([]);
-  const [chatLockedIds, setChatLockedIds] = useState<string[]>([]);
+  const [chatImportantOverrides, setChatImportantOverrides] = useState<Record<string, boolean>>({});
+  const [chatLockedOverrides, setChatLockedOverrides] = useState<Record<string, boolean>>({});
   const [chatBlockedIps, setChatBlockedIps] = useState<string[]>([]);
   const [chatDeletedIds, setChatDeletedIds] = useState<string[]>([]);
   const [chatMoreMenuOpen, setChatMoreMenuOpen] = useState(false);
@@ -563,6 +564,25 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     () => calls.filter((c) => c.agentId === agentId),
     [calls, agentId]
   );
+
+  const chatParam = searchParams.get('chat');
+  const appliedChatParamRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (activeTab !== 'logs' || !chatParam || agentCalls.length === 0) return;
+    if (appliedChatParamRef.current === chatParam) return;
+    const matched = agentCalls.find((c) => c.id === chatParam);
+    if (!matched) return;
+    appliedChatParamRef.current = chatParam;
+    setSelectedCall(matched);
+    if (matched.escalationStatus === 'closed') {
+      setChatHistoryTab('Closed');
+    } else if (chatHistoryTab === 'Attention' && !(matched.isEscalated && matched.escalationStatus === 'open')) {
+      setChatHistoryTab('All');
+    }
+    if (matched.unreadByAgent) {
+      markEscalationRead(matched.id).catch(() => {});
+    }
+  }, [activeTab, chatParam, agentCalls, chatHistoryTab]);
 
   const agentLeads = useMemo(
     () =>
@@ -3748,6 +3768,24 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       return false;
                     }
 
+                    const callIsImportant =
+                      chatImportantOverrides[call.id] ??
+                      Boolean(call.conversationMeta?.important);
+                    if (
+                      chatFilters.importance.includes('important') &&
+                      !chatFilters.importance.includes('not-important') &&
+                      !callIsImportant
+                    ) {
+                      return false;
+                    }
+                    if (
+                      chatFilters.importance.includes('not-important') &&
+                      !chatFilters.importance.includes('important') &&
+                      callIsImportant
+                    ) {
+                      return false;
+                    }
+
                     if (
                       chatFilters.userInfo.includes('anonymous') &&
                       !chatFilters.userInfo.includes('not-anonymous') &&
@@ -4553,13 +4591,30 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               ? activeSelectedCall.callerName
                               : 'Anonymous';
                           const activeTitle =
-                            chatTitleOverrides[activeSelectedCall.id] || rawCallerTitle;
-                          const activeTags = chatTagsById[activeSelectedCall.id] || [];
-                          const isImportant = chatImportantIds.includes(activeSelectedCall.id);
-                          const isLocked = chatLockedIds.includes(activeSelectedCall.id);
-                          const isBlockedIp = chatBlockedIps.includes(
-                            activeSelectedCall.sourceDomain || activeSelectedCall.id
-                          );
+                            chatTitleOverrides[activeSelectedCall.id] ??
+                            activeSelectedCall.conversationMeta?.title ??
+                            rawCallerTitle;
+                          const activeTags =
+                            chatTagsById[activeSelectedCall.id] ??
+                            activeSelectedCall.conversationMeta?.tags ??
+                            [];
+                          const isImportant =
+                            chatImportantOverrides[activeSelectedCall.id] ??
+                            Boolean(activeSelectedCall.conversationMeta?.important);
+                          const isLocked =
+                            chatLockedOverrides[activeSelectedCall.id] ??
+                            Boolean(activeSelectedCall.conversationMeta?.locked);
+                          const blockKey =
+                            activeSelectedCall.conversationMeta?.visitorIp ||
+                            `session:${activeSelectedCall.id}`;
+                          const persistedBlockedIps = Array.isArray(
+                            agent.widgetConfig?.blockedIps
+                          )
+                            ? agent.widgetConfig.blockedIps
+                            : [];
+                          const isBlockedIp =
+                            persistedBlockedIps.includes(blockKey) ||
+                            chatBlockedIps.includes(blockKey);
 
                           const formatRelativeOrTime = (ms?: number) => {
                             if (!ms) return activeSelectedCall.timestamp;
@@ -4792,29 +4847,95 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                             });
                           };
 
+                          const buildActiveFallbackMeta = () => {
+                            if (!activeWorkspace) return undefined;
+                            const seeded =
+                              !activeSelectedCall.humanMessages?.length &&
+                              activeSelectedCall.transcript
+                                ? activeSelectedCall.transcript
+                                    .split(/\n\s*\n/)
+                                    .flatMap((blk) => blk.split(/\r?\n/))
+                                    .map((line) => line.trim())
+                                    .filter(Boolean)
+                                    .map((line, i) => {
+                                      const isVis = /^(?:Visitor|User|Customer)\s*:/i.test(line);
+                                      return {
+                                        id: `seed_${Date.now()}_${i}`,
+                                        sender: isVis ? ('visitor' as const) : ('agent' as const),
+                                        senderName: isVis ? 'Visitor' : 'Bot',
+                                        text: line.replace(/^[^:]+:\s*/, '').trim(),
+                                        createdAtMs:
+                                          (activeSelectedCall.createdAtMs || Date.now()) +
+                                          i * 1000,
+                                      };
+                                    })
+                                : undefined;
+                            return {
+                              workspaceId: activeWorkspace.id,
+                              workspaceOwnerId: activeWorkspace.ownerId,
+                              agentId: agent.id,
+                              agentName: agent.name,
+                              hostDomain: activeSelectedCall.sourceDomain || 'Website',
+                              initialMessages: seeded,
+                            };
+                          };
+
+                          const handleSaveChatTitle = (nextTitleRaw: string) => {
+                            const trimmed = nextTitleRaw.trim();
+                            if (!trimmed) return;
+                            const targetId = activeSelectedCall.id;
+                            setChatTitleOverrides((prev) => ({
+                              ...prev,
+                              [targetId]: trimmed,
+                            }));
+                            void upsertConversationMeta(
+                              targetId,
+                              { title: trimmed },
+                              { fallbackMeta: buildActiveFallbackMeta() }
+                            ).catch((err) => {
+                              pushToast({
+                                title: 'Failed to save title',
+                                description:
+                                  err instanceof Error ? err.message : 'Unable to save title.',
+                                variant: 'error',
+                              });
+                            });
+                          };
+
                           const handleAddTagToActive = (e: React.FormEvent) => {
                             e.preventDefault();
                             const tagVal = chatNewTag.trim();
                             if (!tagVal) return;
-                            setChatTagsById((prev) => {
-                              const existing = prev[activeSelectedCall.id] || [];
-                              if (existing.includes(tagVal)) return prev;
-                              return {
+                            const targetId = activeSelectedCall.id;
+                            const existing = activeTags;
+                            if (!existing.includes(tagVal)) {
+                              const nextTags = [...existing, tagVal];
+                              setChatTagsById((prev) => ({
                                 ...prev,
-                                [activeSelectedCall.id]: [...existing, tagVal],
-                              };
-                            });
+                                [targetId]: nextTags,
+                              }));
+                              void upsertConversationMeta(
+                                targetId,
+                                { tags: nextTags },
+                                { fallbackMeta: buildActiveFallbackMeta() }
+                              ).catch(() => {});
+                            }
                             setChatNewTag('');
                             setChatTagPopoverOpen(false);
                           };
 
                           const handleRemoveTagFromActive = (tagToRemove: string) => {
+                            const targetId = activeSelectedCall.id;
+                            const nextTags = activeTags.filter((t) => t !== tagToRemove);
                             setChatTagsById((prev) => ({
                               ...prev,
-                              [activeSelectedCall.id]: (
-                                prev[activeSelectedCall.id] || []
-                              ).filter((t) => t !== tagToRemove),
+                              [targetId]: nextTags,
                             }));
+                            void upsertConversationMeta(
+                              targetId,
+                              { tags: nextTags },
+                              { fallbackMeta: buildActiveFallbackMeta() }
+                            ).catch(() => {});
                           };
 
                           const handleSaveEditedMessage = async (msgId: string) => {
@@ -4908,23 +5029,12 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                           value={editingChatTitle}
                                           onChange={(e) => setEditingChatTitle(e.target.value)}
                                           onBlur={() => {
-                                            if (editingChatTitle.trim()) {
-                                              setChatTitleOverrides((prev) => ({
-                                                ...prev,
-                                                [activeSelectedCall.id]: editingChatTitle.trim(),
-                                              }));
-                                            }
+                                            handleSaveChatTitle(editingChatTitle);
                                             setEditingChatId(null);
                                           }}
                                           onKeyDown={(e) => {
                                             if (e.key === 'Enter') {
-                                              if (editingChatTitle.trim()) {
-                                                setChatTitleOverrides((prev) => ({
-                                                  ...prev,
-                                                  [activeSelectedCall.id]:
-                                                    editingChatTitle.trim(),
-                                                }));
-                                              }
+                                              handleSaveChatTitle(editingChatTitle);
                                               setEditingChatId(null);
                                             } else if (e.key === 'Escape') {
                                               setEditingChatId(null);
@@ -5123,11 +5233,16 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                       type="button"
                                       onClick={() => {
                                         const nextImportant = !isImportant;
-                                        setChatImportantIds((prev) =>
-                                          nextImportant
-                                            ? [...prev, activeSelectedCall.id]
-                                            : prev.filter((id) => id !== activeSelectedCall.id)
-                                        );
+                                        const targetId = activeSelectedCall.id;
+                                        setChatImportantOverrides((prev) => ({
+                                          ...prev,
+                                          [targetId]: nextImportant,
+                                        }));
+                                        void upsertConversationMeta(
+                                          targetId,
+                                          { important: nextImportant },
+                                          { fallbackMeta: buildActiveFallbackMeta() }
+                                        ).catch(() => {});
                                         pushToast({
                                           title: nextImportant
                                             ? 'Marked as important'
@@ -5324,14 +5439,17 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                               type="button"
                                               onClick={() => {
                                                 const nextLocked = !isLocked;
-                                                setChatLockedIds((prev) =>
-                                                  nextLocked
-                                                    ? [...prev, activeSelectedCall.id]
-                                                    : prev.filter(
-                                                        (id) => id !== activeSelectedCall.id
-                                                      )
-                                                );
+                                                const targetId = activeSelectedCall.id;
+                                                setChatLockedOverrides((prev) => ({
+                                                  ...prev,
+                                                  [targetId]: nextLocked,
+                                                }));
                                                 setChatMoreMenuOpen(false);
+                                                void upsertConversationMeta(
+                                                  targetId,
+                                                  { locked: nextLocked },
+                                                  { fallbackMeta: buildActiveFallbackMeta() }
+                                                ).catch(() => {});
                                                 pushToast({
                                                   title: nextLocked
                                                     ? 'Conversation locked'
@@ -5369,15 +5487,34 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                               type="button"
                                               onClick={async () => {
                                                 setChatMoreMenuOpen(false);
-                                                if (activeSelectedCall.isEscalated) {
-                                                  await markEscalationUnread(
-                                                    activeSelectedCall.id
-                                                  ).catch(() => {});
+                                                const targetId = activeSelectedCall.id;
+                                                try {
+                                                  if (activeSelectedCall.isEscalated) {
+                                                    await markEscalationUnread(targetId);
+                                                  } else {
+                                                    await upsertConversationMeta(
+                                                      targetId,
+                                                      {},
+                                                      {
+                                                        unreadByAgent: true,
+                                                        fallbackMeta: buildActiveFallbackMeta(),
+                                                      }
+                                                    );
+                                                  }
+                                                  pushToast({
+                                                    title: 'Marked as unread',
+                                                    variant: 'success',
+                                                  });
+                                                } catch (err) {
+                                                  pushToast({
+                                                    title: 'Failed to mark as unread',
+                                                    description:
+                                                      err instanceof Error
+                                                        ? err.message
+                                                        : 'Unable to update unread state.',
+                                                    variant: 'error',
+                                                  });
                                                 }
-                                                pushToast({
-                                                  title: 'Marked as unread',
-                                                  variant: 'success',
-                                                });
                                               }}
                                               className="flex w-full items-center gap-3 text-sm font-medium text-gray-600 transition-all duration-150 px-4 py-2 hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
                                             >
@@ -5437,23 +5574,45 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
                                             <button
                                               type="button"
-                                              onClick={() => {
-                                                const key =
-                                                  activeSelectedCall.sourceDomain ||
-                                                  activeSelectedCall.id;
+                                              onClick={async () => {
                                                 const nextBlocked = !isBlockedIp;
+                                                const currentList = Array.isArray(
+                                                  agent.widgetConfig?.blockedIps
+                                                )
+                                                  ? agent.widgetConfig.blockedIps
+                                                  : [];
+                                                const nextBlockedList = nextBlocked
+                                                  ? Array.from(new Set([...currentList, blockKey]))
+                                                  : currentList.filter((item) => item !== blockKey);
                                                 setChatBlockedIps((prev) =>
                                                   nextBlocked
-                                                    ? [...prev, key]
-                                                    : prev.filter((item) => item !== key)
+                                                    ? Array.from(new Set([...prev, blockKey]))
+                                                    : prev.filter((item) => item !== blockKey)
                                                 );
                                                 setChatMoreMenuOpen(false);
-                                                pushToast({
-                                                  title: nextBlocked
-                                                    ? 'Visitor blocked'
-                                                    : 'Visitor unblocked',
-                                                  variant: 'success',
-                                                });
+                                                try {
+                                                  await updateAgent(agent.id, {
+                                                    widgetConfig: {
+                                                      ...(agent.widgetConfig || {}),
+                                                      blockedIps: nextBlockedList,
+                                                    },
+                                                  });
+                                                  pushToast({
+                                                    title: nextBlocked
+                                                      ? 'Visitor blocked'
+                                                      : 'Visitor unblocked',
+                                                    variant: 'success',
+                                                  });
+                                                } catch (err) {
+                                                  pushToast({
+                                                    title: 'Failed to update block list',
+                                                    description:
+                                                      err instanceof Error
+                                                        ? err.message
+                                                        : 'Unable to update blocked visitors.',
+                                                    variant: 'error',
+                                                  });
+                                                }
                                               }}
                                               className="flex w-full items-center gap-3 text-sm font-medium text-gray-600 transition-all duration-150 px-4 py-2 text-left hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
                                             >
@@ -6050,26 +6209,12 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                                             setEditingChatTitle(e.target.value)
                                                           }
                                                           onBlur={() => {
-                                                            if (editingChatTitle.trim()) {
-                                                              setChatTitleOverrides((prev) => ({
-                                                                ...prev,
-                                                                [activeSelectedCall.id]:
-                                                                  editingChatTitle.trim(),
-                                                              }));
-                                                            }
+                                                            handleSaveChatTitle(editingChatTitle);
                                                             setEditingDetailsTitle(false);
                                                           }}
                                                           onKeyDown={(e) => {
                                                             if (e.key === 'Enter') {
-                                                              if (editingChatTitle.trim()) {
-                                                                setChatTitleOverrides(
-                                                                  (prev) => ({
-                                                                    ...prev,
-                                                                    [activeSelectedCall.id]:
-                                                                      editingChatTitle.trim(),
-                                                                  })
-                                                                );
-                                                              }
+                                                              handleSaveChatTitle(editingChatTitle);
                                                               setEditingDetailsTitle(false);
                                                             } else if (e.key === 'Escape') {
                                                               setEditingDetailsTitle(false);

@@ -36,6 +36,7 @@ import {
   BillingCycle,
   CallRecord,
   ChatbotWidgetConfig,
+  ConversationMeta,
   EscalationSession,
   EscalationStatus,
   FeedbackQueueStatus,
@@ -1280,15 +1281,69 @@ function parseEscalationMessagesJson(raw: unknown): HumanChatMessage[] {
   }
 }
 
-function serializeEscalationMessages(messages: HumanChatMessage[]): string {
-  const list = [...messages];
-  while (list.length > 1 && JSON.stringify(list).length > 48000) {
-    list.shift();
+const CONVERSATION_META_MSG_ID = '__meta__';
+
+function extractConversationMeta(messages: HumanChatMessage[]): ConversationMeta {
+  const metaMsg = messages.find((m) => m.id === CONVERSATION_META_MSG_ID);
+  if (!metaMsg?.text) return {};
+  try {
+    const parsed = JSON.parse(metaMsg.text);
+    if (!parsed || typeof parsed !== 'object') return {};
+    return {
+      ...(typeof parsed.title === 'string' && parsed.title.trim() ? { title: parsed.title.trim().slice(0, 120) } : {}),
+      ...(Array.isArray(parsed.tags) ? { tags: parsed.tags.filter((t: unknown): t is string => typeof t === 'string' && t.trim().length > 0).slice(0, 20) } : {}),
+      ...(typeof parsed.important === 'boolean' ? { important: parsed.important } : {}),
+      ...(typeof parsed.locked === 'boolean' ? { locked: parsed.locked } : {}),
+      ...(typeof parsed.visitorIp === 'string' && parsed.visitorIp.trim() ? { visitorIp: parsed.visitorIp.trim().slice(0, 80) } : {}),
+    };
+  } catch {
+    return {};
   }
-  const serialized = JSON.stringify(list);
+}
+
+function stripConversationMetaMessage(messages: HumanChatMessage[]): HumanChatMessage[] {
+  return messages.filter((m) => m.id !== CONVERSATION_META_MSG_ID);
+}
+
+function applyConversationMetaMessage(
+  messages: HumanChatMessage[],
+  meta: ConversationMeta
+): HumanChatMessage[] {
+  const cleaned = stripConversationMetaMessage(messages);
+  const hasAny =
+    Boolean(meta.title) ||
+    Boolean(meta.tags && meta.tags.length > 0) ||
+    Boolean(meta.important) ||
+    Boolean(meta.locked) ||
+    Boolean(meta.visitorIp);
+  if (!hasAny) return cleaned;
+  return [
+    {
+      id: CONVERSATION_META_MSG_ID,
+      sender: 'system',
+      senderName: 'System',
+      text: JSON.stringify(meta),
+      createdAtMs: 0,
+    },
+    ...cleaned,
+  ];
+}
+
+function serializeEscalationMessages(messages: HumanChatMessage[]): string {
+  const metaItem = messages.find((m) => m.id === CONVERSATION_META_MSG_ID);
+  const rest = messages.filter((m) => m.id !== CONVERSATION_META_MSG_ID);
+  const buildList = () => (metaItem ? [metaItem, ...rest] : [...rest]);
+  while (rest.length > 1 && JSON.stringify(buildList()).length > 48000) {
+    rest.shift();
+  }
+  const serialized = JSON.stringify(buildList());
   if (serialized.length <= 48000) return serialized;
-  const last = list[list.length - 1];
-  return JSON.stringify(last ? [{ ...last, text: last.text.slice(0, 1800) }] : []);
+  const last = rest[rest.length - 1];
+  const fallback = [
+    ...(metaItem ? [metaItem] : []),
+    ...(last ? [{ ...last, text: last.text.slice(0, 1800) }] : []),
+  ];
+  return JSON.stringify(fallback);
 }
 
 export function subscribePublicWidgetEscalations(
@@ -1327,6 +1382,9 @@ export function subscribePublicWidgetEscalations(
         const statusRaw = String(data.status || 'open');
         const status: EscalationStatus =
           statusRaw === 'closed' || statusRaw === 'ai_resumed' ? statusRaw : 'open';
+        const rawMessages = parseEscalationMessagesJson(data.messagesJson);
+        const conversationMeta = extractConversationMeta(rawMessages);
+        const visibleMessages = stripConversationMetaMessage(rawMessages);
         return {
           id: String(data.id || d.id),
           sessionId: String(data.sessionId || d.id),
@@ -1339,7 +1397,8 @@ export function subscribePublicWidgetEscalations(
           escalationTrigger: String(data.escalationTrigger || 'Connect to an agent'),
           lastMessage: String(data.lastMessage || ''),
           unreadByAgent: Boolean(data.unreadByAgent),
-          messages: parseEscalationMessagesJson(data.messagesJson),
+          messages: visibleMessages,
+          conversationMeta,
           createdAtMs,
           updatedAtMs,
           timestamp: timeStr,
@@ -2596,6 +2655,99 @@ export async function markEscalationUnread(sessionId: string) {
       unreadByAgent: true,
       updatedAt: serverTimestamp(),
     });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function upsertConversationMeta(
+  sessionId: string,
+  metaPatch: Partial<ConversationMeta>,
+  options?: {
+    unreadByAgent?: boolean;
+    desiredStatus?: EscalationStatus;
+    fallbackMeta?: {
+      workspaceId: string;
+      workspaceOwnerId: string;
+      agentId: string;
+      agentName: string;
+      hostDomain?: string;
+      initialMessages?: HumanChatMessage[];
+    };
+  }
+) {
+  if (!sessionId || sessionId.length < 16) {
+    return;
+  }
+  const path = `public_widget_escalations/${sessionId}`;
+  try {
+    const docRef = doc(db, 'public_widget_escalations', sessionId);
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) {
+      const fb = options?.fallbackMeta;
+      if (!fb) return;
+      const seeded = Array.isArray(fb.initialMessages) ? fb.initialMessages : [];
+      const nextMeta: ConversationMeta = {
+        ...(metaPatch.title !== undefined ? { title: metaPatch.title } : {}),
+        ...(metaPatch.tags !== undefined ? { tags: metaPatch.tags } : {}),
+        ...(metaPatch.important !== undefined ? { important: metaPatch.important } : {}),
+        ...(metaPatch.locked !== undefined ? { locked: metaPatch.locked } : {}),
+        ...(metaPatch.visitorIp !== undefined ? { visitorIp: metaPatch.visitorIp } : {}),
+      };
+      const nextMessages = applyConversationMetaMessage(seeded, nextMeta);
+      const lastVisible = stripConversationMetaMessage(nextMessages).slice(-1)[0];
+      const desiredStatus = options?.desiredStatus || 'ai_resumed';
+      await setDoc(docRef, {
+        id: sessionId,
+        sessionId,
+        workspaceId: sanitizeText(fb.workspaceId, 128),
+        workspaceOwnerId: sanitizeText(fb.workspaceOwnerId, 128),
+        agentId: sanitizeText(fb.agentId, 128),
+        agentName: sanitizeText(fb.agentName, 120) || 'Voice Chatbot',
+        hostDomain: sanitizeText(fb.hostDomain || 'Website', 253),
+        status: 'open',
+        escalationTrigger: 'Conversation metadata',
+        lastMessage:
+          (lastVisible?.text || 'Conversation updated').slice(0, 2000) ||
+          'Conversation updated',
+        unreadByAgent: options?.unreadByAgent ?? false,
+        messagesJson: serializeEscalationMessages(nextMessages),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      if (desiredStatus !== 'open') {
+        await updateDoc(docRef, {
+          status: desiredStatus,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      return;
+    }
+
+    const existing = snap.data();
+    const currentMessages = parseEscalationMessagesJson(existing.messagesJson);
+    const currentMeta = extractConversationMeta(currentMessages);
+    const mergedMeta: ConversationMeta = {
+      ...currentMeta,
+      ...metaPatch,
+    };
+    if (metaPatch.title === '') delete mergedMeta.title;
+    if (metaPatch.tags && metaPatch.tags.length === 0) delete mergedMeta.tags;
+    if (metaPatch.important === false) delete mergedMeta.important;
+    if (metaPatch.locked === false) delete mergedMeta.locked;
+
+    const nextMessages = applyConversationMetaMessage(currentMessages, mergedMeta);
+    const updatePayload: Record<string, unknown> = {
+      messagesJson: serializeEscalationMessages(nextMessages),
+      updatedAt: serverTimestamp(),
+    };
+    if (typeof options?.unreadByAgent === 'boolean') {
+      updatePayload.unreadByAgent = options.unreadByAgent;
+    }
+    if (options?.desiredStatus) {
+      updatePayload.status = options.desiredStatus;
+    }
+    await updateDoc(docRef, updatePayload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

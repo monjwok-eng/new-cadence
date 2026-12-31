@@ -770,6 +770,7 @@ export function ChatbotPanel({
   const [pendingEscalateChip, setPendingEscalateChip] = useState<PromptButtonItem | null>(null);
   const [escalating, setEscalating] = useState(false);
   const [isEscalated, setIsEscalated] = useState(() => effectiveChatMode.startInHumanMode);
+  const [isConversationLocked, setIsConversationLocked] = useState(false);
   const [awaitingVisitorChoice, setAwaitingVisitorChoice] = useState(
     () => effectiveChatMode.showVisitorChoice
   );
@@ -932,6 +933,7 @@ export function ChatbotPanel({
         const data = (await res.json()) as {
           found?: boolean;
           status?: string;
+          isLocked?: boolean;
           messages?: Array<{
             id: string;
             sender: 'visitor' | 'agent' | 'system';
@@ -940,6 +942,7 @@ export function ChatbotPanel({
           }>;
         };
         if (!active || !data.found) return;
+        setIsConversationLocked(Boolean(data.isLocked));
 
         const serverMessages = Array.isArray(data.messages) ? data.messages : [];
         const newIncoming: ChatTurn[] = [];
@@ -961,6 +964,7 @@ export function ChatbotPanel({
         }
         if (data.status === 'ai_resumed' || data.status === 'closed') {
           setIsEscalated(false);
+          setIsConversationLocked(false);
         }
       } catch {
         // Ignore transient polling failures
@@ -3946,10 +3950,10 @@ export function ChatbotPanel({
                   </div>
                 )}
 
-                {(activeChips.length > 0 || isEscalated) && (
+                {(activeChips.length > 0 || (isEscalated && !isConversationLocked)) && (
                   <div className="mt-auto w-full pt-4 pb-1">
                     <div className="flex w-full flex-wrap items-center justify-end gap-2">
-                      {isEscalated && (
+                      {isEscalated && !isConversationLocked && (
                         <button
                           type="button"
                           data-suggested-message="true"

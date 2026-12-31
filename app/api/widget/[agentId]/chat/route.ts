@@ -75,6 +75,24 @@ export async function POST(
       );
     }
 
+    const clientIp =
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      req.headers.get('x-real-ip')?.trim() ||
+      '';
+    const blockedList = Array.isArray(widget.widgetConfig?.blockedIps)
+      ? widget.widgetConfig.blockedIps
+      : [];
+    if (
+      blockedList.includes(sessionId) ||
+      blockedList.includes(`session:${sessionId}`) ||
+      (clientIp && blockedList.includes(clientIp))
+    ) {
+      return NextResponse.json(
+        { error: 'Access denied. Your IP address has been blocked from this chat.' },
+        { status: 403, headers: widgetCorsHeaders() }
+      );
+    }
+
     const cleanHost = (
       extractHostname(hostParam) ||
       extractHostname(originHeader) ||

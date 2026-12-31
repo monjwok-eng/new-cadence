@@ -942,6 +942,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               : `${m.senderName || esc.agentName}: ${m.text}`
         )
         .join('\n\n');
+      const isMetaOnly =
+        esc.escalationTrigger === 'Conversation metadata' && esc.status !== 'open';
       bySession.set(esc.sessionId, {
         id: esc.sessionId,
         workspaceId: esc.workspaceId,
@@ -949,9 +951,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         agentName: existing?.agentName || esc.agentName,
         sourceDomain: existing?.sourceDomain || esc.hostDomain || 'Website Widget',
         callerName:
-          existing?.callerName && !existing.callerName.startsWith('Web Visitor')
+          esc.conversationMeta?.title ||
+          (existing?.callerName && !existing.callerName.startsWith('Web Visitor')
             ? existing.callerName
-            : 'Anonymous',
+            : 'Anonymous'),
         durationSeconds: Math.max(
           existing?.durationSeconds || 20,
           esc.messages.length * 25
@@ -960,11 +963,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         timestamp: esc.timestamp || existing?.timestamp || 'Just now',
         createdAtMs: Math.max(existing?.createdAtMs || 0, esc.updatedAtMs),
         transcript: formattedLines || existing?.transcript || esc.lastMessage,
-        isEscalated: true,
+        isEscalated: !isMetaOnly,
         escalationStatus: esc.status,
         unreadByAgent: esc.unreadByAgent,
         escalationTrigger: esc.escalationTrigger,
         humanMessages: esc.messages,
+        conversationMeta: esc.conversationMeta,
       });
     });
     return Array.from(bySession.values()).sort(

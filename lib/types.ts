@@ -229,6 +229,7 @@ export interface ChatbotWidgetConfig {
     newConversationNotificationEmails?: string[];
   };
   autoSyncJobs?: AutoSyncJob[];
+  blockedIps?: string[];
 }
 
 export type AutoSyncFrequency = 'daily' | 'weekly' | 'monthly' | 'never';
@@ -326,6 +327,14 @@ export interface HumanChatMessage {
   createdAtMs: number;
 }
 
+export interface ConversationMeta {
+  title?: string;
+  tags?: string[];
+  important?: boolean;
+  locked?: boolean;
+  visitorIp?: string;
+}
+
 export interface EscalationSession {
   id: string;
   sessionId: string;
@@ -339,6 +348,7 @@ export interface EscalationSession {
   lastMessage: string;
   unreadByAgent: boolean;
   messages: HumanChatMessage[];
+  conversationMeta?: ConversationMeta;
   createdAtMs: number;
   updatedAtMs: number;
   timestamp: string;
@@ -361,6 +371,7 @@ export interface CallRecord {
   unreadByAgent?: boolean;
   escalationTrigger?: string;
   humanMessages?: HumanChatMessage[];
+  conversationMeta?: ConversationMeta;
 }
 
 export type WorkspaceRole = 'owner' | 'admin' | 'member';
