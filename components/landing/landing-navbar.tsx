@@ -126,6 +126,26 @@ export function LandingNavbar({
     'product' | 'solutions' | 'resources' | null
   >(null);
   const navRef = useRef<HTMLElement | null>(null);
+  const bannerStorageKey = 'top-bar-dismissed:jwokta-sales-report';
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(bannerStorageKey) === 'true') {
+        setBannerVisible(false);
+      }
+    } catch {
+      // Ignore storage access errors (e.g., restricted privacy modes)
+    }
+  }, []);
+
+  const dismissBanner = () => {
+    setBannerVisible(false);
+    try {
+      window.localStorage.setItem(bannerStorageKey, 'true');
+    } catch {
+      // Ignore storage access errors
+    }
+  };
 
   const closeMobile = () => {
     setExpandedMobileSection(null);
@@ -193,32 +213,81 @@ export function LandingNavbar({
   return (
     <>
       {bannerVisible && (
-        <div
-          role="region"
-          aria-label="Announcement"
-          className="relative w-full bg-[#f0f99e] text-[#18181b]"
+        <aside
+          aria-label="Sales opportunity report"
+          className="relative w-full overflow-hidden bg-[#f0f99e] text-[#18181b]"
         >
-          <div className="mx-auto flex max-w-(--breakpoint-xl) flex-col items-center justify-center gap-1 px-10 py-2.5 text-center text-[14px] leading-[1.4] sm:flex-row sm:gap-2.5 sm:py-2 sm:text-[14.5px] lg:min-h-[56px] lg:gap-3.5 lg:px-14 lg:py-4 lg:text-[16px]">
-            <p className="font-normal text-[#18181b]">
-              57% of support chats involve potential buyers. How many sales are you missing?
+          <div className="mx-auto flex max-w-(--breakpoint-xl) items-center justify-center px-12 py-2.5 sm:py-1.5 lg:min-h-[64px] lg:px-14 lg:py-1.5">
+            <p className="mb-0 flex flex-col items-center justify-center gap-1.5 text-center text-[14px] leading-[1.4] text-[#18181b] sm:flex-row sm:flex-wrap sm:gap-x-3 sm:gap-y-1 sm:text-[14.5px] lg:flex-nowrap lg:gap-x-3.5 lg:text-[15.5px]">
+              <span
+                className="hidden shrink-0 items-center justify-center sm:inline-flex"
+                aria-hidden="true"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/banner/sales-report-cover.webp"
+                  alt=""
+                  width={160}
+                  height={138}
+                  loading="eager"
+                  decoding="async"
+                  className="block h-[42px] w-auto object-contain drop-shadow-[0_3px_8px_rgba(24,24,27,0.18)] lg:h-[52px]"
+                />
+              </span>
+              <span>
+                57% of support chats involve potential buyers. How many sales are you missing?
+              </span>
+              <Link
+                href="/use-cases/sales-agent"
+                className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap font-medium text-[#18181b] underline decoration-[1.5px] underline-offset-4 transition-opacity hover:opacity-75"
+              >
+                <span>Read now</span>
+                <svg
+                  className="h-[18px] w-[18px] shrink-0 lg:h-[20px] lg:w-[20px]"
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M17 7l-10 10" />
+                  <path d="M8 7l9 0l0 9" />
+                </svg>
+              </Link>
             </p>
-            <Link
-              href="/use-cases/sales-agent"
-              className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#18181b] underline decoration-[1.5px] underline-offset-4 transition-opacity hover:opacity-75"
-            >
-              <span>Read now</span>
-              <span aria-hidden="true" className="text-[13px] leading-none lg:text-[15px]">↗</span>
-            </Link>
           </div>
           <button
             type="button"
-            onClick={() => setBannerVisible(false)}
+            onClick={dismissBanner}
             aria-label="Dismiss announcement"
-            className="absolute right-3 top-2.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#18181b]/80 transition-colors hover:bg-black/5 hover:text-[#18181b] sm:top-1/2 sm:-translate-y-1/2 lg:right-5 lg:h-8 lg:w-8"
+            className="absolute right-3 top-2.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#18181b]/80 transition-colors hover:bg-black/5 hover:text-[#18181b] sm:top-1/2 sm:-translate-y-1/2 lg:right-5"
           >
-            <X className="h-[18px] w-[18px] lg:h-5 lg:w-5" strokeWidth={2} aria-hidden="true" />
+            <span className="flex" aria-hidden="true">
+              <svg
+                className="h-5 w-5 lg:h-6 lg:w-6"
+                width="24"
+                height="24"
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </span>
           </button>
-        </div>
+        </aside>
       )}
       <header
         data-static-navbar="true"
