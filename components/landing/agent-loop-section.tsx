@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { motion } from 'motion/react';
 import { Check } from 'lucide-react';
 
@@ -11,19 +12,41 @@ export function AgentLoopSection() {
       className="w-full overflow-visible border-y border-border-subtle-v2 bg-white lg:border-y-0"
     >
       <div className="mx-auto max-w-[1240px] bg-white px-5 py-12 sm:px-8 sm:py-16 lg:border-x lg:border-b lg:border-border-subtle-v2 lg:px-14 lg:py-16">
-        <div className="mx-auto flex max-w-[660px] flex-col items-center gap-7 sm:gap-9 lg:max-w-none lg:gap-10">
-          {/* Section Heading */}
-          <motion.h2
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-60px' }}
-            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className="text-center font-display text-[2.15rem] font-bold leading-[1.08] tracking-[-0.03em] text-[#1b1b1b] sm:text-[2.7rem] lg:text-[3rem]"
-          >
-            Handover to human
-            <br />
-            seamlessly
-          </motion.h2>
+        <div className="mx-auto flex max-w-[660px] flex-col items-center gap-7 sm:gap-8 lg:max-w-none lg:gap-9">
+          {/* Section Header Copy & Primary Black CTA */}
+          <div className="w-full">
+            <motion.h2
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-60px' }}
+              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full pb-4 text-center font-display text-[2.15rem] font-bold leading-[1.08] tracking-[-0.03em] text-[#1b1b1b] sm:text-[2.7rem] lg:text-[3rem]"
+            >
+              Handover to human seamlessly
+            </motion.h2>
+
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-60px' }}
+              transition={{ duration: 0.5, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full text-left md:text-center"
+            >
+              <p className="mb-4 max-w-[600px] text-[1.125rem] font-normal leading-[1.5] tracking-[-0.01em] text-[#27272a] sm:text-[1.2rem] md:mx-auto md:mb-6">
+                Let your JWOKTA sales agent handle the routine stuff. Your team jumps
+                in for high-value conversations that close deals.
+              </p>
+
+              <div className="md:mb-2">
+                <Link
+                  href="/signup"
+                  className="inline-flex h-[48px] w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] bg-[#1b1b1b] px-7 text-[15px] font-semibold tracking-[-0.01em] text-white transition-colors duration-150 ease-out hover:bg-[#333333] active:bg-[#111111] focus-visible:outline-2 focus-visible:outline-[#1b1b1b] focus-visible:outline-offset-2 md:w-auto"
+                >
+                  Boost your team with AI
+                </Link>
+              </div>
+            </motion.div>
+          </div>
 
           {/* Peach-Orange Seamless Handover Showcase Card */}
           <motion.div
@@ -124,18 +147,6 @@ export function AgentLoopSection() {
               />
             </div>
           </motion.div>
-
-          {/* Supporting Copy */}
-          <motion.p
-            initial={{ opacity: 0, y: 12 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-40px' }}
-            transition={{ duration: 0.5, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className="max-w-[580px] text-center text-[1.125rem] font-normal leading-[1.5] tracking-[-0.01em] text-[#27272a] sm:text-[1.2rem]"
-          >
-            Let your JWOKTA sales agent handle the routine stuff. Your team jumps
-            in for high-value conversations that close deals.
-          </motion.p>
         </div>
       </div>
     </section>
