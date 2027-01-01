@@ -487,7 +487,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!isReady) {
+  const isSkeletonRoute =
+    pathname === '/dashboard' ||
+    (pathname.startsWith('/agents/') && pathname !== '/agents');
+
+  if (!isReady && !isSkeletonRoute) {
     return isOnboardingRoute || isPricingRoute ? (
       <div className="min-h-screen bg-[#fafafa]" />
     ) : (
