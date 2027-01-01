@@ -302,6 +302,12 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const activeTab: WorkspaceTab =
     tabParam && VALID_TABS.includes(tabParam) ? tabParam : 'dashboard';
 
+  const showKnowledgeSkeleton = isLoading || !knowledgeReady;
+  const showCallsSkeleton = isLoading || !callsReady;
+  const showFeedbackSkeleton = isLoading || !callsReady || !feedbackReady;
+  const showCustomResponsesSkeleton =
+    isLoading || !knowledgeReady || !feedbackReady;
+
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [chatbotSwitcherOpen, setChatbotSwitcherOpen] = useState(false);
   const [cyclingStatus, setCyclingStatus] = useState(false);
