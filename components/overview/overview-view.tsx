@@ -125,13 +125,21 @@ export function OverviewView() {
           aria-label="Loading chatbots"
           className="grid grid-cols-1 gap-4 sm:grid-cols-2"
         >
-          {Array.from({ length: 2 }).map((_, i) => (
+          {Array.from({ length: 3 }).map((_, i) => (
             <div
               key={i}
-              className="flex min-h-[198px] flex-col justify-center gap-3 rounded-xl border border-gray-200 bg-white p-6 shadow-sm lg:min-h-[98px]"
+              className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
             >
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="h-4 w-28" />
+              <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
+                <div className="mr-auto min-w-0 flex-1">
+                  <Skeleton className="h-5 w-44 rounded" />
+                </div>
+                <div className="flex items-center gap-4 lg:justify-end">
+                  <Skeleton className="h-6 w-24 rounded" />
+                  <Skeleton className="h-6 w-28 rounded" />
+                </div>
+              </div>
             </div>
           ))}
         </div>

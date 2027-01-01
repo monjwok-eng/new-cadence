@@ -2553,7 +2553,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         onClick={() => handleSelectTab('links')}
                         className={`group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl ${
                           !isLoading && knowledgeReady && linksCount === 0
-                            ? 'border-[1.5px] border-dashed border-blue-400 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-500'
+                            ? 'border-2 border-dashed border-blue-400 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-500'
                             : 'border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
                         }`}
                       >
@@ -2609,19 +2609,15 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         onClick={() => handleSelectTab('files')}
                         className={`group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl ${
                           !isLoading && knowledgeReady && filesCount === 0
-                            ? 'border-[1.5px] border-dashed border-blue-400 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-500'
+                            ? 'border-2 border-dashed border-blue-400 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-500'
                             : 'border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
                         }`}
                       >
                         <div className="p-6">
                           <div className="flex items-start gap-3">
-                            {!isLoading && knowledgeReady && filesCount === 0 ? (
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50">
-                                <svg aria-hidden="true" className="h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M213.66,66.34l-40-40A8,8,0,0,0,168,24H88A16,16,0,0,0,72,40V56H56A16,16,0,0,0,40,72V216a16,16,0,0,0,16,16H168a16,16,0,0,0,16-16V200h16a16,16,0,0,0,16-16V72A8,8,0,0,0,213.66,66.34ZM136,192H88a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Zm0-32H88a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Zm64,24H184V104a8,8,0,0,0-2.34-5.66l-40-40A8,8,0,0,0,136,56H88V40h76.69L200,75.31Z" /></svg>
-                              </div>
-                            ) : (
-                              <svg aria-hidden="true" className="h-8 w-8 shrink-0 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M213.66,66.34l-40-40A8,8,0,0,0,168,24H88A16,16,0,0,0,72,40V56H56A16,16,0,0,0,40,72V216a16,16,0,0,0,16,16H168a16,16,0,0,0,16-16V200h16a16,16,0,0,0,16-16V72A8,8,0,0,0,213.66,66.34ZM136,192H88a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Zm0-32H88a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Zm64,24H184V104a8,8,0,0,0-2.34-5.66l-40-40A8,8,0,0,0,136,56H88V40h76.69L200,75.31Z" /></svg>
-                            )}
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50">
+                              <svg aria-hidden="true" className="h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M213.66,66.34l-40-40A8,8,0,0,0,168,24H88A16,16,0,0,0,72,40V56H56A16,16,0,0,0,40,72V216a16,16,0,0,0,16,16H168a16,16,0,0,0,16-16V200h16a16,16,0,0,0,16-16V72A8,8,0,0,0,213.66,66.34ZM136,192H88a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Zm0-32H88a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Zm64,24H184V104a8,8,0,0,0-2.34-5.66l-40-40A8,8,0,0,0,136,56H88V40h76.69L200,75.31Z" /></svg>
+                            </div>
                             <div className="min-w-0 flex-1">
                               <p className="text-[13.5px] font-medium text-neutral-600 transition-colors duration-150 group-hover:text-neutral-900">
                                 Total Files
@@ -2671,19 +2667,15 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         onClick={() => handleSelectTab('custom-responses')}
                         className={`group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl ${
                           !isLoading && knowledgeReady && feedbackReady && customResponsesCount === 0
-                            ? 'border-[1.5px] border-dashed border-blue-400 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-500'
+                            ? 'border-2 border-dashed border-blue-400 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-500'
                             : 'border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
                         }`}
                       >
                         <div className="p-6">
                           <div className="flex items-start gap-3">
-                            {!isLoading && knowledgeReady && feedbackReady && customResponsesCount === 0 ? (
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50">
-                                <svg aria-hidden="true" className="h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M116,72v88a48.05,48.05,0,0,1-48,48,8,8,0,0,1,0-16,32,32,0,0,0,32-32v-8H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56h60A16,16,0,0,1,116,72ZM216,56H156a16,16,0,0,0-16,16v64a16,16,0,0,0,16,16h60v8a32,32,0,0,1-32,32,8,8,0,0,0,0,16,48.05,48.05,0,0,0,48-48V72A16,16,0,0,0,216,56Z" /></svg>
-                              </div>
-                            ) : (
-                              <svg aria-hidden="true" className="h-8 w-8 shrink-0 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M116,72v88a48.05,48.05,0,0,1-48,48,8,8,0,0,1,0-16,32,32,0,0,0,32-32v-8H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56h60A16,16,0,0,1,116,72ZM216,56H156a16,16,0,0,0-16,16v64a16,16,0,0,0,16,16h60v8a32,32,0,0,1-32,32,8,8,0,0,0,0,16,48.05,48.05,0,0,0,48-48V72A16,16,0,0,0,216,56Z" /></svg>
-                            )}
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50">
+                              <svg aria-hidden="true" className="h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M116,72v88a48.05,48.05,0,0,1-48,48,8,8,0,0,1,0-16,32,32,0,0,0,32-32v-8H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56h60A16,16,0,0,1,116,72ZM216,56H156a16,16,0,0,0-16,16v64a16,16,0,0,0,16,16h60v8a32,32,0,0,1-32,32,8,8,0,0,0,0,16,48.05,48.05,0,0,0,48-48V72A16,16,0,0,0,216,56Z" /></svg>
+                            </div>
                             <div className="min-w-0 flex-1">
                               <p className="text-[13.5px] font-medium text-neutral-600 transition-colors duration-150 group-hover:text-neutral-900">
                                 Total Custom Responses
