@@ -123,26 +123,15 @@ export function OverviewView() {
         <div
           role="status"
           aria-label="Loading chatbots"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
         >
           {Array.from({ length: 2 }).map((_, i) => (
             <div
               key={i}
-              className="rounded-xl border border-gray-200 bg-white shadow-sm"
+              className="rounded-xl border border-gray-200 bg-white p-6 space-y-3"
             >
-              <div className="p-6">
-                <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-                  <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
-                  <div className="mr-auto min-w-0 flex-1 overflow-hidden text-ellipsis">
-                    <Skeleton className="h-6 w-28" />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:justify-end">
-                    <Skeleton className="h-6 w-20" />
-                    <Skeleton className="h-6 w-24" />
-                    <Skeleton className="h-6 w-16" />
-                  </div>
-                </div>
-              </div>
+              <Skeleton className="h-5 w-36" />
+              <Skeleton className="h-4 w-24" />
             </div>
           ))}
         </div>

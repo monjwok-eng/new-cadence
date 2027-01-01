@@ -2566,12 +2566,9 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               </p>
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                                 {isLoading || !knowledgeReady ? (
-                                  <>
-                                    <div className="flex-1 py-1.5">
-                                      <Skeleton className="h-7 w-10 rounded-md" />
-                                    </div>
-                                    <Skeleton className="h-5 w-20 rounded" />
-                                  </>
+                                  <div className="flex-1 py-1.5">
+                                    <Skeleton className="h-7 w-10 rounded-md" />
+                                  </div>
                                 ) : (
                                   <>
                                     <p
@@ -2621,12 +2618,9 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                               </p>
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                                 {isLoading || !knowledgeReady ? (
-                                  <>
-                                    <div className="flex-1 py-1.5">
-                                      <Skeleton className="h-7 w-10 rounded-md" />
-                                    </div>
-                                    <Skeleton className="h-5 w-20 rounded" />
-                                  </>
+                                  <div className="flex-1 py-1.5">
+                                    <Skeleton className="h-7 w-10 rounded-md" />
+                                  </div>
                                 ) : (
                                   <>
                                     <p
@@ -2660,7 +2654,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         type="button"
                         onClick={() => handleSelectTab('custom-responses')}
                         className={`group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl ${
-                          !isLoading && knowledgeReady && customResponsesCount === 0
+                          !isLoading && knowledgeReady && feedbackReady && customResponsesCount === 0
                             ? 'border-[1.5px] border-dashed border-blue-200/90 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-300'
                             : 'border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
                         }`}
@@ -2675,13 +2669,10 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 Total Custom Responses
                               </p>
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                                {isLoading || !knowledgeReady ? (
-                                  <>
-                                    <div className="flex-1 py-1.5">
-                                      <Skeleton className="h-7 w-10 rounded-md" />
-                                    </div>
-                                    <Skeleton className="h-5 w-24 rounded" />
-                                  </>
+                                {isLoading || !knowledgeReady || !feedbackReady ? (
+                                  <div className="flex-1 py-1.5">
+                                    <Skeleton className="h-7 w-10 rounded-md" />
+                                  </div>
                                 ) : (
                                   <>
                                     <p
