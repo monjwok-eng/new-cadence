@@ -2557,11 +2557,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                       <button
                         type="button"
                         onClick={() => handleSelectTab('links')}
-                        className={`group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl ${
-                          !showKnowledgeSkeleton && linksCount === 0
-                            ? 'border-2 border-dashed border-blue-400 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-500'
-                            : 'border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
-                        }`}
+                        className="group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]"
                       >
                         <div className="p-6">
                           <div className="flex items-start gap-3">
