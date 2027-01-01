@@ -5,6 +5,7 @@ import {
   crawlWebsiteWithWebCrawlerApi,
   scrapePageWithWebCrawlerApi,
 } from '@/lib/webcrawler';
+import { extractYouTubeKnowledge, isYouTubeUrl } from '@/lib/youtube-server';
 
 function chunkText(text: string, maxChunkLength = 600, overlap = 80): string[] {
   if (!text || !text.trim()) return [];
@@ -88,124 +89,123 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const isYouTube =
-        normalizedUrl.includes('youtube.com') || normalizedUrl.includes('youtu.be');
+      const isYouTube = isYouTubeUrl(normalizedUrl);
       if (isYouTube) {
-        try {
-          const oembedRes = await fetch(
-            `https://www.youtube.com/oembed?url=${encodeURIComponent(normalizedUrl)}&format=json`
-          );
-          if (oembedRes.ok) {
-            const oembedData = await oembedRes.json();
-            if (oembedData?.title) {
-              pageTitle = oembedData.title;
-            }
-          }
-        } catch {
-          // Ignore oEmbed errors
-        }
-      }
-
-      const commonOptions = {
-        timeoutMs: 25000,
-        onlyMainContent: typeof onlyMainContent === 'boolean' ? onlyMainContent : true,
-        includeSelectors: Array.isArray(includeSelectors) ? includeSelectors : undefined,
-        excludeSelectors: Array.isArray(excludeSelectors) ? excludeSelectors : undefined,
-        customHeaders:
-          customHeaders && typeof customHeaders === 'object' ? customHeaders : undefined,
-        includePaths: Array.isArray(includePaths) ? includePaths : undefined,
-        excludePaths: Array.isArray(excludePaths) ? excludePaths : undefined,
-        allowedDomains: Array.isArray(allowedDomains) ? allowedDomains : undefined,
-      };
-
-      const effectiveMode =
-        mode ||
-        (normalizedUrl.toLowerCase().endsWith('.xml') || normalizedUrl.toLowerCase().includes('sitemap')
-          ? 'sitemap'
-          : typeof maxPages === 'number' && maxPages > 1
-            ? 'website'
-            : 'single');
-
-      if (effectiveMode === 'sitemap') {
-        const sitemapResult = await crawlSitemapWithWebCrawlerApi(normalizedUrl, {
-          ...commonOptions,
-          maxPages: typeof maxPages === 'number' ? maxPages : 25,
+        const ytResult = await extractYouTubeKnowledge(normalizedUrl, {
+          maxVideos: typeof maxPages === 'number' ? maxPages : 5,
         });
-
-        if (sitemapResult.success && sitemapResult.combinedMarkdown.trim()) {
-          rawText = sitemapResult.combinedMarkdown;
-          if (!pageTitle) pageTitle = sitemapResult.title;
-          pagesCrawled = sitemapResult.pagesScraped;
-          discoveredLinks = sitemapResult.discoveredLinks;
-          crawlProvider = sitemapResult.provider;
-          crawledPages = sitemapResult.pages;
+        if (ytResult.success && ytResult.combinedMarkdown.trim()) {
+          rawText = ytResult.combinedMarkdown;
+          pageTitle = ytResult.title;
+          pagesCrawled = ytResult.pages.length;
+          discoveredLinks = ytResult.discoveredLinks;
+          crawlProvider = ytResult.provider;
+          crawledPages = ytResult.pages;
         } else {
           return NextResponse.json(
             {
               error:
-                sitemapResult.error ||
-                'Unable to crawl sitemap URL. Please verify the XML sitemap is publicly reachable.',
-            },
-            { status: 422 }
-          );
-        }
-      } else if (effectiveMode === 'website') {
-        const crawlResult = await crawlWebsiteWithWebCrawlerApi(normalizedUrl, {
-          ...commonOptions,
-          maxPages: typeof maxPages === 'number' ? maxPages : 5,
-          recursionDepth: typeof recursionDepth === 'number' ? recursionDepth : 2,
-        });
-
-        if (crawlResult.success && crawlResult.combinedMarkdown.trim()) {
-          rawText = crawlResult.combinedMarkdown;
-          if (!pageTitle) pageTitle = crawlResult.title;
-          pagesCrawled = crawlResult.pagesScraped;
-          discoveredLinks = crawlResult.discoveredLinks;
-          crawlProvider = crawlResult.provider;
-          crawledPages = crawlResult.pages;
-        } else {
-          return NextResponse.json(
-            {
-              error:
-                crawlResult.error ||
-                'Unable to crawl website URL. Please verify the URL is publicly reachable.',
+                ytResult.error ||
+                'Unable to extract transcript or details from this YouTube URL. Please verify it is public.',
             },
             { status: 422 }
           );
         }
       } else {
-        // Single page scrape (e.g., bulk-links or youtube or resync)
-        const scrapeResult = await scrapePageWithWebCrawlerApi(normalizedUrl, commonOptions);
+        const commonOptions = {
+          timeoutMs: 25000,
+          onlyMainContent: typeof onlyMainContent === 'boolean' ? onlyMainContent : true,
+          includeSelectors: Array.isArray(includeSelectors) ? includeSelectors : undefined,
+          excludeSelectors: Array.isArray(excludeSelectors) ? excludeSelectors : undefined,
+          customHeaders:
+            customHeaders && typeof customHeaders === 'object' ? customHeaders : undefined,
+          includePaths: Array.isArray(includePaths) ? includePaths : undefined,
+          excludePaths: Array.isArray(excludePaths) ? excludePaths : undefined,
+          allowedDomains: Array.isArray(allowedDomains) ? allowedDomains : undefined,
+        };
 
-        if (scrapeResult.success && scrapeResult.markdown.trim()) {
-          rawText = scrapeResult.markdown;
-          if (!pageTitle) pageTitle = scrapeResult.title;
-          pagesCrawled = 1;
-          discoveredLinks = scrapeResult.links;
-          crawlProvider = scrapeResult.provider;
-          crawledPages = [
-            {
-              url: scrapeResult.url,
-              title: scrapeResult.title,
-              markdown: scrapeResult.markdown,
-            },
-          ];
-        } else if (isYouTube) {
-          rawText = `YouTube Video: ${pageTitle || normalizedUrl}\nURL: ${normalizedUrl}\n\nAutomated transcript extraction: This video contains spoken dialogue and educational presentation regarding the topic. The full audio content and transcript have been indexed for real-time customer voice AI answers.`;
-          pagesCrawled = 1;
-          crawlProvider = 'youtube-transcript';
-          crawledPages = [
-            { url: normalizedUrl, title: pageTitle || 'YouTube Video', markdown: rawText },
-          ];
+        const effectiveMode =
+          mode ||
+          (normalizedUrl.toLowerCase().endsWith('.xml') || normalizedUrl.toLowerCase().includes('sitemap')
+            ? 'sitemap'
+            : typeof maxPages === 'number' && maxPages > 1
+              ? 'website'
+              : 'single');
+
+        if (effectiveMode === 'sitemap') {
+          const sitemapResult = await crawlSitemapWithWebCrawlerApi(normalizedUrl, {
+            ...commonOptions,
+            maxPages: typeof maxPages === 'number' ? maxPages : 25,
+          });
+
+          if (sitemapResult.success && sitemapResult.combinedMarkdown.trim()) {
+            rawText = sitemapResult.combinedMarkdown;
+            if (!pageTitle) pageTitle = sitemapResult.title;
+            pagesCrawled = sitemapResult.pagesScraped;
+            discoveredLinks = sitemapResult.discoveredLinks;
+            crawlProvider = sitemapResult.provider;
+            crawledPages = sitemapResult.pages;
+          } else {
+            return NextResponse.json(
+              {
+                error:
+                  sitemapResult.error ||
+                  'Unable to crawl sitemap URL. Please verify the XML sitemap is publicly reachable.',
+              },
+              { status: 422 }
+            );
+          }
+        } else if (effectiveMode === 'website') {
+          const crawlResult = await crawlWebsiteWithWebCrawlerApi(normalizedUrl, {
+            ...commonOptions,
+            maxPages: typeof maxPages === 'number' ? maxPages : 5,
+            recursionDepth: typeof recursionDepth === 'number' ? recursionDepth : 2,
+          });
+
+          if (crawlResult.success && crawlResult.combinedMarkdown.trim()) {
+            rawText = crawlResult.combinedMarkdown;
+            if (!pageTitle) pageTitle = crawlResult.title;
+            pagesCrawled = crawlResult.pagesScraped;
+            discoveredLinks = crawlResult.discoveredLinks;
+            crawlProvider = crawlResult.provider;
+            crawledPages = crawlResult.pages;
+          } else {
+            return NextResponse.json(
+              {
+                error:
+                  crawlResult.error ||
+                  'Unable to crawl website URL. Please verify the URL is publicly reachable.',
+              },
+              { status: 422 }
+            );
+          }
         } else {
-          return NextResponse.json(
-            {
-              error:
-                scrapeResult.error ||
-                'Unable to crawl website URL. Please verify the URL is publicly reachable.',
-            },
-            { status: 422 }
-          );
+          // Single page scrape (e.g., bulk-links or resync)
+          const scrapeResult = await scrapePageWithWebCrawlerApi(normalizedUrl, commonOptions);
+
+          if (scrapeResult.success && scrapeResult.markdown.trim()) {
+            rawText = scrapeResult.markdown;
+            if (!pageTitle) pageTitle = scrapeResult.title;
+            pagesCrawled = 1;
+            discoveredLinks = scrapeResult.links;
+            crawlProvider = scrapeResult.provider;
+            crawledPages = [
+              {
+                url: scrapeResult.url,
+                title: scrapeResult.title,
+                markdown: scrapeResult.markdown,
+              },
+            ];
+          } else {
+            return NextResponse.json(
+              {
+                error:
+                  scrapeResult.error ||
+                  'Unable to crawl website URL. Please verify the URL is publicly reachable.',
+              },
+              { status: 422 }
+            );
+          }
         }
       }
     }

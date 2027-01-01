@@ -213,24 +213,62 @@ function unescapePdfLiteral(str: string): string {
     .replace(/\\([0-7]{1,3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)));
 }
 
+function decodePdfHexString(hex: string): string {
+  const clean = hex.replace(/[^0-9a-fA-F]/g, '');
+  if (clean.length < 2) return '';
+  const bytes: number[] = [];
+  for (let i = 0; i + 1 < clean.length; i += 2) {
+    bytes.push(parseInt(clean.slice(i, i + 2), 16));
+  }
+  const buf = Buffer.from(bytes);
+  // UTF-16BE BOM (FE FF) or alternating null bytes
+  if (
+    (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) ||
+    (buf.length >= 4 && buf[0] === 0x00 && buf[2] === 0x00)
+  ) {
+    const start = buf[0] === 0xfe && buf[1] === 0xff ? 2 : 0;
+    let out = '';
+    for (let i = start; i + 1 < buf.length; i += 2) {
+      const code = (buf[i] << 8) | buf[i + 1];
+      if (code >= 32 && code !== 127) {
+        out += String.fromCharCode(code);
+      } else if (code === 10 || code === 13 || code === 9) {
+        out += ' ';
+      }
+    }
+    return out;
+  }
+  return buf
+    .toString('latin1')
+    .replace(/[^\x20-\x7E\n\r\t]/g, '');
+}
+
 function extractTextFromPdfContentStream(content: string): string {
   const chunks: string[] = [];
   const btBlocks = content.match(/BT[\s\S]*?ET/g) || [content];
   for (const block of btBlocks) {
-    // Match TJ arrays and Tj strings
-    const literalRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*(?:Tj|'|")|\[([^\]]+)\]\s*TJ/g;
+    // Match literal (...) Tj, hex <...> Tj, and [...] TJ arrays
+    const literalRegex =
+      /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*(?:Tj|'|")|<([0-9a-fA-F\s]+)>\s*(?:Tj|'|")|\[([^\]]+)\]\s*TJ/g;
     let m: RegExpExecArray | null;
     while ((m = literalRegex.exec(block)) !== null) {
       if (m[1] !== undefined) {
         const decoded = unescapePdfLiteral(m[1]).trim();
         if (decoded) chunks.push(decoded);
       } else if (m[2] !== undefined) {
-        const inner = m[2];
+        const decoded = decodePdfHexString(m[2]).trim();
+        if (decoded) chunks.push(decoded);
+      } else if (m[3] !== undefined) {
+        const inner = m[3];
         const parts: string[] = [];
-        const innerRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
+        const innerRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9a-fA-F\s]+)>/g;
         let im: RegExpExecArray | null;
         while ((im = innerRegex.exec(inner)) !== null) {
-          parts.push(unescapePdfLiteral(im[1]));
+          if (im[1] !== undefined) {
+            parts.push(unescapePdfLiteral(im[1]));
+          } else if (im[2] !== undefined) {
+            parts.push(decodePdfHexString(im[2]));
+          }
         }
         const joined = parts.join('').trim();
         if (joined) chunks.push(joined);
@@ -278,7 +316,12 @@ function extractPdfTextBasic(buf: Buffer): string {
       decodedText = streamSlice.toString('latin1');
     }
 
-    if (decodedText && (/BT[\s\S]*?ET/.test(decodedText) || /\)\s*Tj/.test(decodedText))) {
+    if (
+      decodedText &&
+      (/BT[\s\S]*?ET/.test(decodedText) ||
+        /[)>]\s*Tj/.test(decodedText) ||
+        /\]\s*TJ/.test(decodedText))
+    ) {
       const extracted = extractTextFromPdfContentStream(decodedText);
       if (extracted) collected.push(extracted);
     }
@@ -407,6 +450,54 @@ export async function POST(req: NextRequest) {
             }
           } catch {
             // Fall back cleanly if Gemini key/quota fails
+          }
+        }
+
+        const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+        if (extracted.length < 120 && openRouterKey) {
+          try {
+            const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${openRouterKey}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                model: 'google/gemini-2.5-flash',
+                messages: [
+                  {
+                    role: 'user',
+                    content: [
+                      {
+                        type: 'text',
+                        text: 'Extract all readable text and structured content from this PDF document verbatim in plain text. Preserve headings, bullet points, and tables cleanly without commentary.',
+                      },
+                      {
+                        type: 'file',
+                        file: {
+                          filename: fileName,
+                          file_data: `data:application/pdf;base64,${buf.toString('base64')}`,
+                        },
+                      },
+                    ],
+                  },
+                ],
+                max_tokens: 4000,
+              }),
+              signal: AbortSignal.timeout(25000),
+            });
+            if (orRes.ok) {
+              const orData = (await orRes.json()) as {
+                choices?: Array<{ message?: { content?: string } }>;
+              };
+              const orText = (orData.choices?.[0]?.message?.content || '').trim();
+              if (orText.length > extracted.length) {
+                extracted = orText;
+                method = 'openrouter-pdf';
+              }
+            }
+          } catch {
+            // Ignore OpenRouter fallback errors
           }
         }
       }

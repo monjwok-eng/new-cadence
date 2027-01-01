@@ -509,7 +509,9 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
         maxPages:
           effectiveMethod === 'sitemap' || effectiveMethod === 'website'
             ? parsedMaxPages
-            : 1,
+            : effectiveMethod === 'youtube'
+              ? 5
+              : 1,
         recursionDepth: effectiveMethod === 'website' ? parsedDepth : undefined,
         includePaths: parsedIncludePaths,
         excludePaths: parsedExcludePaths,
