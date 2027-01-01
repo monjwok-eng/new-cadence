@@ -6,6 +6,7 @@ import {
   AudioLines,
   Check,
   ChevronRight,
+  Copy,
   ExternalLink,
   FileText,
   Home,
@@ -489,6 +490,8 @@ export function ChatbotPanel({
   const [attachedFiles, setAttachedFiles] = useState<string[]>([]);
   const [dictating, setDictating] = useState(false);
   const [sending, setSending] = useState(false);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const copyResetTimerRef = useRef<number | null>(null);
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState(() => createWidgetSessionId());
@@ -1288,6 +1291,44 @@ export function ChatbotPanel({
     knownServerMsgIdsRef.current = new Set();
     setSessionId(createWidgetSessionId());
     setActiveTab(!hideHomePage && stayOnHomeIfNoThread ? 'home' : 'chat');
+  };
+
+  const handleCopyMessage = async (msgId: string, content: string) => {
+    const text = content.trim();
+    if (!text) return;
+    let copied = false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
+    } catch {
+      // Fall back to execCommand below
+    }
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setCopiedMsgId(msgId);
+      if (copyResetTimerRef.current) {
+        window.clearTimeout(copyResetTimerRef.current);
+      }
+      copyResetTimerRef.current = window.setTimeout(() => {
+        setCopiedMsgId((prev) => (prev === msgId ? null : prev));
+      }, 2000);
+    }
   };
 
   const handleFeedback = async (msgId: string, vote: 'up' | 'down') => {
@@ -3562,8 +3603,7 @@ export function ChatbotPanel({
 
                       {!isUser &&
                         msg.id !== 'welcome' &&
-                        msg.id !== streamingMessageId &&
-                        (!hideFeedbackButtons || emailConversationToVisitor) && (
+                        msg.id !== streamingMessageId && (
                           <div className="mt-1 flex flex-col gap-1.5">
                             <div className="flex flex-wrap items-center gap-1.5">
                               {!hideFeedbackButtons && (
@@ -3598,6 +3638,26 @@ export function ChatbotPanel({
                                   </button>
                                 </>
                               )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleCopyMessage(msg.id, msg.content)}
+                                aria-label={copiedMsgId === msg.id ? 'Copied' : 'Copy message'}
+                                title={copiedMsgId === msg.id ? 'Copied' : 'Copy'}
+                                className={`rounded p-1 transition-colors ${
+                                  copiedMsgId === msg.id
+                                    ? 'text-green-600'
+                                    : isDark
+                                      ? 'text-zinc-500 hover:text-zinc-300'
+                                      : 'text-zinc-400 hover:text-zinc-700'
+                                }`}
+                              >
+                                {copiedMsgId === msg.id ? (
+                                  <Check className="size-3.5" />
+                                ) : (
+                                  <Copy className="size-3.5" />
+                                )}
+                              </button>
 
                               {emailConversationToVisitor && (
                                 <button
