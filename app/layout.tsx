@@ -1,3 +1,4 @@
+import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import { Inter } from 'next/font/google';
@@ -5,6 +6,7 @@ import './globals.css';
 import { AppProvider } from '@/components/providers/app-provider';
 import { AppShell } from '@/components/layout/app-shell';
 import { ToastContainer } from '@/components/ui/toast-container';
+import { TopLoader } from '@/components/ui/top-loader';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -41,6 +43,9 @@ export default function RootLayout({
         className="min-h-screen bg-white font-sans text-neutral-900 antialiased"
         suppressHydrationWarning
       >
+        <Suspense fallback={null}>
+          <TopLoader />
+        </Suspense>
         <AppProvider>
           <AppShell>{children}</AppShell>
           <ToastContainer />

@@ -128,10 +128,10 @@ export function OverviewView() {
           {Array.from({ length: 2 }).map((_, i) => (
             <div
               key={i}
-              className="rounded-xl border border-gray-200 bg-white p-6 space-y-3"
+              className="flex min-h-[198px] flex-col justify-center gap-3 rounded-xl border border-gray-200 bg-white p-6 shadow-sm lg:min-h-[98px]"
             >
-              <Skeleton className="h-5 w-36" />
-              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-4 w-28" />
             </div>
           ))}
         </div>

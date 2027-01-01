@@ -8,24 +8,13 @@ export function AgentDashboardSkeleton() {
       aria-label="Loading chatbot dashboard"
       className="space-y-6 pb-12"
     >
-      <Skeleton className="h-8 w-36 rounded-lg" />
+      <Skeleton className="h-9 w-48 rounded-lg" />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, idx) => (
-          <div
-            key={idx}
-            className="rounded-xl border border-neutral-200/80 bg-white p-6 space-y-3"
-          >
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-7 w-14 rounded-md" />
-          </div>
-        ))}
-      </div>
-
-      <div className="rounded-xl border border-neutral-200/80 bg-white p-6 space-y-3">
-        <Skeleton className="h-5 w-32" />
-        <Skeleton className="h-4 w-full max-w-md" />
-        <Skeleton className="h-4 w-2/3 max-w-sm" />
+      <div className="space-y-3 pt-2">
+        <Skeleton className="h-4 w-24 rounded" />
+        <Skeleton className="h-11 w-full rounded-lg" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-11 w-2/3 rounded-lg" />
       </div>
     </div>
   );
