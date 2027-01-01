@@ -273,6 +273,9 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const searchParams = useSearchParams();
   const {
     isLoading,
+    knowledgeReady,
+    callsReady,
+    feedbackReady,
     user,
     firebaseUser,
     activeWorkspace,
@@ -354,7 +357,6 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const [updatingEscalationStatus, setUpdatingEscalationStatus] = useState(false);
   const [deletingConversation, setDeletingConversation] = useState(false);
   const [conversationDeleteIds, setConversationDeleteIds] = useState<string[]>([]);
-  const [copiedDashKey, setCopiedDashKey] = useState<'id' | 'embed' | null>(null);
   const appOrigin = INSTALL_ORIGIN;
   const [pagesInfoOpen, setPagesInfoOpen] = useState(false);
   const [appearanceDraft, setAppearanceDraft] = useState<
@@ -999,14 +1001,10 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const handleCopyDashboardValue = async (key: 'id' | 'embed', text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedDashKey(key);
       pushToast({
         title: key === 'id' ? 'Chatbot ID copied' : 'Embed code copied',
         variant: 'success',
       });
-      setTimeout(() => {
-        setCopiedDashKey((prev) => (prev === key ? null : prev));
-      }, 1800);
     } catch {
       pushToast({
         title: 'Unable to copy',
@@ -1119,10 +1117,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
       }
 
       pushToast({
-        title: 'Changes saved',
-        description: trimmed
-          ? 'Your text snippets have been saved and trained.'
-          : 'Text snippets cleared.',
+        title: 'Saved',
         variant: 'success',
       });
     } catch (err) {
@@ -2557,7 +2552,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         type="button"
                         onClick={() => handleSelectTab('links')}
                         className={`group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl ${
-                          linksCount === 0
+                          !isLoading && knowledgeReady && linksCount === 0
                             ? 'border-[1.5px] border-dashed border-blue-200/90 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-300'
                             : 'border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
                         }`}
@@ -2570,23 +2565,34 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 Total Links
                               </p>
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                                <p
-                                  className={`flex-1 text-[30px] font-bold tracking-[-0.025em] tabular-nums ${
-                                    linksCount === 0 ? 'text-neutral-400' : 'text-neutral-900'
-                                  }`}
-                                >
-                                  {linksCount}
-                                </p>
-                                {linksCount === 0 ? (
-                                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(37,99,235,0.24)] transition-all duration-150 hover:bg-blue-700">
-                                    <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-                                    Add
-                                  </div>
+                                {isLoading || !knowledgeReady ? (
+                                  <>
+                                    <div className="flex-1 py-1.5">
+                                      <Skeleton className="h-7 w-10 rounded-md" />
+                                    </div>
+                                    <Skeleton className="h-5 w-20 rounded" />
+                                  </>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
-                                    View Links
-                                    <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                                  </span>
+                                  <>
+                                    <p
+                                      className={`flex-1 text-[30px] font-bold tracking-[-0.025em] tabular-nums ${
+                                        linksCount === 0 ? 'text-neutral-400' : 'text-neutral-900'
+                                      }`}
+                                    >
+                                      {linksCount}
+                                    </p>
+                                    {linksCount === 0 ? (
+                                      <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(37,99,235,0.24)] transition-all duration-150 hover:bg-blue-700">
+                                        <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+                                        Add
+                                      </div>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
+                                        View Links
+                                        <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                                      </span>
+                                    )}
+                                  </>
                                 )}
                               </div>
                             </div>
@@ -2599,7 +2605,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         type="button"
                         onClick={() => handleSelectTab('files')}
                         className={`group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl ${
-                          filesCount === 0
+                          !isLoading && knowledgeReady && filesCount === 0
                             ? 'border-[1.5px] border-dashed border-blue-200/90 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-300'
                             : 'border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
                         }`}
@@ -2614,23 +2620,34 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 Total Files
                               </p>
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                                <p
-                                  className={`flex-1 text-[30px] font-bold tracking-[-0.025em] tabular-nums ${
-                                    filesCount === 0 ? 'text-neutral-400' : 'text-neutral-900'
-                                  }`}
-                                >
-                                  {filesCount}
-                                </p>
-                                {filesCount === 0 ? (
-                                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(37,99,235,0.24)] transition-all duration-150 hover:bg-blue-700">
-                                    <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-                                    Add
-                                  </div>
+                                {isLoading || !knowledgeReady ? (
+                                  <>
+                                    <div className="flex-1 py-1.5">
+                                      <Skeleton className="h-7 w-10 rounded-md" />
+                                    </div>
+                                    <Skeleton className="h-5 w-20 rounded" />
+                                  </>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
-                                    View Files
-                                    <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                                  </span>
+                                  <>
+                                    <p
+                                      className={`flex-1 text-[30px] font-bold tracking-[-0.025em] tabular-nums ${
+                                        filesCount === 0 ? 'text-neutral-400' : 'text-neutral-900'
+                                      }`}
+                                    >
+                                      {filesCount}
+                                    </p>
+                                    {filesCount === 0 ? (
+                                      <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(37,99,235,0.24)] transition-all duration-150 hover:bg-blue-700">
+                                        <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+                                        Add
+                                      </div>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
+                                        View Files
+                                        <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                                      </span>
+                                    )}
+                                  </>
                                 )}
                               </div>
                             </div>
@@ -2643,7 +2660,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         type="button"
                         onClick={() => handleSelectTab('custom-responses')}
                         className={`group cursor-pointer text-left bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 rounded-xl ${
-                          customResponsesCount === 0
+                          !isLoading && knowledgeReady && customResponsesCount === 0
                             ? 'border-[1.5px] border-dashed border-blue-200/90 hover:bg-blue-50/30 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] hover:border-blue-300'
                             : 'border border-neutral-200/90 hover:border-neutral-300/90 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]'
                         }`}
@@ -2658,25 +2675,36 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 Total Custom Responses
                               </p>
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                                <p
-                                  className={`flex-1 text-[30px] font-bold tracking-[-0.025em] tabular-nums ${
-                                    customResponsesCount === 0
-                                      ? 'text-neutral-400'
-                                      : 'text-neutral-900'
-                                  }`}
-                                >
-                                  {customResponsesCount}
-                                </p>
-                                {customResponsesCount === 0 ? (
-                                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(37,99,235,0.24)] transition-all duration-150 hover:bg-blue-700">
-                                    <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-                                    Add
-                                  </div>
+                                {isLoading || !knowledgeReady ? (
+                                  <>
+                                    <div className="flex-1 py-1.5">
+                                      <Skeleton className="h-7 w-10 rounded-md" />
+                                    </div>
+                                    <Skeleton className="h-5 w-24 rounded" />
+                                  </>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
-                                    View Responses
-                                    <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                                  </span>
+                                  <>
+                                    <p
+                                      className={`flex-1 text-[30px] font-bold tracking-[-0.025em] tabular-nums ${
+                                        customResponsesCount === 0
+                                          ? 'text-neutral-400'
+                                          : 'text-neutral-900'
+                                      }`}
+                                    >
+                                      {customResponsesCount}
+                                    </p>
+                                    {customResponsesCount === 0 ? (
+                                      <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(37,99,235,0.24)] transition-all duration-150 hover:bg-blue-700">
+                                        <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+                                        Add
+                                      </div>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold leading-6 text-blue-600 transition-all duration-150 group-hover:gap-1.5 group-hover:text-blue-700">
+                                        View Responses
+                                        <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                                      </span>
+                                    )}
+                                  </>
                                 )}
                               </div>
                             </div>
@@ -2694,9 +2722,15 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 Total Messages
                               </p>
                               <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-                                <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
-                                  {agentCalls.length}
-                                </p>
+                                {isLoading || !callsReady ? (
+                                  <div className="flex-1 py-1.5">
+                                    <Skeleton className="h-7 w-10 rounded-md" />
+                                  </div>
+                                ) : (
+                                  <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
+                                    {agentCalls.length}
+                                  </p>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => handleSelectTab('logs')}
@@ -2721,9 +2755,15 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 Positive Feedback
                               </p>
                               <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-                                <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
-                                  {feedbackStats.positivePct}%
-                                </p>
+                                {isLoading || !callsReady || !feedbackReady ? (
+                                  <div className="flex-1 py-1.5">
+                                    <Skeleton className="h-7 w-12 rounded-md" />
+                                  </div>
+                                ) : (
+                                  <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
+                                    {feedbackStats.positivePct}%
+                                  </p>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => handleSelectTab('logs')}
@@ -2748,9 +2788,15 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 Negative Feedback
                               </p>
                               <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-                                <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
-                                  {feedbackStats.negativePct}%
-                                </p>
+                                {isLoading || !callsReady || !feedbackReady ? (
+                                  <div className="flex-1 py-1.5">
+                                    <Skeleton className="h-7 w-12 rounded-md" />
+                                  </div>
+                                ) : (
+                                  <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
+                                    {feedbackStats.negativePct}%
+                                  </p>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => handleSelectTab('custom-responses')}
@@ -2801,9 +2847,15 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                 </div>
                               </div>
                               <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-                                <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
-                                  {pagesConsumed}
-                                </p>
+                                {isLoading || !knowledgeReady ? (
+                                  <div className="flex-1 py-1.5">
+                                    <Skeleton className="h-7 w-10 rounded-md" />
+                                  </div>
+                                ) : (
+                                  <p className="flex-1 text-[30px] font-bold tracking-[-0.025em] text-neutral-900 tabular-nums">
+                                    {pagesConsumed}
+                                  </p>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -2938,17 +2990,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                   }
                                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-blue-200/80 bg-white/85 px-3 py-1.5 text-[13px] font-semibold tracking-[-0.01em] text-blue-700 shadow-2xs transition-colors duration-150 hover:bg-white hover:text-blue-800 active:scale-[0.98]"
                                 >
-                                  {copiedDashKey === 'id' ? (
-                                    <>
-                                      <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                      <span className="text-emerald-700">Copied</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="h-3.5 w-3.5" />
-                                      Copy
-                                    </>
-                                  )}
+                                  <Copy className="h-3.5 w-3.5" />
+                                  Copy
                                 </button>
                               </div>
                             </div>
@@ -2983,17 +3026,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                                     }
                                     className="absolute right-2 top-2 inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-blue-200/80 bg-white/90 px-3 py-1 text-[12.5px] font-semibold tracking-[-0.01em] text-blue-700 shadow-2xs transition-colors duration-150 hover:bg-white hover:text-blue-800 active:scale-[0.98]"
                                   >
-                                    {copiedDashKey === 'embed' ? (
-                                      <>
-                                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                        <span className="text-emerald-700">Copied</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Copy className="h-3.5 w-3.5" />
-                                        Copy
-                                      </>
-                                    )}
+                                    <Copy className="h-3.5 w-3.5" />
+                                    Copy
                                   </button>
                                 </div>
                               </div>

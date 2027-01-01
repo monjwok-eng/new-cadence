@@ -3,10 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Check,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FloatingChatbotLauncher } from '@/components/embed/floating-chatbot-launcher';
@@ -16,7 +13,6 @@ import { WIDGET_SCRIPT_ORIGIN } from '@/lib/widget-origins';
 export function OverviewView() {
   const router = useRouter();
   const { isLoading, agents, deleteAgent, pushToast } = useApp();
-  const [copiedAgentId, setCopiedAgentId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
@@ -39,15 +35,11 @@ export function OverviewView() {
     const snippet = `<script src="${origin}/widget/${agentId}.js" async></script>`;
     try {
       await navigator.clipboard.writeText(snippet);
-      setCopiedAgentId(agentId);
       pushToast({
         title: 'Embed snippet copied',
         description: `Paste before </body> on your website for ${agentName}.`,
         variant: 'success',
       });
-      window.setTimeout(() => {
-        setCopiedAgentId((curr) => (curr === agentId ? null : curr));
-      }, 2000);
     } catch {
       pushToast({
         title: 'Copy failed',
@@ -157,8 +149,6 @@ export function OverviewView() {
       ) : agents.length === 0 ? null : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2">
           {agents.map((agent) => {
-            const isCopied = copiedAgentId === agent.id;
-
             return (
               <div
                 key={agent.id}
@@ -202,17 +192,8 @@ export function OverviewView() {
                         onClick={(e) => handleCopyEmbed(e, agent.id, agent.name)}
                         className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-semibold leading-6 text-gray-500 transition-all duration-150 hover:text-gray-900"
                       >
-                        {isCopied ? (
-                          <>
-                            <Check className="h-5 w-5 text-emerald-600" />
-                            <span className="text-emerald-600">Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z"></path></svg>
-                            Copy Embed
-                          </>
-                        )}
+                        <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z"></path></svg>
+                        Copy Embed
                       </button>
 
                       <button

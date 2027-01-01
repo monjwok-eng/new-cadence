@@ -8,7 +8,6 @@ import {
   ChevronDown,
   Circle,
   Globe,
-  Save,
   Sparkles,
   Trash2,
   X,
@@ -1080,8 +1079,7 @@ export function ChatbotSettingsView({
         widgetConfig: updatedWidgetConfig,
       });
       pushToast({
-        title: 'Changes saved',
-        description: `${safeName} settings have been updated.`,
+        title: 'Saved',
         variant: 'success',
       });
     } catch (err) {
@@ -2004,17 +2002,14 @@ export function ChatbotSettingsView({
                   </div>
                 </div>
 
-                <div className="sticky bottom-3 z-30 flex items-center justify-end rounded-xl border border-gray-200 bg-white/95 px-4 py-3 pr-16 shadow-lg backdrop-blur-sm sm:pr-5">
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-4 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-                    form="update-appearance-form"
-                  >
-                    <Save className="h-4 w-4" />
-                    {saving ? 'Saving...' : 'Save Changes'}
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  form="update-appearance-form"
+                >
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </button>
               </div>
 
               <div className="w-full overflow-hidden bg-gray-100 rounded-xl p-4 sm:p-6 lg:sticky lg:top-24 lg:max-w-md lg:self-start 2xl:max-w-lg">
@@ -4040,13 +4035,12 @@ export function ChatbotSettingsView({
                     </div>
                   )}
 
-                <div className="sticky bottom-3 z-30 mt-8 flex justify-end rounded-xl border border-gray-200 bg-white/95 px-4 py-3 pr-16 shadow-lg backdrop-blur-sm sm:pr-5">
+                <div className="sticky bottom-0 z-30 -mx-4 mt-8 border-t border-gray-200 bg-white px-4 py-3 sm:mx-0 sm:px-0 sm:py-4">
                   <button
                     type="submit"
                     disabled={saving}
-                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60"
+                    className="inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60"
                   >
-                    <Save className="h-4 w-4" />
                     {saving ? 'Saving...' : 'Save Changes'}
                   </button>
                 </div>

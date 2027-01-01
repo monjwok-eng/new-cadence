@@ -139,6 +139,9 @@ interface AppContextValue {
   authReady: boolean;
   isReady: boolean;
   isLoading: boolean;
+  knowledgeReady: boolean;
+  callsReady: boolean;
+  feedbackReady: boolean;
   firebaseUser: User | null;
   isEmailVerified: boolean;
   backendError: string | null;
@@ -391,6 +394,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [loadedAgentsWorkspaceId, setLoadedAgentsWorkspaceId] = useState<string | null>(null);
+  const [loadedKnowledgeWorkspaceId, setLoadedKnowledgeWorkspaceId] = useState<string | null>(null);
+  const [loadedCallsWorkspaceId, setLoadedCallsWorkspaceId] = useState<string | null>(null);
+  const [loadedFeedbackWorkspaceId, setLoadedFeedbackWorkspaceId] = useState<string | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [backendError, setBackendError] = useState<string | null>(null);
@@ -744,14 +750,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setRawAgents(list);
         setLoadedAgentsWorkspaceId(wsId);
       }),
-      subscribeWorkspaceKnowledge(wsId, uid, setKnowledgeSources),
+      subscribeWorkspaceKnowledge(wsId, uid, (items) => {
+        setKnowledgeSources(items);
+        setLoadedKnowledgeWorkspaceId(wsId);
+      }),
       subscribeWorkspaceProducts(wsId, uid, (items) => {
         productsRef.current = items;
         setProducts(items);
       }),
-      subscribePublicWidgetTurns(wsId, ownerId, uid, setWidgetCalls),
+      subscribePublicWidgetTurns(wsId, ownerId, uid, (items) => {
+        setWidgetCalls(items);
+        setLoadedCallsWorkspaceId(wsId);
+      }),
       subscribePublicWidgetEscalations(wsId, ownerId, uid, setWidgetEscalations),
-      subscribePublicWidgetFeedback(wsId, ownerId, uid, setPublicWidgetFeedback),
+      subscribePublicWidgetFeedback(wsId, ownerId, uid, (items) => {
+        setPublicWidgetFeedback(items);
+        setLoadedFeedbackWorkspaceId(wsId);
+      }),
       subscribeWorkspaceLeads(wsId, uid, setWorkspaceLeads),
       subscribePublicWidgetLeads(wsId, ownerId, uid, setWidgetLeads),
       subscribeWorkspaceMembers(wsId, uid, setTeamMembers),
@@ -1889,6 +1904,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     !activeWorkspace ||
     loadedAgentsWorkspaceId === activeWorkspace.id;
 
+  const knowledgeReady =
+    !firebaseUser ||
+    !isEmailVerified ||
+    !activeWorkspace ||
+    loadedKnowledgeWorkspaceId === activeWorkspace.id;
+
+  const callsReady =
+    !firebaseUser ||
+    !isEmailVerified ||
+    !activeWorkspace ||
+    loadedCallsWorkspaceId === activeWorkspace.id;
+
+  const feedbackReady =
+    !firebaseUser ||
+    !isEmailVerified ||
+    !activeWorkspace ||
+    loadedFeedbackWorkspaceId === activeWorkspace.id;
+
   const isLoading = !authReady || !isReady || !agentsReady;
 
   return (
@@ -1897,6 +1930,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         authReady,
         isReady,
         isLoading,
+        knowledgeReady,
+        callsReady,
+        feedbackReady,
         firebaseUser,
         isEmailVerified,
         backendError,
