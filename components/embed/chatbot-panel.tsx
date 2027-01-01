@@ -576,6 +576,11 @@ export function ChatbotPanel({
     (preChatMode === 'MANDATORY' || preChatMode === 'OPTIONAL') &&
     !leadSubmitted;
 
+  useEffect(() => {
+    setLeadSubmitted(false);
+    setLeadFormError(null);
+  }, [preChatMode]);
+
   const handleLeadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (leadSubmitting) return;
@@ -1482,7 +1487,11 @@ export function ChatbotPanel({
     const cleanText = `${rawText.trim()}${attachmentSuffix}`.trim();
     if (!cleanText || sending) return;
     if (requireTermsAcceptance && !termsAccepted) return;
-    if (preChatMode === 'MANDATORY' && hasAnyLeadField && !leadSubmitted) return;
+    if (preChatMode === 'MANDATORY' && hasAnyLeadField && !leadSubmitted) {
+      setActiveTab('chat');
+      setLeadFormError('Please enter your details above before starting the conversation.');
+      return;
+    }
     if (preChatMode === 'OPTIONAL' && !leadSubmitted) {
       setLeadSubmitted(true);
     }
