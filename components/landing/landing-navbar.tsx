@@ -126,25 +126,9 @@ export function LandingNavbar({
     'product' | 'solutions' | 'resources' | null
   >(null);
   const navRef = useRef<HTMLElement | null>(null);
-  const bannerStorageKey = 'top-bar-dismissed:jwokta-sales-report';
-
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem(bannerStorageKey) === 'true') {
-        setBannerVisible(false);
-      }
-    } catch {
-      // Ignore storage access errors (e.g., restricted privacy modes)
-    }
-  }, []);
 
   const dismissBanner = () => {
     setBannerVisible(false);
-    try {
-      window.localStorage.setItem(bannerStorageKey, 'true');
-    } catch {
-      // Ignore storage access errors
-    }
   };
 
   const closeMobile = () => {
