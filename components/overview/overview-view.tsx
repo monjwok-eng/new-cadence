@@ -133,7 +133,7 @@ export function OverviewView() {
               <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                 <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
                 <div className="mr-auto min-w-0 flex-1">
-                  <Skeleton className="h-5 w-44 rounded" />
+                  <Skeleton className="h-7 w-44 rounded" />
                 </div>
                 <div className="flex items-center gap-4 lg:justify-end">
                   <Skeleton className="h-6 w-24 rounded" />
@@ -167,13 +167,13 @@ export function OverviewView() {
                     <div className="mr-auto min-w-0 flex-1 overflow-hidden text-ellipsis">
                       <Link
                         href={`/agents/${agent.id}`}
-                        className="text-lg font-bold text-gray-900"
+                        className="text-lg font-bold leading-7 text-gray-900"
                       >
                         {agent.name}
                       </Link>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:justify-end">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:gap-x-6 lg:justify-end">
                       <Link
                         href={`/agents/${agent.id}/chat`}
                         target="_blank"
