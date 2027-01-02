@@ -8,20 +8,42 @@ export function TopLoader() {
   const searchParams = useSearchParams();
   const [visible, setVisible] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [fading, setFading] = useState(false);
 
   const activeRef = useRef(false);
+  const startedAtRef = useRef<number | null>(null);
+  const rafOuterRef = useRef<number | null>(null);
+  const rafInnerRef = useRef<number | null>(null);
   const trickleTimerRef = useRef<number | null>(null);
-  const finishTimerRef = useRef<number | null>(null);
+  const minFinishTimerRef = useRef<number | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
   const safetyTimerRef = useRef<number | null>(null);
 
   const clearTimers = useCallback(() => {
+    if (rafOuterRef.current !== null) {
+      window.cancelAnimationFrame(rafOuterRef.current);
+      rafOuterRef.current = null;
+    }
+    if (rafInnerRef.current !== null) {
+      window.cancelAnimationFrame(rafInnerRef.current);
+      rafInnerRef.current = null;
+    }
     if (trickleTimerRef.current !== null) {
       window.clearInterval(trickleTimerRef.current);
       trickleTimerRef.current = null;
     }
-    if (finishTimerRef.current !== null) {
-      window.clearTimeout(finishTimerRef.current);
-      finishTimerRef.current = null;
+    if (minFinishTimerRef.current !== null) {
+      window.clearTimeout(minFinishTimerRef.current);
+      minFinishTimerRef.current = null;
+    }
+    if (fadeTimerRef.current !== null) {
+      window.clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
     }
     if (safetyTimerRef.current !== null) {
       window.clearTimeout(safetyTimerRef.current);
@@ -29,35 +51,67 @@ export function TopLoader() {
     }
   }, []);
 
-  const done = useCallback(() => {
-    if (!activeRef.current) return;
+  const finishNow = useCallback(() => {
     activeRef.current = false;
+    startedAtRef.current = null;
     clearTimers();
     setProgress(100);
-    finishTimerRef.current = window.setTimeout(() => {
+    fadeTimerRef.current = window.setTimeout(() => {
+      setFading(true);
+    }, 240);
+    hideTimerRef.current = window.setTimeout(() => {
       setVisible(false);
+      setFading(false);
       setProgress(0);
-    }, 220);
+    }, 460);
   }, [clearTimers]);
+
+  const done = useCallback(() => {
+    if (!activeRef.current) return;
+    if (minFinishTimerRef.current !== null) return;
+    const minVisibleMs = 460;
+    const elapsed =
+      startedAtRef.current !== null ? Date.now() - startedAtRef.current : minVisibleMs;
+    const remaining = Math.max(0, minVisibleMs - elapsed);
+    if (remaining === 0) {
+      finishNow();
+      return;
+    }
+    minFinishTimerRef.current = window.setTimeout(() => {
+      minFinishTimerRef.current = null;
+      finishNow();
+    }, remaining);
+  }, [finishNow]);
 
   const start = useCallback(() => {
     clearTimers();
     activeRef.current = true;
+    startedAtRef.current = Date.now();
+    setFading(false);
     setVisible(true);
-    setProgress(14);
+    setProgress(0);
+
+    rafOuterRef.current = window.requestAnimationFrame(() => {
+      rafOuterRef.current = null;
+      rafInnerRef.current = window.requestAnimationFrame(() => {
+        rafInnerRef.current = null;
+        if (!activeRef.current) return;
+        setProgress(26);
+      });
+    });
 
     trickleTimerRef.current = window.setInterval(() => {
       setProgress((prev) => {
-        if (prev >= 88) return prev;
-        const step = prev < 45 ? 10 : prev < 70 ? 5 : 2;
-        return Math.min(88, prev + step);
+        if (prev >= 90) return prev;
+        const step = prev < 50 ? 12 : prev < 75 ? 7 : 3;
+        return Math.min(90, prev + step);
       });
-    }, 180);
+    }, 240);
 
     safetyTimerRef.current = window.setTimeout(() => {
-      done();
+      finishNow();
     }, 8000);
-  }, [clearTimers, done]);
+  }, [clearTimers, finishNow]);
 
   const routeKey = `${pathname}?${searchParams?.toString() ?? ''}`;
   const prevRouteRef = useRef(routeKey);
@@ -130,10 +184,17 @@ export function TopLoader() {
       className="pointer-events-none fixed inset-x-0 top-0 z-[9999] h-[3px]"
     >
       <div
-        className="h-full bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.65)] transition-[width,opacity] duration-200 ease-out"
+        className="h-full bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.65)]"
         style={{
           width: `${progress}%`,
-          opacity: progress === 100 ? 0 : 1,
+          opacity: fading ? 0 : 1,
+          transition: fading
+            ? 'width 200ms ease-out, opacity 220ms ease-out'
+            : progress === 0
+              ? 'none'
+              : progress === 100
+                ? 'width 240ms cubic-bezier(0.22, 1, 0.36, 1)'
+                : 'width 320ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       />
     </div>

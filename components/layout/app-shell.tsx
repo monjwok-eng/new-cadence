@@ -546,7 +546,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href="/dashboard"
                   className="mr-auto flex shrink-0 items-center gap-2 text-gray-950 whitespace-nowrap lg:mx-0 lg:-ml-2"
                 >
-                  <CadenceLogo className="h-8 w-auto lg:h-10" />
+                  <CadenceLogo className="h-7 w-auto lg:h-8" />
                 </Link>
 
                 <nav
