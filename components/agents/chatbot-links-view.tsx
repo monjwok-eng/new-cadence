@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -13,7 +13,38 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/components/providers/app-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { KnowledgeSource, VoiceAgent } from '@/lib/types';
+import {
+  AutoSyncFrequency,
+  AutoSyncJob,
+  AutoSyncSourceType,
+  KnowledgeSource,
+  VoiceAgent,
+} from '@/lib/types';
+
+function normalizeAutoSyncFrequency(raw?: string): AutoSyncFrequency {
+  const value = (raw || '').trim().toUpperCase();
+  if (value === 'DAILY') return 'daily';
+  if (value === 'WEEKLY') return 'weekly';
+  if (value === 'MONTHLY') return 'monthly';
+  return 'never';
+}
+
+function computeNextSyncIso(frequency: AutoSyncFrequency, fromIso: string): string | undefined {
+  if (frequency === 'never') return undefined;
+  const base = new Date(fromIso).getTime();
+  if (Number.isNaN(base)) return undefined;
+  const offset =
+    frequency === 'daily'
+      ? 86400000
+      : frequency === 'weekly'
+        ? 604800000
+        : 2592000000;
+  return new Date(base + offset).toISOString();
+}
+
+function normalizeUrlKey(url: string): string {
+  return url.trim().replace(/\/+$/, '').toLowerCase();
+}
 
 type LinkStatusFilter = 'all' | 'trained' | 'pending' | 'failed';
 type AddLinkMethod = 'bulk-links' | 'sitemap' | 'website' | 'youtube';
@@ -66,11 +97,74 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
   const {
     activeWorkspace,
     knowledgeSources,
+    updateAgent,
     addWebsiteOrTextKnowledge,
     updateKnowledgeSource,
     deleteKnowledgeSource,
     pushToast,
   } = useApp();
+
+  const autoSyncJobsRef = useRef<AutoSyncJob[]>(agent.widgetConfig?.autoSyncJobs || []);
+  useEffect(() => {
+    autoSyncJobsRef.current = agent.widgetConfig?.autoSyncJobs || [];
+  }, [agent.widgetConfig?.autoSyncJobs]);
+
+  const upsertAutoSyncJobs = async (incomingJobs: AutoSyncJob[]) => {
+    if (!incomingJobs.length) return;
+    const next = [...autoSyncJobsRef.current];
+    for (const incoming of incomingJobs) {
+      const key = normalizeUrlKey(incoming.sourceUrl);
+      const existingIdx = next.findIndex(
+        (job) =>
+          job.id === incoming.id ||
+          (incoming.sourceId && job.sourceId === incoming.sourceId) ||
+          normalizeUrlKey(job.sourceUrl) === key
+      );
+      if (existingIdx >= 0) {
+        next[existingIdx] = { ...next[existingIdx], ...incoming };
+      } else {
+        next.unshift(incoming);
+      }
+    }
+    autoSyncJobsRef.current = next;
+    const incomingKeys = new Set(incomingJobs.map((j) => normalizeUrlKey(j.sourceUrl)));
+    const nextDismissed = (agent.widgetConfig?.dismissedAutoSyncUrls || []).filter(
+      (u) => !incomingKeys.has(normalizeUrlKey(u))
+    );
+    await updateAgent(agent.id, {
+      widgetConfig: {
+        ...agent.widgetConfig,
+        autoSyncJobs: next,
+        dismissedAutoSyncUrls: nextDismissed,
+      },
+    }).catch(() => {});
+  };
+
+  const patchAutoSyncJobStatus = async (
+    sourceId: string,
+    sourceUrl: string,
+    patch: Partial<AutoSyncJob>
+  ) => {
+    const key = normalizeUrlKey(sourceUrl);
+    const current = autoSyncJobsRef.current;
+    const idx = current.findIndex(
+      (job) =>
+        job.id === sourceId ||
+        job.sourceId === sourceId ||
+        normalizeUrlKey(job.sourceUrl) === key
+    );
+    if (idx < 0) return;
+    const existing = current[idx];
+    const next = [...current];
+    next[idx] = { ...existing, ...patch };
+    autoSyncJobsRef.current = next;
+    await updateAgent(agent.id, {
+      widgetConfig: {
+        ...agent.widgetConfig,
+        autoSyncJobs: next,
+      },
+    }).catch(() => {});
+  };
 
   const [statusFilter, setStatusFilter] = useState<LinkStatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -238,6 +332,19 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
     setSyncingIds((prev) => (prev.includes(sourceId) ? prev : [...prev, sourceId]));
     try {
       await updateKnowledgeSource(sourceId, { processingStatus: 'crawling' });
+      const startedAtIso = new Date().toISOString();
+      const existingJobForStart = autoSyncJobsRef.current.find(
+        (j) =>
+          j.id === sourceId ||
+          j.sourceId === sourceId ||
+          normalizeUrlKey(j.sourceUrl) === normalizeUrlKey(sourceUrl)
+      );
+      if (existingJobForStart) {
+        await patchAutoSyncJobStatus(sourceId, sourceUrl, {
+          status: 'syncing',
+          startedAt: startedAtIso,
+        });
+      }
       const res = await fetch('/api/kb/process', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -280,9 +387,15 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
       const data = await res.json();
       if (!res.ok) {
         await updateKnowledgeSource(sourceId, { processingStatus: 'failed' });
+        await patchAutoSyncJobStatus(sourceId, sourceUrl, {
+          status: 'failed',
+          lastSyncedAt: new Date().toISOString(),
+        });
         throw new Error(data.error || 'Failed to crawl URL.');
       }
+      let pagesIndexed = 1;
       if (Array.isArray(data.pages) && data.pages.length > 0) {
+        pagesIndexed = data.pages.length;
         const firstPage = data.pages[0];
         await updateKnowledgeSource(sourceId, {
           sourceName: firstPage.title || data.pageTitle || sourceUrl,
@@ -318,6 +431,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
           }
         }
       } else {
+        pagesIndexed = typeof data.pagesCrawled === 'number' && data.pagesCrawled > 0 ? data.pagesCrawled : 1;
         await updateKnowledgeSource(sourceId, {
           sourceName: data.pageTitle || sourceUrl,
           content: data.extractedText || '',
@@ -325,6 +439,21 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
           processingStatus: 'ready',
         });
       }
+      const completedAtIso = new Date().toISOString();
+      const completedJob = autoSyncJobsRef.current.find(
+        (j) =>
+          j.id === sourceId ||
+          j.sourceId === sourceId ||
+          normalizeUrlKey(j.sourceUrl) === normalizeUrlKey(sourceUrl)
+      );
+      await patchAutoSyncJobStatus(sourceId, sourceUrl, {
+        status: 'completed',
+        lastSyncedAt: completedAtIso,
+        nextSyncAt: completedJob
+          ? computeNextSyncIso(completedJob.frequency, completedAtIso)
+          : undefined,
+        pagesSynced: pagesIndexed,
+      });
       if (!silent) {
         pushToast({
           title: 'Link synced successfully',
@@ -336,6 +465,10 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
       }
       return true;
     } catch (err) {
+      await patchAutoSyncJobStatus(sourceId, sourceUrl, {
+        status: 'failed',
+        lastSyncedAt: new Date().toISOString(),
+      });
       if (!silent) {
         pushToast({
           title: 'Link crawl failed',
@@ -476,7 +609,7 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
 
     setSubmittingAdd(true);
     try {
-      const created: { id: string; url: string }[] = [];
+      const created: { id: string; url: string; sourceName: string; isYt: boolean }[] = [];
       for (const parsed of urlsToProcess) {
         const isYt =
           effectiveMethod === 'youtube' ||
@@ -495,8 +628,47 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
           if (effectiveSyncFreq && effectiveSyncFreq !== 'NEVER') {
             await updateKnowledgeSource(sourceId, { syncFrequency: effectiveSyncFreq });
           }
-          created.push({ id: sourceId, url: parsed.toString() });
+          created.push({ id: sourceId, url: parsed.toString(), sourceName, isYt });
         }
+      }
+
+      if (created.length > 0) {
+        const nowIso = new Date().toISOString();
+        const mappedFreq = normalizeAutoSyncFrequency(effectiveSyncFreq);
+        const mappedScanFreq =
+          effectiveMethod === 'sitemap' && scanFrequencyInput
+            ? normalizeAutoSyncFrequency(scanFrequencyInput)
+            : undefined;
+        const nextJobs: AutoSyncJob[] = created.map((item) => {
+          const autoSyncType: AutoSyncSourceType = item.isYt
+            ? 'youtube'
+            : effectiveMethod === 'sitemap'
+              ? 'sitemap'
+              : effectiveMethod === 'website'
+                ? 'website'
+                : 'urls';
+          const existing = autoSyncJobsRef.current.find(
+            (job) =>
+              job.id === item.id ||
+              job.sourceId === item.id ||
+              normalizeUrlKey(job.sourceUrl) === normalizeUrlKey(item.url)
+          );
+          return {
+            id: existing?.id || item.id,
+            sourceId: item.id,
+            sourceName: item.sourceName,
+            sourceUrl: item.url,
+            sourceType: autoSyncType,
+            frequency: mappedFreq,
+            ...(mappedScanFreq ? { scanFrequency: mappedScanFreq } : {}),
+            createdAt: existing?.createdAt || nowIso,
+            startedAt: nowIso,
+            totalRuns: (existing?.totalRuns || 0) + 1,
+            status: 'syncing',
+            enabled: mappedFreq !== 'never',
+          };
+        });
+        await upsertAutoSyncJobs(nextJobs);
       }
 
       const crawlOptions = {
@@ -2444,11 +2616,23 @@ export function ChatbotLinksView({ agent }: { agent: VoiceAgent }) {
                 onClick={async () => {
                   if (!editConfigItem) return;
                   try {
+                    const nextSourceName = editConfigName.trim() || editConfigItem.sourceName;
+                    const nextSourceUrl = editConfigUrl.trim() || editConfigItem.sourceUrl;
                     await updateKnowledgeSource(editConfigItem.id, {
-                      sourceName: editConfigName.trim() || editConfigItem.sourceName,
-                      sourceUrl: editConfigUrl.trim() || editConfigItem.sourceUrl,
+                      sourceName: nextSourceName,
+                      sourceUrl: nextSourceUrl,
                       syncFrequency: editConfigFreq,
                     });
+                    if (nextSourceUrl) {
+                      const mappedFreq = normalizeAutoSyncFrequency(editConfigFreq);
+                      await patchAutoSyncJobStatus(editConfigItem.id, editConfigItem.sourceUrl || nextSourceUrl, {
+                        sourceName: nextSourceName,
+                        sourceUrl: nextSourceUrl,
+                        frequency: mappedFreq,
+                        enabled: mappedFreq !== 'never',
+                        nextSyncAt: computeNextSyncIso(mappedFreq, new Date().toISOString()),
+                      });
+                    }
                     pushToast({
                       title: 'Configuration updated',
                       description: 'Updated link configuration successfully.',

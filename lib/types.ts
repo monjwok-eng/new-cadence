@@ -229,16 +229,31 @@ export interface ChatbotWidgetConfig {
     newConversationNotificationEmails?: string[];
   };
   autoSyncJobs?: AutoSyncJob[];
+  dismissedAutoSyncUrls?: string[];
   blockedIps?: string[];
 }
 
 export type AutoSyncFrequency = 'daily' | 'weekly' | 'monthly' | 'never';
 
+export type AutoSyncSourceType =
+  | 'urls'
+  | 'sitemap'
+  | 'website'
+  | 'youtube'
+  | 'github'
+  | 'documentation';
+
 export interface AutoSyncJob {
   id: string;
+  sourceId?: string;
+  sourceName?: string;
   sourceUrl: string;
-  sourceType: 'website' | 'sitemap' | 'documentation';
+  sourceType: AutoSyncSourceType;
   frequency: AutoSyncFrequency;
+  scanFrequency?: AutoSyncFrequency;
+  createdAt?: string;
+  startedAt?: string;
+  totalRuns?: number;
   lastSyncedAt?: string;
   nextSyncAt?: string;
   status: 'idle' | 'syncing' | 'completed' | 'failed';
