@@ -4035,13 +4035,13 @@ export function ChatbotSettingsView({
                     </div>
                   )}
 
-                <div className="sticky bottom-0 z-30 -mx-4 mt-8 border-t border-gray-200 bg-white px-4 py-3 sm:mx-0 sm:px-0 sm:py-4">
+                <div className="mt-8">
                   <button
                     type="submit"
                     disabled={saving}
-                    className="inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60"
+                    className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                   >
-                    {saving ? 'Saving...' : 'Save Changes'}
+                    <span>{saving ? 'Saving...' : 'Save Changes'}</span>
                   </button>
                 </div>
               </fieldset>
