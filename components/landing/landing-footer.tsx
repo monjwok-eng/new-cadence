@@ -61,7 +61,7 @@ const BOTTOM_ROW_GROUPS: FooterGroup[] = [
     links: [
       { label: 'Customers', href: '/#trusted' },
       { label: 'FAQ', href: '/#faq' },
-      { label: 'Blog', href: '/docs/changelog/2026-november' },
+      { label: 'Blog', href: '/blog' },
       { label: 'Pricing', href: '/pricing' },
       { label: 'Docs', href: '/docs/introduction/what-is-cadence' },
       { label: 'Changelog', href: '/docs' },

@@ -356,10 +356,12 @@ export function LandingNavbar({
                     </li>
                     <li>
                       <Link
-                        href="/#trusted"
+                        href="/blog"
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="group inline-flex h-9 w-max shrink-0 items-center justify-center whitespace-nowrap rounded-md px-2 text-[15px] font-semibold text-black transition-colors hover:bg-[var(--nav-item-bg-active)] hover:text-[var(--nav-item-text-active)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--nav-outline)] focus-visible:outline-offset-2 focus-visible:ring-0 data-[state=open]:bg-[var(--nav-item-bg-active)] data-[state=open]:text-[var(--nav-item-text-active)] data-[state=open]:hover:bg-[var(--nav-item-bg-active)] xl:px-3 xl:text-[16px]"
                       >
-                        Customers
+                        Blog
                       </Link>
                     </li>
                     <li>
@@ -659,11 +661,13 @@ export function LandingNavbar({
                 })}
 
                 <Link
-                  href="/#trusted"
+                  href="/blog"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={closeMobile}
                   className="flex min-h-[68px] w-full items-center justify-between px-5 py-4 text-[19px] font-semibold tracking-[-0.015em] text-[#1b1b20] transition-colors hover:text-[#ef0006] sm:px-6"
                 >
-                  <span>Customers</span>
+                  <span>Blog</span>
                 </Link>
 
                 <Link

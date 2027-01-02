@@ -59,6 +59,7 @@ const PUBLIC_ROUTES = [
   '/customers',
   '/use-cases',
   '/docs',
+  '/blog',
   '/privacy-policy',
 ];
 
@@ -75,6 +76,7 @@ const LANDING_WIDGET_ROUTES = [
   '/use-cases',
   '/industry',
   '/docs',
+  '/blog',
   '/privacy-policy',
 ];
 
