@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronDown, LogOut, UserCircle2 } from 'lucide-react';
+import { ChevronDown, LogOut } from 'lucide-react';
 import {
   PiBookOpenTextDuotone,
   PiChatCenteredTextFill,
@@ -15,6 +15,13 @@ import {
 } from 'react-icons/pi';
 import { useApp } from '@/components/providers/app-provider';
 import { ChatBubblesIcon } from '@/components/layout/chat-bubbles-icon';
+import {
+  CpuFillIcon,
+  CreditCardFillIcon,
+  RobotFillIcon,
+  UserCircleDuotoneIcon,
+  UserCircleFillIcon,
+} from '@/components/layout/hub-nav-icons';
 
 interface AccountDropdownProps {
   onOpenSupport?: () => void;
@@ -57,9 +64,12 @@ export function AccountDropdown({
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="relative z-40 inline-flex min-h-[44px] lg:min-h-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 whitespace-nowrap shrink-0"
+        className="group relative z-40 inline-flex min-h-[44px] lg:min-h-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 whitespace-nowrap shrink-0"
       >
-        <UserCircle2 className="h-5 w-5 text-gray-500" />
+        <UserCircleDuotoneIcon
+          aria-hidden={true}
+          className="h-5 w-5 text-gray-500 transition-all duration-150 group-hover:text-gray-900"
+        />
         <span>My Account</span>
         <ChevronDown className="h-4 w-4 text-gray-400" />
       </button>
@@ -78,12 +88,11 @@ export function AccountDropdown({
                     : 'text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                <PiCpuDuotone
-                  aria-hidden={true}
-                  className={`h-[18px] w-[18px] shrink-0 ${
-                    isRouteActive('/dashboard') ? 'text-blue-600' : 'text-gray-500'
-                  }`}
-                />
+                {isRouteActive('/dashboard') ? (
+                  <CpuFillIcon aria-hidden={true} className="h-[18px] w-[18px] shrink-0 text-blue-600" />
+                ) : (
+                  <PiCpuDuotone aria-hidden={true} className="h-[18px] w-[18px] shrink-0 text-gray-500" />
+                )}
                 Chatbots
               </Link>
               <Link
@@ -96,12 +105,11 @@ export function AccountDropdown({
                     : 'text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                <PiRobotDuotone
-                  aria-hidden={true}
-                  className={`h-[18px] w-[18px] shrink-0 ${
-                    isRouteActive('/agents') ? 'text-blue-600' : 'text-gray-500'
-                  }`}
-                />
+                {isRouteActive('/agents') ? (
+                  <RobotFillIcon aria-hidden={true} className="h-[18px] w-[18px] shrink-0 text-blue-600" />
+                ) : (
+                  <PiRobotDuotone aria-hidden={true} className="h-[18px] w-[18px] shrink-0 text-gray-500" />
+                )}
                 Agents
               </Link>
               <Link
@@ -132,12 +140,11 @@ export function AccountDropdown({
                     : 'text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                <PiCreditCardDuotone
-                  aria-hidden={true}
-                  className={`h-[18px] w-[18px] shrink-0 ${
-                    isRouteActive('/pricing') ? 'text-blue-600' : 'text-gray-500'
-                  }`}
-                />
+                {isRouteActive('/pricing') ? (
+                  <CreditCardFillIcon aria-hidden={true} className="h-[18px] w-[18px] shrink-0 text-blue-600" />
+                ) : (
+                  <PiCreditCardDuotone aria-hidden={true} className="h-[18px] w-[18px] shrink-0 text-gray-500" />
+                )}
                 Billing
               </Link>
               <Link
@@ -150,12 +157,11 @@ export function AccountDropdown({
                     : 'text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                <PiUserCircleDuotone
-                  aria-hidden={true}
-                  className={`h-[18px] w-[18px] shrink-0 ${
-                    isRouteActive('/profile') ? 'text-blue-600' : 'text-gray-500'
-                  }`}
-                />
+                {isRouteActive('/profile') ? (
+                  <UserCircleFillIcon aria-hidden={true} className="h-[18px] w-[18px] shrink-0 text-blue-600" />
+                ) : (
+                  <PiUserCircleDuotone aria-hidden={true} className="h-[18px] w-[18px] shrink-0 text-gray-500" />
+                )}
                 Profile
               </Link>
               <Link

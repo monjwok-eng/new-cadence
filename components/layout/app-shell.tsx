@@ -23,6 +23,12 @@ import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { CadenceLogo, BrandLoader } from '@/components/ui/brand-loader';
 import { AccountDropdown } from '@/components/layout/account-dropdown';
 import { ChatBubblesIcon } from '@/components/layout/chat-bubbles-icon';
+import {
+  CpuFillIcon,
+  CreditCardFillIcon,
+  RobotFillIcon,
+  UserCircleFillIcon,
+} from '@/components/layout/hub-nav-icons';
 import { WIDGET_SCRIPT_ORIGIN } from '@/lib/widget-origins';
 
 type HubIconComponent = React.ComponentType<{
@@ -31,15 +37,21 @@ type HubIconComponent = React.ComponentType<{
 }>;
 
 type HubNavItem =
-  | { type: 'link'; href: string; label: string; icon: HubIconComponent }
+  | {
+      type: 'link';
+      href: string;
+      label: string;
+      icon: HubIconComponent;
+      activeIcon?: HubIconComponent;
+    }
   | { type: 'action'; action: 'support' | 'feedback'; label: string; icon: HubIconComponent };
 
 const HUB_NAV_ITEMS: HubNavItem[] = [
-  { type: 'link', href: '/dashboard', label: 'Chatbots', icon: PiCpuDuotone },
-  { type: 'link', href: '/agents', label: 'Agents', icon: PiRobotDuotone },
+  { type: 'link', href: '/dashboard', label: 'Chatbots', icon: PiCpuDuotone, activeIcon: CpuFillIcon },
+  { type: 'link', href: '/agents', label: 'Agents', icon: PiRobotDuotone, activeIcon: RobotFillIcon },
   { type: 'link', href: '/dashboard/chat-bubbles', label: 'Chat Bubbles', icon: ChatBubblesIcon },
-  { type: 'link', href: '/pricing', label: 'Billing', icon: PiCreditCardDuotone },
-  { type: 'link', href: '/profile', label: 'Profile', icon: PiUserCircleDuotone },
+  { type: 'link', href: '/pricing', label: 'Billing', icon: PiCreditCardDuotone, activeIcon: CreditCardFillIcon },
+  { type: 'link', href: '/profile', label: 'Profile', icon: PiUserCircleDuotone, activeIcon: UserCircleFillIcon },
   { type: 'link', href: '/docs', label: 'Docs', icon: PiBookOpenTextDuotone },
   { type: 'action', action: 'support', label: 'Support', icon: PiChatCenteredTextFill },
   { type: 'action', action: 'feedback', label: 'Feedback', icon: PiChatTextFill },
@@ -582,6 +594,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       item.href === '/dashboard'
                         ? pathname === '/dashboard'
                         : pathname.startsWith(item.href);
+                    const NavIcon = active && item.activeIcon ? item.activeIcon : Icon;
                     return (
                       <Link
                         key={item.href}
@@ -595,7 +608,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                         }`}
                       >
-                        <Icon
+                        <NavIcon
                           aria-hidden={true}
                           className={`h-5 w-5 shrink-0 transition-all duration-150 ${
                             active
