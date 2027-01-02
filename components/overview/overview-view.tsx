@@ -78,7 +78,7 @@ export function OverviewView() {
       {/* Header Row — Exact layout, font sizes, and colors from reference */}
       <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
         <div>
-          <div className="inline-flex items-center gap-3">
+          <div className="inline-flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-bold tracking-tight text-gray-900">
               Chatbots
             </h1>
@@ -103,7 +103,7 @@ export function OverviewView() {
 
         <Link
           href="/create-chatbot"
-          className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:w-auto"
+          className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:w-auto"
         >
           <svg
             aria-hidden="true"
@@ -123,21 +123,24 @@ export function OverviewView() {
         <div
           role="status"
           aria-label="Loading chatbots"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2"
         >
-          {Array.from({ length: 3 }).map((_, i) => (
+          {Array.from({ length: 2 }).map((_, i) => (
             <div
               key={i}
-              className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+              className="rounded-xl border border-[#eaecf0] bg-white shadow-xs"
             >
-              <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-                <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
-                <div className="mr-auto min-w-0 flex-1">
-                  <Skeleton className="h-7 w-44 rounded" />
-                </div>
-                <div className="flex items-center gap-4 lg:justify-end">
-                  <Skeleton className="h-6 w-24 rounded" />
-                  <Skeleton className="h-6 w-28 rounded" />
+              <div className="p-6">
+                <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                  <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
+                  <div className="mr-auto min-w-0 flex-1">
+                    <Skeleton className="h-7 w-28 rounded" />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:justify-end">
+                    <Skeleton className="h-6 w-20 rounded" />
+                    <Skeleton className="h-6 w-24 rounded" />
+                    <Skeleton className="h-6 w-16 rounded" />
+                  </div>
                 </div>
               </div>
             </div>
@@ -149,13 +152,13 @@ export function OverviewView() {
             return (
               <div
                 key={agent.id}
-                className="rounded-xl border border-gray-200 bg-white shadow-sm"
+                className="rounded-xl border border-[#eaecf0] bg-white shadow-xs"
               >
                 <div className="p-6">
                   <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                     <Link
                       href={`/agents/${agent.id}`}
-                      className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-600"
+                      className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-600 ring-1 ring-[#eaecf0]"
                     >
                       <img
                         src="/images/logos/jwokta-j-mark-white.png"
@@ -167,18 +170,19 @@ export function OverviewView() {
                     <div className="mr-auto min-w-0 flex-1 overflow-hidden text-ellipsis">
                       <Link
                         href={`/agents/${agent.id}`}
-                        className="text-lg font-bold leading-7 text-gray-900"
+                        title={agent.name}
+                        className="block truncate text-lg font-bold leading-7 text-gray-900"
                       >
                         {agent.name}
                       </Link>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:gap-x-6 lg:justify-end">
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:justify-end">
                       <Link
                         href={`/agents/${agent.id}/chat`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold leading-6 text-gray-500 transition-all duration-150 hover:text-gray-900"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold leading-6 text-[#667085] transition-all duration-150 hover:text-gray-900"
                       >
                         <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M228,104a12,12,0,0,1-24,0V69l-59.51,59.51a12,12,0,0,1-17-17L187,52H152a12,12,0,0,1,0-24h64a12,12,0,0,1,12,12Zm-44,24a12,12,0,0,0-12,12v64H52V84h64a12,12,0,0,0,0-24H48A20,20,0,0,0,28,80V208a20,20,0,0,0,20,20H176a20,20,0,0,0,20-20V140A12,12,0,0,0,184,128Z"></path></svg>
                         Chat Now
@@ -187,7 +191,7 @@ export function OverviewView() {
                       <button
                         type="button"
                         onClick={(e) => handleCopyEmbed(e, agent.id, agent.name)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-semibold leading-6 text-gray-500 transition-all duration-150 hover:text-gray-900"
+                        className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-semibold leading-6 text-[#667085] transition-all duration-150 hover:text-gray-900"
                       >
                         <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z"></path></svg>
                         Copy Embed
@@ -198,7 +202,7 @@ export function OverviewView() {
                         aria-label={`Delete ${agent.name}`}
                         disabled={deleting && deleteTarget?.id === agent.id}
                         onClick={() => setDeleteTarget({ id: agent.id, name: agent.name })}
-                        className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-semibold leading-6 text-gray-500 transition-all duration-150 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-semibold leading-6 text-[#667085] transition-all duration-150 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <svg aria-hidden="true" className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"></path></svg>
                         Delete
