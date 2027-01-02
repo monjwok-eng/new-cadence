@@ -41,6 +41,19 @@ export interface PromptButtonItem {
   pages?: string[];
 }
 
+export interface MultilingualTextOverride {
+  tooltip?: string;
+  welcomeMessage?: string;
+  placeholderText?: string;
+  fallbackMessage?: string;
+}
+
+export interface MultilingualConfig {
+  default?: string;
+  supported?: string[];
+  overrides?: Record<string, MultilingualTextOverride>;
+}
+
 export interface ChatbotWidgetConfig {
   tooltip?: string;
   placeholderText?: string;
@@ -107,6 +120,7 @@ export interface ChatbotWidgetConfig {
   rateLimitThreadMaxMessages?: number;
   googleChatProjectNumber?: string;
   locale?: string;
+  multilingual?: MultilingualConfig;
   chatHome?: {
     home?: string;
     addDetails?: string;
@@ -134,6 +148,7 @@ export interface ChatbotWidgetConfig {
     startNewConversation?: string;
     maxMessagesReached?: string;
     continueWithAI?: string;
+    noReplyYet?: string;
     switchedToAI?: string;
     chatDisabled?: string;
     leadCollected?: string;
@@ -142,8 +157,10 @@ export interface ChatbotWidgetConfig {
     refreshingChat?: string;
     completeFormAbove?: string;
     acceptTerms?: string;
+    confirmHuman?: string;
     agreeToTerms?: string;
     scrollToLatest?: string;
+    aiDisclosure?: string;
   };
   chatTopMenu?: {
     connected?: string;
@@ -156,6 +173,7 @@ export interface ChatbotWidgetConfig {
     messages?: string;
     account?: string;
     markAllAsRead?: string;
+    language?: string;
   };
   chatAccount?: {
     account?: string;
@@ -186,10 +204,15 @@ export interface ChatbotWidgetConfig {
     heading?: string;
     submittedMessage?: string;
     continueButton?: string;
+    notNow?: string;
     submittingText?: string;
     disabledPlaceholder?: string;
     leadFormSubmittedMessage?: string;
     cardTitle?: string;
+    fillInFields?: string;
+    contactNeeded?: string;
+    phoneNeedsCountryCode?: string;
+    notSaved?: string;
   };
   leadCollection?: {
     nameField?: 'required' | 'optional' | 'off';

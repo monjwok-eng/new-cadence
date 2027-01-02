@@ -26,9 +26,11 @@ const ICON_SIZE_PIXELS: Record<IconSizeOption, number> = {
 
 export function FloatingChatbotLauncher({
   agent,
+  bottomClearance = 0,
 }: {
   agent: VoiceAgent;
   variant?: 'orb' | 'dark';
+  bottomClearance?: number;
 }) {
   const {
     user,
@@ -127,7 +129,8 @@ export function FloatingChatbotLauncher({
     [knowledgeSources, products, agent.id]
   );
 
-  const bottomOffset = Math.max(8, isMobileViewport ? mobileBottom : desktopBottom);
+  const bottomOffset =
+    Math.max(8, isMobileViewport ? mobileBottom : desktopBottom) + bottomClearance;
   const horizontalOffset = Math.max(
     8,
     isMobileViewport ? mobileHorizontal : desktopHorizontal

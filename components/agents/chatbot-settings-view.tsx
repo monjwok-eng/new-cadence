@@ -35,6 +35,7 @@ import {
   IconPositionOption,
   IconShapeOption,
   IconSizeOption,
+  MultilingualTextOverride,
   VoiceAgent,
   WorkingHoursConfig,
 } from '@/lib/types';
@@ -141,6 +142,7 @@ export type SettingsSubTab =
   | 'localization'
   | 'personas'
   | 'instructions'
+  | 'blocked-visitors'
   | 'appearance';
 
 const PERSONALITIES: {
@@ -326,6 +328,78 @@ const LANGUAGE_OPTIONS = [
   'Portuguese',
   'Arabic',
   'Japanese',
+];
+
+const WIDGET_LANGUAGES: Array<{ code: string; label: string; rtl?: boolean }> = [
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Español' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'fr', label: 'Français' },
+  { code: 'it', label: 'Italiano' },
+  { code: 'pt', label: 'Português' },
+  { code: 'nl', label: 'Nederlands' },
+  { code: 'pl', label: 'Polski' },
+  { code: 'sv', label: 'Svenska' },
+  { code: 'da', label: 'Dansk' },
+  { code: 'el', label: 'Ελληνικά' },
+  { code: 'tr', label: 'Türkçe' },
+  { code: 'ar', label: 'العربية', rtl: true },
+  { code: 'he', label: 'עברית', rtl: true },
+  { code: 'fa', label: 'فارسی', rtl: true },
+  { code: 'ur', label: 'اردو', rtl: true },
+  { code: 'hi', label: 'हिन्दी' },
+  { code: 'ja', label: '日本語' },
+  { code: 'zh', label: '中文' },
+];
+
+const TIMESTAMP_LOCALES: Array<{ value: string; label: string }> = [
+  { value: 'en-US', label: 'English' },
+  { value: 'af', label: 'Afrikaans' },
+  { value: 'ar', label: 'Arabic (العربية)' },
+  { value: 'bn', label: 'Bengali (বাংলা)' },
+  { value: 'bg', label: 'Bulgarian (Български)' },
+  { value: 'ca', label: 'Catalan (Català)' },
+  { value: 'zh', label: 'Chinese, Simplified (简体中文)' },
+  { value: 'zh-Hant', label: 'Chinese, Traditional (繁體中文)' },
+  { value: 'hr', label: 'Croatian (Hrvatski)' },
+  { value: 'cs', label: 'Czech (Čeština)' },
+  { value: 'da', label: 'Danish (Dansk)' },
+  { value: 'nl', label: 'Dutch (Nederlands)' },
+  { value: 'et', label: 'Estonian (Eesti)' },
+  { value: 'fil', label: 'Filipino' },
+  { value: 'fi', label: 'Finnish (Suomi)' },
+  { value: 'fr', label: 'French (Français)' },
+  { value: 'de', label: 'German (Deutsch)' },
+  { value: 'el', label: 'Greek (Ελληνικά)' },
+  { value: 'he', label: 'Hebrew (עברית)' },
+  { value: 'hi', label: 'Hindi (हिन्दी)' },
+  { value: 'hu', label: 'Hungarian (Magyar)' },
+  { value: 'is', label: 'Icelandic (Íslenska)' },
+  { value: 'id', label: 'Indonesian (Bahasa Indonesia)' },
+  { value: 'it', label: 'Italian (Italiano)' },
+  { value: 'ja', label: 'Japanese (日本語)' },
+  { value: 'ko', label: 'Korean (한국어)' },
+  { value: 'lv', label: 'Latvian (Latviešu)' },
+  { value: 'lt', label: 'Lithuanian (Lietuvių)' },
+  { value: 'ms', label: 'Malay (Bahasa Melayu)' },
+  { value: 'nb', label: 'Norwegian Bokmål (Norsk bokmål)' },
+  { value: 'fa', label: 'Persian (فارسی)' },
+  { value: 'pl', label: 'Polish (Polski)' },
+  { value: 'pt', label: 'Portuguese (Português)' },
+  { value: 'ro', label: 'Romanian (Română)' },
+  { value: 'ru', label: 'Russian (Русский)' },
+  { value: 'sr', label: 'Serbian (Српски)' },
+  { value: 'sk', label: 'Slovak (Slovenčina)' },
+  { value: 'sl', label: 'Slovenian (Slovenščina)' },
+  { value: 'es', label: 'Spanish (Español)' },
+  { value: 'sw', label: 'Swahili (Kiswahili)' },
+  { value: 'sv', label: 'Swedish (Svenska)' },
+  { value: 'ta', label: 'Tamil (தமிழ்)' },
+  { value: 'th', label: 'Thai (ไทย)' },
+  { value: 'tr', label: 'Turkish (Türkçe)' },
+  { value: 'uk', label: 'Ukrainian (Українська)' },
+  { value: 'ur', label: 'Urdu (اردو)' },
+  { value: 'vi', label: 'Vietnamese (Tiếng Việt)' },
 ];
 
 function ToggleSwitch({
@@ -632,6 +706,22 @@ export function ChatbotSettingsView({
   );
 
   const [locale, setLocale] = useState(initialCfg?.locale || 'en-US');
+  const [multilingualDefault, setMultilingualDefault] = useState(
+    initialCfg?.multilingual?.default || 'en'
+  );
+  const [multilingualSupported, setMultilingualSupported] = useState<string[]>(() => {
+    const def = initialCfg?.multilingual?.default || 'en';
+    const raw = Array.isArray(initialCfg?.multilingual?.supported)
+      ? initialCfg.multilingual.supported
+      : [];
+    return Array.from(new Set([def, ...raw]));
+  });
+  const [multilingualOverrides, setMultilingualOverrides] = useState<
+    Record<string, MultilingualTextOverride>
+  >(() => ({ ...(initialCfg?.multilingual?.overrides || {}) }));
+  const [blockedIpDraft, setBlockedIpDraft] = useState('');
+  const [updatingBlockedIps, setUpdatingBlockedIps] = useState(false);
+
   const [chatHomeHome, setChatHomeHome] = useState(initialCfg?.chatHome?.home || '');
   const [chatHomeAddDetails, setChatHomeAddDetails] = useState(initialCfg?.chatHome?.addDetails || '');
   const [chatHomeStartConversation, setChatHomeStartConversation] = useState(initialCfg?.chatHome?.startConversation || '');
@@ -639,7 +729,7 @@ export function ChatbotSettingsView({
 
   const [chatMessagesMessages, setChatMessagesMessages] = useState(initialCfg?.chatMessages?.messages || '');
   const [chatMessagesNoMessages, setChatMessagesNoMessages] = useState(initialCfg?.chatMessages?.noMessages || '');
-  const [chatMessagesLoginToSeeHistory, setChatMessagesLoginToSeeHistory] = useState(initialCfg?.chatMessages?.loginToSeeHistory || '');
+  const chatMessagesLoginToSeeHistory = initialCfg?.chatMessages?.loginToSeeHistory || '';
   const [chatMessagesHistoryShowsUpHere, setChatMessagesHistoryShowsUpHere] = useState(initialCfg?.chatMessages?.historyShowsUpHere || '');
   const [chatMessagesVerifyEmail, setChatMessagesVerifyEmail] = useState(initialCfg?.chatMessages?.verifyEmail || '');
   const [chatMessagesStartConversation, setChatMessagesStartConversation] = useState(initialCfg?.chatMessages?.startConversation || '');
@@ -656,6 +746,7 @@ export function ChatbotSettingsView({
   const [chatMessageStartNewConversation, setChatMessageStartNewConversation] = useState(initialCfg?.chatMessage?.startNewConversation || '');
   const [chatMessageMaxMessagesReached, setChatMessageMaxMessagesReached] = useState(initialCfg?.chatMessage?.maxMessagesReached || '');
   const [chatMessageContinueWithAI, setChatMessageContinueWithAI] = useState(initialCfg?.chatMessage?.continueWithAI || '');
+  const [chatMessageNoReplyYet, setChatMessageNoReplyYet] = useState(initialCfg?.chatMessage?.noReplyYet || '');
   const [chatMessageSwitchedToAI, setChatMessageSwitchedToAI] = useState(initialCfg?.chatMessage?.switchedToAI || '');
   const [chatMessageChatDisabled, setChatMessageChatDisabled] = useState(initialCfg?.chatMessage?.chatDisabled || '');
   const [chatMessageLeadCollected, setChatMessageLeadCollected] = useState(initialCfg?.chatMessage?.leadCollected || '');
@@ -664,8 +755,10 @@ export function ChatbotSettingsView({
   const [chatMessageRefreshingChat, setChatMessageRefreshingChat] = useState(initialCfg?.chatMessage?.refreshingChat || '');
   const [chatMessageCompleteFormAbove, setChatMessageCompleteFormAbove] = useState(initialCfg?.chatMessage?.completeFormAbove || '');
   const [chatMessageAcceptTerms, setChatMessageAcceptTerms] = useState(initialCfg?.chatMessage?.acceptTerms || '');
+  const [chatMessageConfirmHuman, setChatMessageConfirmHuman] = useState(initialCfg?.chatMessage?.confirmHuman || '');
   const [chatMessageAgreeToTerms, setChatMessageAgreeToTerms] = useState(initialCfg?.chatMessage?.agreeToTerms || '');
   const [chatMessageScrollToLatest, setChatMessageScrollToLatest] = useState(initialCfg?.chatMessage?.scrollToLatest || '');
+  const [chatMessageAiDisclosure, setChatMessageAiDisclosure] = useState(initialCfg?.chatMessage?.aiDisclosure || '');
 
   const [chatTopMenuConnected, setChatTopMenuConnected] = useState(initialCfg?.chatTopMenu?.connected || '');
   const [chatTopMenuDisconnected, setChatTopMenuDisconnected] = useState(initialCfg?.chatTopMenu?.disconnected || '');
@@ -677,6 +770,7 @@ export function ChatbotSettingsView({
   const [chatTopMenuMessages, setChatTopMenuMessages] = useState(initialCfg?.chatTopMenu?.messages || '');
   const [chatTopMenuAccount, setChatTopMenuAccount] = useState(initialCfg?.chatTopMenu?.account || '');
   const [chatTopMenuMarkAllAsRead, setChatTopMenuMarkAllAsRead] = useState(initialCfg?.chatTopMenu?.markAllAsRead || '');
+  const [chatTopMenuLanguage, setChatTopMenuLanguage] = useState(initialCfg?.chatTopMenu?.language || '');
 
   const [chatAccountAccount, setChatAccountAccount] = useState(initialCfg?.chatAccount?.account || '');
   const [chatAccountVerifyEmail, setChatAccountVerifyEmail] = useState(initialCfg?.chatAccount?.verifyEmail || '');
@@ -705,10 +799,15 @@ export function ChatbotSettingsView({
   const [leadFormHeading, setLeadFormHeading] = useState(initialCfg?.leadForm?.heading || '');
   const [leadFormSubmittedMessage, setLeadFormSubmittedMessage] = useState(initialCfg?.leadForm?.submittedMessage || '');
   const [leadFormContinueButton, setLeadFormContinueButton] = useState(initialCfg?.leadForm?.continueButton || '');
+  const [leadFormNotNow, setLeadFormNotNow] = useState(initialCfg?.leadForm?.notNow || '');
   const [leadFormSubmittingText, setLeadFormSubmittingText] = useState(initialCfg?.leadForm?.submittingText || '');
   const [leadFormDisabledPlaceholder, setLeadFormDisabledPlaceholder] = useState(initialCfg?.leadForm?.disabledPlaceholder || '');
   const [leadFormLeadFormSubmittedMessage, setLeadFormLeadFormSubmittedMessage] = useState(initialCfg?.leadForm?.leadFormSubmittedMessage || '');
   const [leadFormCardTitle, setLeadFormCardTitle] = useState(initialCfg?.leadForm?.cardTitle || '');
+  const [leadFormFillInFields, setLeadFormFillInFields] = useState(initialCfg?.leadForm?.fillInFields || '');
+  const [leadFormContactNeeded, setLeadFormContactNeeded] = useState(initialCfg?.leadForm?.contactNeeded || '');
+  const [leadFormPhoneNeedsCountryCode, setLeadFormPhoneNeedsCountryCode] = useState(initialCfg?.leadForm?.phoneNeedsCountryCode || '');
+  const [leadFormNotSaved, setLeadFormNotSaved] = useState(initialCfg?.leadForm?.notSaved || '');
 
   const [saving, setSaving] = useState(false);
 
@@ -970,6 +1069,33 @@ export function ChatbotSettingsView({
         Math.min(1000, Number(rateLimitThreadMaxMessages) || 20)
       ),
       locale: locale.trim() || undefined,
+      multilingual: {
+        default: multilingualDefault || 'en',
+        supported: Array.from(
+          new Set([multilingualDefault || 'en', ...multilingualSupported])
+        ),
+        overrides: Object.fromEntries(
+          Object.entries(multilingualOverrides)
+            .filter(([code]) => code !== (multilingualDefault || 'en'))
+            .map(([code, val]) => [
+              code,
+              {
+                tooltip: val.tooltip?.trim() || undefined,
+                welcomeMessage: val.welcomeMessage?.trim() || undefined,
+                placeholderText: val.placeholderText?.trim() || undefined,
+                fallbackMessage: val.fallbackMessage?.trim() || undefined,
+              },
+            ])
+            .filter(([, val]) =>
+              Boolean(
+                (val as MultilingualTextOverride).tooltip ||
+                  (val as MultilingualTextOverride).welcomeMessage ||
+                  (val as MultilingualTextOverride).placeholderText ||
+                  (val as MultilingualTextOverride).fallbackMessage
+              )
+            )
+        ),
+      },
       chatHome: {
         home: chatHomeHome.trim() || undefined,
         addDetails: chatHomeAddDetails.trim() || undefined,
@@ -997,6 +1123,7 @@ export function ChatbotSettingsView({
         startNewConversation: chatMessageStartNewConversation.trim() || undefined,
         maxMessagesReached: chatMessageMaxMessagesReached.trim() || undefined,
         continueWithAI: chatMessageContinueWithAI.trim() || undefined,
+        noReplyYet: chatMessageNoReplyYet.trim() || undefined,
         switchedToAI: chatMessageSwitchedToAI.trim() || undefined,
         chatDisabled: chatMessageChatDisabled.trim() || undefined,
         leadCollected: chatMessageLeadCollected.trim() || undefined,
@@ -1005,8 +1132,10 @@ export function ChatbotSettingsView({
         refreshingChat: chatMessageRefreshingChat.trim() || undefined,
         completeFormAbove: chatMessageCompleteFormAbove.trim() || undefined,
         acceptTerms: chatMessageAcceptTerms.trim() || undefined,
+        confirmHuman: chatMessageConfirmHuman.trim() || undefined,
         agreeToTerms: chatMessageAgreeToTerms.trim() || undefined,
         scrollToLatest: chatMessageScrollToLatest.trim() || undefined,
+        aiDisclosure: chatMessageAiDisclosure.trim() || undefined,
       },
       chatTopMenu: {
         connected: chatTopMenuConnected.trim() || undefined,
@@ -1019,6 +1148,7 @@ export function ChatbotSettingsView({
         messages: chatTopMenuMessages.trim() || undefined,
         account: chatTopMenuAccount.trim() || undefined,
         markAllAsRead: chatTopMenuMarkAllAsRead.trim() || undefined,
+        language: chatTopMenuLanguage.trim() || undefined,
       },
       chatAccount: {
         account: chatAccountAccount.trim() || undefined,
@@ -1049,10 +1179,15 @@ export function ChatbotSettingsView({
         heading: leadFormHeading.trim() || undefined,
         submittedMessage: leadFormSubmittedMessage.trim() || undefined,
         continueButton: leadFormContinueButton.trim() || undefined,
+        notNow: leadFormNotNow.trim() || undefined,
         submittingText: leadFormSubmittingText.trim() || undefined,
         disabledPlaceholder: leadFormDisabledPlaceholder.trim() || undefined,
         leadFormSubmittedMessage: leadFormLeadFormSubmittedMessage.trim() || undefined,
         cardTitle: leadFormCardTitle.trim() || undefined,
+        fillInFields: leadFormFillInFields.trim() || undefined,
+        contactNeeded: leadFormContactNeeded.trim() || undefined,
+        phoneNeedsCountryCode: leadFormPhoneNeedsCountryCode.trim() || undefined,
+        notSaved: leadFormNotSaved.trim() || undefined,
       },
     };
 
@@ -1093,12 +1228,58 @@ export function ChatbotSettingsView({
     }
   };
 
+  const blockedIpsList = Array.isArray(agent.widgetConfig?.blockedIps)
+    ? agent.widgetConfig.blockedIps
+    : [];
+
+  const handleUpdateBlockedIps = async (nextList: string[], successTitle: string) => {
+    if (updatingBlockedIps) return;
+    setUpdatingBlockedIps(true);
+    try {
+      await updateAgent(agent.id, {
+        widgetConfig: {
+          ...(agent.widgetConfig || {}),
+          blockedIps: nextList,
+        },
+      });
+      pushToast({
+        title: successTitle,
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Update failed',
+        description:
+          err instanceof Error ? err.message : 'Unable to update blocked visitors.',
+        variant: 'error',
+      });
+    } finally {
+      setUpdatingBlockedIps(false);
+    }
+  };
+
+  const handleAddBlockedIp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = blockedIpDraft.trim().slice(0, 80);
+    if (!cleaned) return;
+    if (blockedIpsList.includes(cleaned)) {
+      setBlockedIpDraft('');
+      return;
+    }
+    await handleUpdateBlockedIps(
+      [...blockedIpsList, cleaned].slice(0, 100),
+      'Visitor blocked'
+    );
+    setBlockedIpDraft('');
+  };
+
   const tabs: { id: SettingsSubTab; label: string }[] = [
     { id: 'general', label: 'General' },
     { id: 'chat-modes', label: 'Chat Modes' },
     { id: 'localization', label: 'Localization' },
     { id: 'personas', label: 'Personas' },
     { id: 'instructions', label: 'Instructions' },
+    { id: 'blocked-visitors', label: 'Blocked visitors' },
   ];
 
   const tabMeta: Record<SettingsSubTab, { title: string; subtitle: string }> = {
@@ -1122,6 +1303,10 @@ export function ChatbotSettingsView({
       title: 'Instructions',
       subtitle: 'Define system behavior guidelines and boundaries for responses.',
     },
+    'blocked-visitors': {
+      title: 'Blocked visitors',
+      subtitle: 'Manage IP addresses and visitors blocked from sending messages to this chatbot.',
+    },
     appearance: {
       title: 'Appearance',
       subtitle: 'Customize colors, widget sizing, launcher button, and auto-open rules.',
@@ -1132,7 +1317,7 @@ export function ChatbotSettingsView({
     forcedSubTab === 'appearance'
       ? 'Appearance'
       : forcedSubTab === 'localization'
-        ? 'Language & Region'
+        ? 'Localization'
         : forcedSubTab === 'personas'
           ? 'Chatbot Persona'
           : forcedSubTab === 'instructions'
@@ -2233,79 +2418,691 @@ export function ChatbotSettingsView({
     );
   }
 
+  const defaultLangMeta =
+    WIDGET_LANGUAGES.find((l) => l.code === multilingualDefault) ||
+    WIDGET_LANGUAGES[0];
+
+  const handleSelectDefaultLanguage = (nextDefault: string) => {
+    setMultilingualDefault(nextDefault);
+    setMultilingualSupported((prev) =>
+      prev.includes(nextDefault) ? prev : [nextDefault, ...prev]
+    );
+  };
+
+  const handleToggleSupportedLanguage = (code: string, checked: boolean) => {
+    if (code === multilingualDefault) return;
+    setMultilingualSupported((prev) =>
+      checked
+        ? Array.from(new Set([...prev, code]))
+        : prev.filter((item) => item !== code)
+    );
+  };
+
+  const updateLanguageOverride = (
+    code: string,
+    field: keyof MultilingualTextOverride,
+    value: string
+  ) => {
+    setMultilingualOverrides((prev) => ({
+      ...prev,
+      [code]: {
+        ...(prev[code] || {}),
+        [field]: value,
+      },
+    }));
+  };
+
+  const locInputCls =
+    'disabled:cursor-not-allowed disabled:opacity-50 block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white';
+  const locTextareaCls =
+    'block w-full resize-y text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white';
+  const locSelectCls =
+    'block w-full shadow-sm ring-1 ring-inset rounded-xl border-0 py-2 px-3 focus:ring-2 focus:ring-inset disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6 text-gray-900 ring-gray-300 focus:ring-blue-600 bg-white';
+
   return (
-    <div className="px-4 py-6 sm:px-6 sm:py-8">
-      <div className="space-y-8">
-        {/* Header Row */}
-        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-          <div>
-            <div className="inline-flex items-center gap-3">
-              <h1 className="text-3xl font-bold text-gray-900">{pageHeading}</h1>
-              <button
-                type="button"
-                onClick={() => setTutorialOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 bg-blue-600 text-sm font-semibold text-white shadow-xs ring-1 ring-inset ring-blue-600 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:ring-blue-700"
-              >
-                <svg
-                  aria-hidden="true"
-                  className="h-5 w-5 -ml-0.5"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="currentColor"
-                  viewBox="0 0 256 256"
-                >
-                  <path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm36.44,110.66-48,32A8.05,8.05,0,0,1,112,168a8,8,0,0,1-8-8V96a8,8,0,0,1,12.44-6.66l48,32a8,8,0,0,1,0,13.32Z" />
-                </svg>
-                Watch Video Tutorial
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Horizontal Tabs */}
-        {!forcedSubTab && (
-          <div className="mt-6 border-b border-gray-200">
-            <nav className="-mb-px flex w-full space-x-6 overflow-x-auto" aria-label="Tabs">
-              {tabs.map((tab) => {
-                const active = activeSubTab === tab.id;
-                return (
+    <div className="isolate flex min-h-0 flex-1 flex-col bg-white">
+      <main className="min-h-0 flex-1 overflow-y-auto bg-white">
+        <div className="px-4 py-6 sm:px-6 sm:py-8">
+          <div className="space-y-8">
+            {/* Header Row */}
+            <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+              <div>
+                <div className="inline-flex items-center gap-3">
+                  <h1 className="text-3xl font-bold text-gray-900">{pageHeading}</h1>
                   <button
-                    key={tab.id}
                     type="button"
-                    onClick={() => setSubTab(tab.id)}
-                    aria-current={active ? 'page' : undefined}
-                    className={`whitespace-nowrap border-b-2 px-1 py-4 text-sm font-medium transition-colors ${
-                      active
-                        ? 'border-blue-600 text-blue-600'
-                        : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
-                    }`}
+                    onClick={() => setTutorialOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-all duration-150 rounded-lg px-2.5 py-1.5 hover:bg-blue-700 hover:text-white hover:ring-blue-700"
                   >
-                    {tab.label}
+                    <svg
+                      aria-hidden="true"
+                      className="h-5 w-5 -ml-0.5"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="currentColor"
+                      viewBox="0 0 256 256"
+                    >
+                      <path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm36.44,110.66-48,32A8.05,8.05,0,0,1,112,168a8,8,0,0,1-8-8V96a8,8,0,0,1,12.44-6.66l48,32a8,8,0,0,1,0,13.32Z" />
+                    </svg>
+                    Watch Video Tutorial
                   </button>
-                );
-              })}
-            </nav>
-          </div>
-        )}
-
-        {/* Main 2-Column Sticky Settings Form */}
-        <div className="space-y-8">
-          <form
-            id="settings-form"
-            onSubmit={handleSave}
-            aria-busy={saving}
-            className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16"
-          >
-            <div className="lg:sticky lg:top-8">
-              <h2 className="text-xl font-bold text-gray-900">
-                {tabMeta[activeSubTab].title}
-              </h2>
-              <p className="mt-2 text-sm font-normal text-gray-500">
-                {tabMeta[activeSubTab].subtitle}
-              </p>
+                </div>
+              </div>
             </div>
 
-            <div className="mt-6 lg:col-span-2 lg:mt-0">
-              <fieldset disabled={saving}>
+            {/* Horizontal Tabs */}
+            {!forcedSubTab && (
+              <div className="mt-6 border-b border-gray-200">
+                <nav
+                  className="-mb-px flex w-full space-x-6 overflow-x-auto"
+                  aria-label="Tabs"
+                >
+                  {tabs.map((tab) => {
+                    const active = activeSubTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setSubTab(tab.id)}
+                        aria-current={active ? 'page' : undefined}
+                        className={`whitespace-nowrap border-b-2 px-1 py-4 text-sm font-medium transition-colors ${
+                          active
+                            ? 'border-blue-600 text-blue-600'
+                            : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+            )}
+
+            {activeSubTab === 'blocked-visitors' && (
+              <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
+                <div className="lg:sticky lg:top-8">
+                  <h2 className="text-xl font-bold text-gray-900">Blocked visitors</h2>
+                  <p className="mt-2 text-sm font-normal text-gray-500">
+                    Manage IP addresses and visitor identifiers blocked from chatting with this bot.
+                  </p>
+                </div>
+                <div className="mt-6 space-y-6 lg:col-span-2 lg:mt-0">
+                  <form onSubmit={handleAddBlockedIp} className="flex flex-col gap-3 sm:flex-row">
+                    <input
+                      type="text"
+                      value={blockedIpDraft}
+                      onChange={(e) => setBlockedIpDraft(e.target.value)}
+                      placeholder="Enter IP address or visitor key (e.g. 203.0.113.42)"
+                      aria-label="IP address or visitor key to block"
+                      className={`${locInputCls} flex-1`}
+                    />
+                    <button
+                      type="submit"
+                      disabled={updatingBlockedIps || !blockedIpDraft.trim()}
+                      className="inline-flex shrink-0 items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Block visitor
+                    </button>
+                  </form>
+
+                  {blockedIpsList.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50/70 p-8 text-center">
+                      <p className="text-sm font-medium text-gray-900">
+                        No blocked visitors
+                      </p>
+                      <p className="mt-1 text-sm text-gray-500">
+                        Visitors you block from the Inbox or add above will appear here.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                      <ul className="divide-y divide-gray-200">
+                        {blockedIpsList.map((entry) => (
+                          <li
+                            key={entry}
+                            className="flex items-center justify-between gap-4 px-4 py-3 sm:px-5"
+                          >
+                            <span className="min-w-0 truncate font-mono text-sm text-gray-900">
+                              {entry}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={updatingBlockedIps}
+                              onClick={() =>
+                                void handleUpdateBlockedIps(
+                                  blockedIpsList.filter((item) => item !== entry),
+                                  'Visitor unblocked'
+                                )
+                              }
+                              className="shrink-0 text-sm font-semibold text-red-600 transition-colors hover:text-red-500 disabled:opacity-50"
+                            >
+                              Unblock
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeSubTab === 'localization' && (
+              <form
+                id="settings-form"
+                onSubmit={handleSave}
+                aria-busy={saving}
+                className="space-y-8"
+              >
+                {/* Languages (Multilingual) Section */}
+                <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
+                  <div className="lg:sticky lg:top-8">
+                    <h2 className="text-xl font-bold text-gray-900">Languages</h2>
+                    <p className="text-sm font-normal text-gray-500 mt-2">
+                      The widget shows each visitor the language they pick in its menu. Until they pick one, it shows the language of the page they are on, or of their browser, when it is one you turn on here. Other visitors see your own texts.
+                    </p>
+                    <p className="text-sm font-normal text-gray-500 mt-2">
+                      If your website marks every page as English, Spanish pages open the widget in English too. Set each page&apos;s language in your website builder: screen readers need it as well.
+                    </p>
+                  </div>
+                  <fieldset disabled={saving} className="mt-6 lg:col-span-2 lg:mt-0">
+                    <div className="space-y-8">
+                      <input
+                        type="hidden"
+                        name="multilingual.unsavedDefault"
+                        value={multilingualDefault}
+                      />
+                      <div>
+                        <div className="flex justify-between">
+                          <label
+                            htmlFor="multilingual.default"
+                            className="text-sm font-semibold text-gray-700"
+                          >
+                            Language of your texts
+                          </label>
+                        </div>
+                        <div className="mt-2 relative">
+                          <select
+                            className={locSelectCls}
+                            name="multilingual.default"
+                            id="multilingual.default"
+                            aria-label="Language of your texts"
+                            value={multilingualDefault}
+                            onChange={(e) => handleSelectDefaultLanguage(e.target.value)}
+                          >
+                            <option disabled value="">
+                              Select Language of your texts
+                            </option>
+                            {WIDGET_LANGUAGES.map((lang) => (
+                              <option key={lang.code} value={lang.code}>
+                                {lang.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <p className="text-sm leading-6 text-gray-600 mt-2">
+                          The language you wrote your tooltip, welcome message and other texts in.
+                        </p>
+                      </div>
+
+                      <fieldset>
+                        <legend className="block text-sm font-medium leading-6 text-gray-900">
+                          Languages the widget speaks
+                        </legend>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-2 mt-2 sm:grid-cols-3">
+                          {WIDGET_LANGUAGES.map((lang) => {
+                            const isDefault = lang.code === multilingualDefault;
+                            const isChecked =
+                              isDefault || multilingualSupported.includes(lang.code);
+                            return (
+                              <label
+                                key={lang.code}
+                                lang={lang.code}
+                                className="flex items-center gap-2 text-sm text-gray-700"
+                              >
+                                <input
+                                  type="checkbox"
+                                  name="multilingual.supported"
+                                  disabled={isDefault}
+                                  checked={isChecked}
+                                  onChange={(e) =>
+                                    handleToggleSupportedLanguage(
+                                      lang.code,
+                                      e.target.checked
+                                    )
+                                  }
+                                  className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-600"
+                                  value={lang.code}
+                                />
+                                {lang.label}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+
+                      {WIDGET_LANGUAGES.filter(
+                        (lang) =>
+                          lang.code === multilingualDefault ||
+                          multilingualSupported.includes(lang.code)
+                      ).map((lang) => {
+                        const isDefault = lang.code === multilingualDefault;
+                        const entry = multilingualOverrides[lang.code] || {};
+                        const fallbackLen = (entry.fallbackMessage || '').length;
+                        return (
+                          <section
+                            key={lang.code}
+                            hidden={isDefault}
+                            aria-labelledby={`widget-language-${lang.code}`}
+                            className="space-y-5 rounded-lg border border-gray-200 p-4"
+                          >
+                            <h3
+                              id={`widget-language-${lang.code}`}
+                              lang={lang.code}
+                              className="text-base font-semibold text-gray-900"
+                            >
+                              {lang.label}
+                            </h3>
+                            <p className="text-sm text-gray-500 -mt-3">
+                              An empty field shows your {defaultLangMeta.label} text.
+                            </p>
+                            <fieldset disabled={isDefault || saving} className="space-y-5">
+                              <div>
+                                <div className="flex justify-between">
+                                  <label
+                                    htmlFor={`multilingual.${lang.code}.tooltip`}
+                                    className="block text-sm font-medium leading-6 text-gray-900"
+                                  >
+                                    Tooltip
+                                  </label>
+                                </div>
+                                <div className="mt-2">
+                                  <input
+                                    className={locInputCls}
+                                    name={`multilingual.${lang.code}.tooltip`}
+                                    id={`multilingual.${lang.code}.tooltip`}
+                                    aria-label="Tooltip"
+                                    type="text"
+                                    lang={lang.code}
+                                    dir={lang.rtl ? 'rtl' : undefined}
+                                    placeholder={tooltip || ''}
+                                    value={entry.tooltip || ''}
+                                    onChange={(e) =>
+                                      updateLanguageOverride(
+                                        lang.code,
+                                        'tooltip',
+                                        e.target.value
+                                      )
+                                    }
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <div className="flex justify-between">
+                                  <label
+                                    htmlFor={`multilingual.${lang.code}.welcomeMessage`}
+                                    className="block text-sm font-medium leading-6 text-gray-900"
+                                  >
+                                    Welcome message
+                                  </label>
+                                </div>
+                                <div className="mt-2">
+                                  <textarea
+                                    className={locTextareaCls}
+                                    name={`multilingual.${lang.code}.welcomeMessage`}
+                                    id={`multilingual.${lang.code}.welcomeMessage`}
+                                    aria-label="Welcome message"
+                                    rows={3}
+                                    lang={lang.code}
+                                    dir={lang.rtl ? 'rtl' : undefined}
+                                    placeholder={
+                                      welcomeMessage || 'Hello! How can I assist you today?'
+                                    }
+                                    value={entry.welcomeMessage || ''}
+                                    onChange={(e) =>
+                                      updateLanguageOverride(
+                                        lang.code,
+                                        'welcomeMessage',
+                                        e.target.value
+                                      )
+                                    }
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <div className="flex justify-between">
+                                  <label
+                                    htmlFor={`multilingual.${lang.code}.placeholderText`}
+                                    className="block text-sm font-medium leading-6 text-gray-900"
+                                  >
+                                    Input placeholder
+                                  </label>
+                                </div>
+                                <div className="mt-2">
+                                  <input
+                                    className={locInputCls}
+                                    name={`multilingual.${lang.code}.placeholderText`}
+                                    id={`multilingual.${lang.code}.placeholderText`}
+                                    aria-label="Input placeholder"
+                                    type="text"
+                                    lang={lang.code}
+                                    dir={lang.rtl ? 'rtl' : undefined}
+                                    placeholder={placeholderText || 'Ask me anything...'}
+                                    value={entry.placeholderText || ''}
+                                    onChange={(e) =>
+                                      updateLanguageOverride(
+                                        lang.code,
+                                        'placeholderText',
+                                        e.target.value
+                                      )
+                                    }
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <div className="flex justify-between">
+                                  <label
+                                    htmlFor={`multilingual.${lang.code}.fallbackMessage`}
+                                    className="block text-sm font-medium leading-6 text-gray-900"
+                                  >
+                                    Fallback message
+                                  </label>
+                                </div>
+                                <div className="mt-2">
+                                  <textarea
+                                    className={locTextareaCls}
+                                    name={`multilingual.${lang.code}.fallbackMessage`}
+                                    id={`multilingual.${lang.code}.fallbackMessage`}
+                                    aria-label="Fallback message"
+                                    aria-describedby={`multilingual.${lang.code}.fallbackMessage-length`}
+                                    rows={3}
+                                    lang={lang.code}
+                                    dir={lang.rtl ? 'rtl' : undefined}
+                                    placeholder={
+                                      fallbackMessage ||
+                                      "I'm sorry, I don't have enough information to answer your question, but I'm happy to assist with any other questions you may have."
+                                    }
+                                    value={entry.fallbackMessage || ''}
+                                    onChange={(e) =>
+                                      updateLanguageOverride(
+                                        lang.code,
+                                        'fallbackMessage',
+                                        e.target.value
+                                      )
+                                    }
+                                  />
+                                </div>
+                                <p
+                                  id={`multilingual.${lang.code}.fallbackMessage-length`}
+                                  aria-live="polite"
+                                  className="sr-only"
+                                >
+                                  {fallbackLen > 0 ? `${fallbackLen} characters` : ''}
+                                </p>
+                              </div>
+                            </fieldset>
+                          </section>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                </div>
+
+                <hr className="border-gray-200" />
+
+                {/* Language (Timestamp language) Section */}
+                <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
+                  <div className="lg:sticky lg:top-8">
+                    <h2 className="text-xl font-bold text-gray-900">Language</h2>
+                    <p className="text-sm font-normal text-gray-500 mt-2">
+                      The language for text the widget writes itself — the relative timestamps under each message (&quot;just now&quot;, &quot;2 minutes ago&quot;). Every other widget string is set in the sections below.
+                    </p>
+                  </div>
+                  <fieldset disabled={saving} className="mt-6 lg:col-span-2 lg:mt-0">
+                    <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <div className="flex justify-between">
+                          <label htmlFor="locale" className="text-sm font-semibold text-gray-700">
+                            Timestamp language
+                          </label>
+                        </div>
+                        <div className="mt-2 relative">
+                          <select
+                            className={locSelectCls}
+                            name="locale"
+                            id="locale"
+                            aria-label="Timestamp language"
+                            value={locale}
+                            onChange={(e) => setLocale(e.target.value)}
+                          >
+                            <option disabled value="">
+                              Select Timestamp language
+                            </option>
+                            {TIMESTAMP_LOCALES.map((item) => (
+                              <option key={item.value} value={item.value}>
+                                {item.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  </fieldset>
+                </div>
+
+                <hr className="border-gray-200" />
+
+                {/* Home Section */}
+                <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
+                  <div className="lg:sticky lg:top-8">
+                    <h2 className="text-xl font-bold text-gray-900">Home</h2>
+                    <p className="text-sm font-normal text-gray-500 mt-2">
+                      Your home screen settings
+                    </p>
+                  </div>
+                  <fieldset disabled={saving} className="mt-6 lg:col-span-2 lg:mt-0">
+                    <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <div className="flex justify-between"><label htmlFor="chatHome.home" className="block text-sm font-medium leading-6 text-gray-900">Home</label></div>
+                        <div className="mt-2"><input className={locInputCls} name="chatHome.home" id="chatHome.home" aria-label="Home" type="text" placeholder="Home" value={chatHomeHome} onChange={(e) => setChatHomeHome(e.target.value)} /></div>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <div className="flex justify-between"><label htmlFor="chatHome.addDetails" className="block text-sm font-medium leading-6 text-gray-900">Add details</label></div>
+                        <div className="mt-2"><input className={locInputCls} name="chatHome.addDetails" id="chatHome.addDetails" aria-label="Add details" type="text" placeholder="Add details" value={chatHomeAddDetails} onChange={(e) => setChatHomeAddDetails(e.target.value)} /></div>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <div className="flex justify-between"><label htmlFor="chatHome.startConversation" className="block text-sm font-medium leading-6 text-gray-900">Start a conversation</label></div>
+                        <div className="mt-2"><input className={locInputCls} name="chatHome.startConversation" id="chatHome.startConversation" aria-label="Start a conversation" type="text" placeholder="Start a conversation" value={chatHomeStartConversation} onChange={(e) => setChatHomeStartConversation(e.target.value)} /></div>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <div className="flex justify-between"><label htmlFor="chatHome.starting" className="block text-sm font-medium leading-6 text-gray-900">Starting...</label></div>
+                        <div className="mt-2"><input className={locInputCls} name="chatHome.starting" id="chatHome.starting" aria-label="Starting..." type="text" placeholder="Starting..." value={chatHomeStarting} onChange={(e) => setChatHomeStarting(e.target.value)} /></div>
+                      </div>
+                    </div>
+                  </fieldset>
+                </div>
+
+                <hr className="border-gray-200" />
+
+                {/* Messages Section */}
+                <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
+                  <div className="lg:sticky lg:top-8">
+                    <h2 className="text-xl font-bold text-gray-900">Messages</h2>
+                    <p className="text-sm font-normal text-gray-500 mt-2">
+                      Your messages screen settings
+                    </p>
+                  </div>
+                  <fieldset disabled={saving} className="mt-6 lg:col-span-2 lg:mt-0">
+                    <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.messages" className="block text-sm font-medium leading-6 text-gray-900">Messages</label></div><div className="mt-2"><input className={locInputCls} name="chatMessages.messages" id="chatMessages.messages" aria-label="Messages" type="text" placeholder="Messages" value={chatMessagesMessages} onChange={(e) => setChatMessagesMessages(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.noMessages" className="block text-sm font-medium leading-6 text-gray-900">No Messages</label></div><div className="mt-2"><input className={locInputCls} name="chatMessages.noMessages" id="chatMessages.noMessages" aria-label="No Messages" type="text" placeholder="No Messages" value={chatMessagesNoMessages} onChange={(e) => setChatMessagesNoMessages(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.historyShowsUpHere" className="block text-sm font-medium leading-6 text-gray-900">Your conversation history shows up here.</label></div><div className="mt-2"><input className={locInputCls} name="chatMessages.historyShowsUpHere" id="chatMessages.historyShowsUpHere" aria-label="Your conversation history shows up here." type="text" placeholder="Your conversation history shows up here." value={chatMessagesHistoryShowsUpHere} onChange={(e) => setChatMessagesHistoryShowsUpHere(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.verifyEmail" className="block text-sm font-medium leading-6 text-gray-900">Verify your email</label></div><div className="mt-2"><input className={locInputCls} name="chatMessages.verifyEmail" id="chatMessages.verifyEmail" aria-label="Verify your email" type="text" placeholder="Verify your email" value={chatMessagesVerifyEmail} onChange={(e) => setChatMessagesVerifyEmail(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.startConversation" className="block text-sm font-medium leading-6 text-gray-900">Start a conversation</label></div><div className="mt-2"><input className={locInputCls} name="chatMessages.startConversation" id="chatMessages.startConversation" aria-label="Start a conversation" type="text" placeholder="Start a conversation" value={chatMessagesStartConversation} onChange={(e) => setChatMessagesStartConversation(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.starting" className="block text-sm font-medium leading-6 text-gray-900">Starting...</label></div><div className="mt-2"><input className={locInputCls} name="chatMessages.starting" id="chatMessages.starting" aria-label="Starting..." type="text" placeholder="Starting..." value={chatMessagesStarting} onChange={(e) => setChatMessagesStarting(e.target.value)} /></div></div>
+                    </div>
+                  </fieldset>
+                </div>
+
+                <hr className="border-gray-200" />
+
+                {/* Message Section */}
+                <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
+                  <div className="lg:sticky lg:top-8">
+                    <h2 className="text-xl font-bold text-gray-900">Message</h2>
+                    <p className="text-sm font-normal text-gray-500 mt-2">
+                      Your individual conversation settings
+                    </p>
+                  </div>
+                  <fieldset disabled={saving} className="mt-6 lg:col-span-2 lg:mt-0">
+                    <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.botName" className="block text-sm font-medium leading-6 text-gray-900">Bot</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.botName" id="chatMessage.botName" aria-label="Bot" type="text" placeholder="Bot" value={chatMessageBotName} onChange={(e) => setChatMessageBotName(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.yourName" className="block text-sm font-medium leading-6 text-gray-900">You</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.yourName" id="chatMessage.yourName" aria-label="You" type="text" placeholder="You" value={chatMessageYourName} onChange={(e) => setChatMessageYourName(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.agentName" className="block text-sm font-medium leading-6 text-gray-900">Agent</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.agentName" id="chatMessage.agentName" aria-label="Agent" type="text" placeholder="Agent" value={chatMessageAgentName} onChange={(e) => setChatMessageAgentName(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.escalationHeading" className="block text-sm font-medium leading-6 text-gray-900">Are you sure you want to escalate the chat to human support?</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.escalationHeading" id="chatMessage.escalationHeading" aria-label="Are you sure you want to escalate the chat to human support?" type="text" placeholder="Are you sure you want to escalate the chat to human support?" value={chatMessageEscalationHeading} onChange={(e) => setChatMessageEscalationHeading(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.escalationSubHeading" className="block text-sm font-medium leading-6 text-gray-900">This conversation will be shared with the human support and they will get back to you as soon as they can.</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.escalationSubHeading" id="chatMessage.escalationSubHeading" aria-label="This conversation will be shared with the human support and they will get back to you as soon as they can." type="text" placeholder="This conversation will be shared with the human support and they will get back to you as soon as they can." value={chatMessageEscalationSubHeading} onChange={(e) => setChatMessageEscalationSubHeading(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.yesContinue" className="block text-sm font-medium leading-6 text-gray-900">Yes, continue</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.yesContinue" id="chatMessage.yesContinue" aria-label="Yes, continue" type="text" placeholder="Yes, continue" value={chatMessageYesContinue} onChange={(e) => setChatMessageYesContinue(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.cancel" className="block text-sm font-medium leading-6 text-gray-900">Cancel</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.cancel" id="chatMessage.cancel" aria-label="Cancel" type="text" placeholder="Cancel" value={chatMessageCancel} onChange={(e) => setChatMessageCancel(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.conversationEscalated" className="block text-sm font-medium leading-6 text-gray-900">👨‍💼 Conversation changed to human mode</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.conversationEscalated" id="chatMessage.conversationEscalated" aria-label="👨‍💼 Conversation changed to human mode" type="text" placeholder="👨‍💼 Conversation changed to human mode" value={chatMessageConversationEscalated} onChange={(e) => setChatMessageConversationEscalated(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.startNewConversation" className="block text-sm font-medium leading-6 text-gray-900">Start a new conversation</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.startNewConversation" id="chatMessage.startNewConversation" aria-label="Start a new conversation" type="text" placeholder="Start a new conversation" value={chatMessageStartNewConversation} onChange={(e) => setChatMessageStartNewConversation(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Shown when users reach the message limit per conversation</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.maxMessagesReached" className="block text-sm font-medium leading-6 text-gray-900">Maximum messages reached</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.maxMessagesReached" id="chatMessage.maxMessagesReached" aria-label="Maximum messages reached" type="text" placeholder="You've reached the maximum number of messages for this conversation." value={chatMessageMaxMessagesReached} onChange={(e) => setChatMessageMaxMessagesReached(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Message shown when users reach the conversation limit</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.continueWithAI" className="block text-sm font-medium leading-6 text-gray-900">Continue with AI</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.continueWithAI" id="chatMessage.continueWithAI" aria-label="Continue with AI" type="text" placeholder="🤖 Continue with AI" value={chatMessageContinueWithAI} onChange={(e) => setChatMessageContinueWithAI(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Button text to switch back to AI mode after human escalation</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.noReplyYet" className="block text-sm font-medium leading-6 text-gray-900">No reply yet</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.noReplyYet" id="chatMessage.noReplyYet" aria-label="No reply yet" type="text" placeholder="No one has replied yet." value={chatMessageNoReplyYet} onChange={(e) => setChatMessageNoReplyYet(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Shown above Continue with AI when a visitor writes again after a hand-off that no one from the team has answered</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.switchedToAI" className="block text-sm font-medium leading-6 text-gray-900">Switched to AI</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.switchedToAI" id="chatMessage.switchedToAI" aria-label="Switched to AI" type="text" placeholder="🤖 Conversation has been switched back to AI mode" value={chatMessageSwitchedToAI} onChange={(e) => setChatMessageSwitchedToAI(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">System message when conversation switches back to AI</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.chatDisabled" className="block text-sm font-medium leading-6 text-gray-900">Chat disabled</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.chatDisabled" id="chatMessage.chatDisabled" aria-label="Chat disabled" type="text" placeholder="The chat is temporarily disabled. We will get back up as soon as possible." value={chatMessageChatDisabled} onChange={(e) => setChatMessageChatDisabled(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Message shown when the chat is temporarily unavailable</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.leadCollected" className="block text-sm font-medium leading-6 text-gray-900">Lead collected</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.leadCollected" id="chatMessage.leadCollected" aria-label="Lead collected" type="text" placeholder="📋 Lead information collected successfully" value={chatMessageLeadCollected} onChange={(e) => setChatMessageLeadCollected(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">System message after lead information is collected</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.scheduleAppointment" className="block text-sm font-medium leading-6 text-gray-900">Schedule appointment</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.scheduleAppointment" id="chatMessage.scheduleAppointment" aria-label="Schedule appointment" type="text" placeholder="Schedule Your Appointment" value={chatMessageScheduleAppointment} onChange={(e) => setChatMessageScheduleAppointment(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Heading for the booking embed after lead form submission</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.bookInNewTab" className="block text-sm font-medium leading-6 text-gray-900">Book in new tab</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.bookInNewTab" id="chatMessage.bookInNewTab" aria-label="Book in new tab" type="text" placeholder="You can also visit {link} to book in a new tab" value={chatMessageBookInNewTab} onChange={(e) => setChatMessageBookInNewTab(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Text below booking embed. Use &#123;link&#125; as placeholder for the booking link</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.refreshingChat" className="block text-sm font-medium leading-6 text-gray-900">Refreshing the chat</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.refreshingChat" id="chatMessage.refreshingChat" aria-label="Refreshing the chat" type="text" placeholder="Refreshing the chat!" value={chatMessageRefreshingChat} onChange={(e) => setChatMessageRefreshingChat(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Toast notification when chat is refreshed</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.completeFormAbove" className="block text-sm font-medium leading-6 text-gray-900">Complete form above</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.completeFormAbove" id="chatMessage.completeFormAbove" aria-label="Complete form above" type="text" placeholder="Please complete the form above" value={chatMessageCompleteFormAbove} onChange={(e) => setChatMessageCompleteFormAbove(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Toast notification when trying to send a message while lead form is active</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.acceptTerms" className="block text-sm font-medium leading-6 text-gray-900">Accept terms</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.acceptTerms" id="chatMessage.acceptTerms" aria-label="Accept terms" type="text" placeholder="Please accept the terms to continue" value={chatMessageAcceptTerms} onChange={(e) => setChatMessageAcceptTerms(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Toast notification when terms are not accepted</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.confirmHuman" className="block text-sm font-medium leading-6 text-gray-900">Confirm you are human</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.confirmHuman" id="chatMessage.confirmHuman" aria-label="Confirm you are human" type="text" placeholder="Please confirm you are human to send your message" value={chatMessageConfirmHuman} onChange={(e) => setChatMessageConfirmHuman(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Beside the human check while a message waits for it</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.agreeToTerms" className="block text-sm font-medium leading-6 text-gray-900">Agree to terms</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.agreeToTerms" id="chatMessage.agreeToTerms" aria-label="Agree to terms" type="text" placeholder="I agree to the Terms and Conditions" value={chatMessageAgreeToTerms} onChange={(e) => setChatMessageAgreeToTerms(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Beside the terms checkbox when the Appearance page has no Terms Text</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.scrollToLatest" className="block text-sm font-medium leading-6 text-gray-900">Scroll to latest messages</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.scrollToLatest" id="chatMessage.scrollToLatest" aria-label="Scroll to latest messages" type="text" placeholder="Scroll to latest messages" value={chatMessageScrollToLatest} onChange={(e) => setChatMessageScrollToLatest(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Screen-reader label of the arrow button that appears when new messages are below the visible area</p></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.aiDisclosure" className="block text-sm font-medium leading-6 text-gray-900">AI disclosure</label></div><div className="mt-2"><input className={locInputCls} name="chatMessage.aiDisclosure" id="chatMessage.aiDisclosure" aria-label="AI disclosure" type="text" placeholder="Responses are AI-generated" value={chatMessageAiDisclosure} onChange={(e) => setChatMessageAiDisclosure(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">The line under the chat that tells visitors the answers come from AI. It always shows; leave this empty to use the default</p></div>
+                    </div>
+                  </fieldset>
+                </div>
+
+                <hr className="border-gray-200" />
+
+                {/* Top Menu Section */}
+                <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
+                  <div className="lg:sticky lg:top-8">
+                    <h2 className="text-xl font-bold text-gray-900">Top Menu</h2>
+                    <p className="text-sm font-normal text-gray-500 mt-2">
+                      Your top menu settings
+                    </p>
+                  </div>
+                  <fieldset disabled={saving} className="mt-6 lg:col-span-2 lg:mt-0">
+                    <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.connected" className="block text-sm font-medium leading-6 text-gray-900">Connected</label></div><div className="mt-2"><input className={locInputCls} name="chatTopMenu.connected" id="chatTopMenu.connected" aria-label="Connected" type="text" placeholder="Connected" value={chatTopMenuConnected} onChange={(e) => setChatTopMenuConnected(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.disconnected" className="block text-sm font-medium leading-6 text-gray-900">Disconnected</label></div><div className="mt-2"><input className={locInputCls} name="chatTopMenu.disconnected" id="chatTopMenu.disconnected" aria-label="Disconnected" type="text" placeholder="Disconnected" value={chatTopMenuDisconnected} onChange={(e) => setChatTopMenuDisconnected(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.connecting" className="block text-sm font-medium leading-6 text-gray-900">Connecting...</label></div><div className="mt-2"><input className={locInputCls} name="chatTopMenu.connecting" id="chatTopMenu.connecting" aria-label="Connecting..." type="text" placeholder="Connecting..." value={chatTopMenuConnecting} onChange={(e) => setChatTopMenuConnecting(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.disconnecting" className="block text-sm font-medium leading-6 text-gray-900">Disconnecting...</label></div><div className="mt-2"><input className={locInputCls} name="chatTopMenu.disconnecting" id="chatTopMenu.disconnecting" aria-label="Disconnecting..." type="text" placeholder="Disconnecting..." value={chatTopMenuDisconnecting} onChange={(e) => setChatTopMenuDisconnecting(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.reconnect" className="block text-sm font-medium leading-6 text-gray-900">Reconnect</label></div><div className="mt-2"><input className={locInputCls} name="chatTopMenu.reconnect" id="chatTopMenu.reconnect" aria-label="Reconnect" type="text" placeholder="Reconnect" value={chatTopMenuReconnect} onChange={(e) => setChatTopMenuReconnect(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.refreshChat" className="block text-sm font-medium leading-6 text-gray-900">Refresh chat</label></div><div className="mt-2"><input className={locInputCls} name="chatTopMenu.refreshChat" id="chatTopMenu.refreshChat" aria-label="Refresh chat" type="text" placeholder="Refresh chat" value={chatTopMenuRefreshChat} onChange={(e) => setChatTopMenuRefreshChat(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.download" className="block text-sm font-medium leading-6 text-gray-900">Download</label></div><div className="mt-2"><input className={locInputCls} name="chatTopMenu.download" id="chatTopMenu.download" aria-label="Download" type="text" placeholder="Download" value={chatTopMenuDownload} onChange={(e) => setChatTopMenuDownload(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.messages" className="block text-sm font-medium leading-6 text-gray-900">Messages</label></div><div className="mt-2"><input className={locInputCls} name="chatTopMenu.messages" id="chatTopMenu.messages" aria-label="Messages" type="text" placeholder="Messages" value={chatTopMenuMessages} onChange={(e) => setChatTopMenuMessages(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.account" className="block text-sm font-medium leading-6 text-gray-900">Account</label></div><div className="mt-2"><input className={locInputCls} name="chatTopMenu.account" id="chatTopMenu.account" aria-label="Account" type="text" placeholder="Account" value={chatTopMenuAccount} onChange={(e) => setChatTopMenuAccount(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.markAllAsRead" className="block text-sm font-medium leading-6 text-gray-900">Mark all as read</label></div><div className="mt-2"><input className={locInputCls} name="chatTopMenu.markAllAsRead" id="chatTopMenu.markAllAsRead" aria-label="Mark all as read" type="text" placeholder="Mark all as read" value={chatTopMenuMarkAllAsRead} onChange={(e) => setChatTopMenuMarkAllAsRead(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.language" className="block text-sm font-medium leading-6 text-gray-900">Language</label></div><div className="mt-2"><input className={locInputCls} name="chatTopMenu.language" id="chatTopMenu.language" aria-label="Language" type="text" placeholder="Language" value={chatTopMenuLanguage} onChange={(e) => setChatTopMenuLanguage(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">The language menu, when the widget speaks more than one language</p></div>
+                    </div>
+                  </fieldset>
+                </div>
+
+                <hr className="border-gray-200" />
+
+                {/* Account Section */}
+                <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
+                  <div className="lg:sticky lg:top-8">
+                    <h2 className="text-xl font-bold text-gray-900">Account</h2>
+                    <p className="text-sm font-normal text-gray-500 mt-2">
+                      Your account screen settings
+                    </p>
+                  </div>
+                  <fieldset disabled={saving} className="mt-6 lg:col-span-2 lg:mt-0">
+                    <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.account" className="block text-sm font-medium leading-6 text-gray-900">Account</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.account" id="chatAccount.account" aria-label="Account" type="text" placeholder="Account" value={chatAccountAccount} onChange={(e) => setChatAccountAccount(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.verifyEmail" className="block text-sm font-medium leading-6 text-gray-900">Verify your email</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.verifyEmail" id="chatAccount.verifyEmail" aria-label="Verify your email" type="text" placeholder="Verify your email" value={chatAccountVerifyEmail} onChange={(e) => setChatAccountVerifyEmail(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.loginToSeeHistory" className="block text-sm font-medium leading-6 text-gray-900">Verify your email so our team can reply to you by email.</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.loginToSeeHistory" id="chatAccount.loginToSeeHistory" aria-label="Verify your email so our team can reply to you by email." type="text" placeholder="Verify your email so our team can reply to you by email." value={chatAccountLoginToSeeHistory} onChange={(e) => setChatAccountLoginToSeeHistory(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.emailLabel" className="block text-sm font-medium leading-6 text-gray-900">Email</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.emailLabel" id="chatAccount.emailLabel" aria-label="Email" type="text" placeholder="Email" value={chatAccountEmailLabel} onChange={(e) => setChatAccountEmailLabel(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.nameLabel" className="block text-sm font-medium leading-6 text-gray-900">Name</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.nameLabel" id="chatAccount.nameLabel" aria-label="Name" type="text" placeholder="Name" value={chatAccountNameLabel} onChange={(e) => setChatAccountNameLabel(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.phoneLabel" className="block text-sm font-medium leading-6 text-gray-900">Phone Number</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.phoneLabel" id="chatAccount.phoneLabel" aria-label="Phone Number" type="text" placeholder="Phone Number" value={chatAccountPhoneLabel} onChange={(e) => setChatAccountPhoneLabel(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.submit" className="block text-sm font-medium leading-6 text-gray-900">Submit</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.submit" id="chatAccount.submit" aria-label="Submit" type="text" placeholder="Submit" value={chatAccountSubmit} onChange={(e) => setChatAccountSubmit(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.sendingOtp" className="block text-sm font-medium leading-6 text-gray-900">Sending OTP...</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.sendingOtp" id="chatAccount.sendingOtp" aria-label="Sending OTP..." type="text" placeholder="Sending OTP..." value={chatAccountSendingOtp} onChange={(e) => setChatAccountSendingOtp(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.verifyOtp" className="block text-sm font-medium leading-6 text-gray-900">Verify OTP</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.verifyOtp" id="chatAccount.verifyOtp" aria-label="Verify OTP" type="text" placeholder="Verify OTP" value={chatAccountVerifyOtp} onChange={(e) => setChatAccountVerifyOtp(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.sentOtpToEmail" className="block text-sm font-medium leading-6 text-gray-900">We sent the OTP to your email address</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.sentOtpToEmail" id="chatAccount.sentOtpToEmail" aria-label="We sent the OTP to your email address" type="text" placeholder="We sent the OTP to your email address" value={chatAccountSentOtpToEmail} onChange={(e) => setChatAccountSentOtpToEmail(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.otp" className="block text-sm font-medium leading-6 text-gray-900">OTP</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.otp" id="chatAccount.otp" aria-label="OTP" type="text" placeholder="OTP" value={chatAccountOtp} onChange={(e) => setChatAccountOtp(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.verifyAndContinue" className="block text-sm font-medium leading-6 text-gray-900">Verify &amp; Continue</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.verifyAndContinue" id="chatAccount.verifyAndContinue" aria-label="Verify & Continue" type="text" placeholder="Verify & Continue" value={chatAccountVerifyAndContinue} onChange={(e) => setChatAccountVerifyAndContinue(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.notReceivedOtpYet" className="block text-sm font-medium leading-6 text-gray-900">Didn&apos;t receive OTP yet?</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.notReceivedOtpYet" id="chatAccount.notReceivedOtpYet" aria-label="Didn't receive OTP yet?" type="text" placeholder="Didn't receive OTP yet?" value={chatAccountNotReceivedOtpYet} onChange={(e) => setChatAccountNotReceivedOtpYet(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.resend" className="block text-sm font-medium leading-6 text-gray-900">Resend</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.resend" id="chatAccount.resend" aria-label="Resend" type="text" placeholder="Resend" value={chatAccountResend} onChange={(e) => setChatAccountResend(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.editDetails" className="block text-sm font-medium leading-6 text-gray-900">Edit Details</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.editDetails" id="chatAccount.editDetails" aria-label="Edit Details" type="text" placeholder="Edit Details" value={chatAccountEditDetails} onChange={(e) => setChatAccountEditDetails(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.resetting" className="block text-sm font-medium leading-6 text-gray-900">Resetting...</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.resetting" id="chatAccount.resetting" aria-label="Resetting..." type="text" placeholder="Resetting..." value={chatAccountResetting} onChange={(e) => setChatAccountResetting(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.verifying" className="block text-sm font-medium leading-6 text-gray-900">Verifying...</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.verifying" id="chatAccount.verifying" aria-label="Verifying..." type="text" placeholder="Verifying..." value={chatAccountVerifying} onChange={(e) => setChatAccountVerifying(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.logout" className="block text-sm font-medium leading-6 text-gray-900">Logout</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.logout" id="chatAccount.logout" aria-label="Logout" type="text" placeholder="Logout" value={chatAccountLogout} onChange={(e) => setChatAccountLogout(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.loggingOut" className="block text-sm font-medium leading-6 text-gray-900">Logging out...</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.loggingOut" id="chatAccount.loggingOut" aria-label="Logging out..." type="text" placeholder="Logging out..." value={chatAccountLoggingOut} onChange={(e) => setChatAccountLoggingOut(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.verified" className="block text-sm font-medium leading-6 text-gray-900">Verified</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.verified" id="chatAccount.verified" aria-label="Verified" type="text" placeholder="Verified" value={chatAccountVerified} onChange={(e) => setChatAccountVerified(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.edit" className="block text-sm font-medium leading-6 text-gray-900">Edit</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.edit" id="chatAccount.edit" aria-label="Edit" type="text" placeholder="Edit" value={chatAccountEdit} onChange={(e) => setChatAccountEdit(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.update" className="block text-sm font-medium leading-6 text-gray-900">Update</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.update" id="chatAccount.update" aria-label="Update" type="text" placeholder="Update" value={chatAccountUpdate} onChange={(e) => setChatAccountUpdate(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.updating" className="block text-sm font-medium leading-6 text-gray-900">Updating...</label></div><div className="mt-2"><input className={locInputCls} name="chatAccount.updating" id="chatAccount.updating" aria-label="Updating..." type="text" placeholder="Updating..." value={chatAccountUpdating} onChange={(e) => setChatAccountUpdating(e.target.value)} /></div></div>
+                    </div>
+                  </fieldset>
+                </div>
+
+                <hr className="border-gray-200" />
+
+                {/* Lead Form Section */}
+                <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
+                  <div className="lg:sticky lg:top-8">
+                    <h2 className="text-xl font-bold text-gray-900">Lead Form</h2>
+                    <p className="text-sm font-normal text-gray-500 mt-2">
+                      Your lead collection form settings
+                    </p>
+                  </div>
+                  <fieldset disabled={saving} className="mt-6 lg:col-span-2 lg:mt-0">
+                    <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.heading" className="block text-sm font-medium leading-6 text-gray-900">Form Heading</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.heading" id="leadForm.heading" aria-label="Form Heading" type="text" placeholder="Please provide your contact information:" value={leadFormHeading} onChange={(e) => setLeadFormHeading(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.submittedMessage" className="block text-sm font-medium leading-6 text-gray-900">Form Submitted Message</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.submittedMessage" id="leadForm.submittedMessage" aria-label="Form Submitted Message" type="text" placeholder="✓ Thank you! Your information has been saved." value={leadFormSubmittedMessage} onChange={(e) => setLeadFormSubmittedMessage(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.continueButton" className="block text-sm font-medium leading-6 text-gray-900">Continue Button Text</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.continueButton" id="leadForm.continueButton" aria-label="Continue Button Text" type="text" placeholder="Continue Chat" value={leadFormContinueButton} onChange={(e) => setLeadFormContinueButton(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.notNow" className="block text-sm font-medium leading-6 text-gray-900">Not Now Button Text</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.notNow" id="leadForm.notNow" aria-label="Not Now Button Text" type="text" placeholder="Not now" value={leadFormNotNow} onChange={(e) => setLeadFormNotNow(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.submittingText" className="block text-sm font-medium leading-6 text-gray-900">Submitting Text</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.submittingText" id="leadForm.submittingText" aria-label="Submitting Text" type="text" placeholder="Submitting..." value={leadFormSubmittingText} onChange={(e) => setLeadFormSubmittingText(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.disabledPlaceholder" className="block text-sm font-medium leading-6 text-gray-900">Input Disabled Placeholder</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.disabledPlaceholder" id="leadForm.disabledPlaceholder" aria-label="Input Disabled Placeholder" type="text" placeholder="Please complete the form above to continue..." value={leadFormDisabledPlaceholder} onChange={(e) => setLeadFormDisabledPlaceholder(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.leadFormSubmittedMessage" className="block text-sm font-medium leading-6 text-gray-900">Lead Form Submitted Message (sent to AI)</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.leadFormSubmittedMessage" id="leadForm.leadFormSubmittedMessage" aria-label="Lead Form Submitted Message (sent to AI)" type="text" placeholder="[LEAD FORM SUBMITTED - User provided their contact information]" value={leadFormLeadFormSubmittedMessage} onChange={(e) => setLeadFormLeadFormSubmittedMessage(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.cardTitle" className="block text-sm font-medium leading-6 text-gray-900">Submitted Details Card Title</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.cardTitle" id="leadForm.cardTitle" aria-label="Submitted Details Card Title" type="text" placeholder="Contact information shared" value={leadFormCardTitle} onChange={(e) => setLeadFormCardTitle(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.fillInFields" className="block text-sm font-medium leading-6 text-gray-900">Missing Fields Message</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.fillInFields" id="leadForm.fillInFields" aria-label="Missing Fields Message" type="text" placeholder="Fill in {fields}." value={leadFormFillInFields} onChange={(e) => setLeadFormFillInFields(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.contactNeeded" className="block text-sm font-medium leading-6 text-gray-900">No Email or Phone Message</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.contactNeeded" id="leadForm.contactNeeded" aria-label="No Email or Phone Message" type="text" placeholder="Leave an email or a phone number." value={leadFormContactNeeded} onChange={(e) => setLeadFormContactNeeded(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.phoneNeedsCountryCode" className="block text-sm font-medium leading-6 text-gray-900">Phone Without Country Code Message</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.phoneNeedsCountryCode" id="leadForm.phoneNeedsCountryCode" aria-label="Phone Without Country Code Message" type="text" placeholder="Enter the phone number with its country code." value={leadFormPhoneNeedsCountryCode} onChange={(e) => setLeadFormPhoneNeedsCountryCode(e.target.value)} /></div></div>
+                      <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.notSaved" className="block text-sm font-medium leading-6 text-gray-900">Details Not Saved Message</label></div><div className="mt-2"><input className={locInputCls} name="leadForm.notSaved" id="leadForm.notSaved" aria-label="Details Not Saved Message" type="text" placeholder="Your details were not saved. Try again." value={leadFormNotSaved} onChange={(e) => setLeadFormNotSaved(e.target.value)} /></div></div>
+                    </div>
+                  </fieldset>
+                </div>
+              </form>
+            )}
+
+            {/* Main 2-Column Sticky Settings Form (General, Chat Modes, Personas, Instructions) */}
+            {activeSubTab !== 'localization' && activeSubTab !== 'blocked-visitors' && (
+              <div className="space-y-8">
+                <form
+                  id="settings-form"
+                  onSubmit={handleSave}
+                  aria-busy={saving}
+                  className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16"
+                >
+                  <div className="lg:sticky lg:top-8">
+                    <h2 className="text-xl font-bold text-gray-900">
+                      {tabMeta[activeSubTab].title}
+                    </h2>
+                    <p className="mt-2 text-sm font-normal text-gray-500">
+                      {tabMeta[activeSubTab].subtitle}
+                    </p>
+                  </div>
+
+                  <div className="mt-6 lg:col-span-2 lg:mt-0">
+                    <fieldset disabled={saving}>
                 {activeSubTab === 'general' && (
                     <div className="flex flex-col space-y-8">
                       {/* Your Chatbot ID */}
@@ -2974,260 +3771,6 @@ export function ChatbotSettingsView({
                         </div>
                       </div>
                     </>
-                  )}
-
-                  {activeSubTab === 'localization' && (
-                    <div className="space-y-8">
-                      {/* Language Section */}
-                      <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
-                        <div className="lg:sticky lg:top-8">
-                          <h2 className="text-xl font-bold text-gray-900">Language</h2>
-                          <p className="text-sm font-normal text-gray-500 mt-2">
-                            The language for text the widget writes itself — the relative timestamps under each message (&quot;just now&quot;, &quot;2 minutes ago&quot;). Every other widget string is set in the sections below.
-                          </p>
-                        </div>
-                        <fieldset className="mt-6 lg:col-span-2 lg:mt-0">
-                          <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
-                            <div className="sm:col-span-2">
-                              <div className="flex justify-between">
-                                <label htmlFor="locale" className="block text-sm font-medium leading-6 text-gray-900">
-                                  Timestamp language
-                                </label>
-                              </div>
-                              <div className="mt-2 relative">
-                                <select
-                                  className="block w-full shadow-sm ring-1 ring-inset rounded-xl border-0 py-2 px-3 focus:ring-2 focus:ring-inset disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6 text-gray-900 ring-gray-300 focus:ring-blue-600 bg-white"
-                                  name="locale"
-                                  id="locale"
-                                  aria-label="Timestamp language"
-                                  form="settings-form"
-                                  value={locale}
-                                  onChange={(e) => setLocale(e.target.value)}
-                                >
-                                  <option disabled value="">Select Timestamp language</option>
-                                  <option value="en-US">English</option>
-                                  <option value="af">Afrikaans</option>
-                                  <option value="ar">Arabic (العربية)</option>
-                                  <option value="bn">Bengali (বাংলা)</option>
-                                  <option value="bg">Bulgarian (Български)</option>
-                                  <option value="ca">Catalan (Català)</option>
-                                  <option value="zh">Chinese, Simplified (简体中文)</option>
-                                  <option value="zh-Hant">Chinese, Traditional (繁體中文)</option>
-                                  <option value="hr">Croatian (Hrvatski)</option>
-                                  <option value="cs">Czech (Čeština)</option>
-                                  <option value="da">Danish (Dansk)</option>
-                                  <option value="nl">Dutch (Nederlands)</option>
-                                  <option value="et">Estonian (Eesti)</option>
-                                  <option value="fil">Filipino</option>
-                                  <option value="fi">Finnish (Suomi)</option>
-                                  <option value="fr">French (Français)</option>
-                                  <option value="de">German (Deutsch)</option>
-                                  <option value="el">Greek (Ελληνικά)</option>
-                                  <option value="he">Hebrew (עברית)</option>
-                                  <option value="hi">Hindi (हिन्दी)</option>
-                                  <option value="hu">Hungarian (Magyar)</option>
-                                  <option value="is">Icelandic (Íslenska)</option>
-                                  <option value="id">Indonesian (Bahasa Indonesia)</option>
-                                  <option value="it">Italian (Italiano)</option>
-                                  <option value="ja">Japanese (日本語)</option>
-                                  <option value="ko">Korean (한국어)</option>
-                                  <option value="lv">Latvian (Latviešu)</option>
-                                  <option value="lt">Lithuanian (Lietuvių)</option>
-                                  <option value="ms">Malay (Bahasa Melayu)</option>
-                                  <option value="nb">Norwegian Bokmål (Norsk bokmål)</option>
-                                  <option value="fa">Persian (فارسی)</option>
-                                  <option value="pl">Polish (Polski)</option>
-                                  <option value="pt">Portuguese (Português)</option>
-                                  <option value="ro">Romanian (Română)</option>
-                                  <option value="ru">Russian (Русский)</option>
-                                  <option value="sr">Serbian (Српски)</option>
-                                  <option value="sk">Slovak (Slovenčina)</option>
-                                  <option value="sl">Slovenian (Slovenščina)</option>
-                                  <option value="es">Spanish (Español)</option>
-                                  <option value="sw">Swahili (Kiswahili)</option>
-                                  <option value="sv">Swedish (Svenska)</option>
-                                  <option value="ta">Tamil (தமிழ்)</option>
-                                  <option value="th">Thai (ไทย)</option>
-                                  <option value="tr">Turkish (Türkçe)</option>
-                                  <option value="uk">Ukrainian (Українська)</option>
-                                  <option value="ur">Urdu (اردو)</option>
-                                  <option value="vi">Vietnamese (Tiếng Việt)</option>
-                                </select>
-                              </div>
-                            </div>
-                          </div>
-                        </fieldset>
-                      </div>
-
-                      <hr className="border-gray-200" />
-
-                      {/* Home Section */}
-                      <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
-                        <div className="lg:sticky lg:top-8">
-                          <h2 className="text-xl font-bold text-gray-900">Home</h2>
-                          <p className="text-sm font-normal text-gray-500 mt-2">Your home screen settings</p>
-                        </div>
-                        <fieldset className="mt-6 lg:col-span-2 lg:mt-0">
-                          <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
-                            <div className="sm:col-span-2">
-                              <div className="flex justify-between"><label htmlFor="chatHome.home" className="block text-sm font-medium leading-6 text-gray-900">Home</label></div>
-                              <div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatHome.home" id="chatHome.home" aria-label="Home" type="text" placeholder="Home" value={chatHomeHome} onChange={(e) => setChatHomeHome(e.target.value)} /></div>
-                            </div>
-                            <div className="sm:col-span-2">
-                              <div className="flex justify-between"><label htmlFor="chatHome.addDetails" className="block text-sm font-medium leading-6 text-gray-900">Add details</label></div>
-                              <div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatHome.addDetails" id="chatHome.addDetails" aria-label="Add details" type="text" placeholder="Add details" value={chatHomeAddDetails} onChange={(e) => setChatHomeAddDetails(e.target.value)} /></div>
-                            </div>
-                            <div className="sm:col-span-2">
-                              <div className="flex justify-between"><label htmlFor="chatHome.startConversation" className="block text-sm font-medium leading-6 text-gray-900">Start a conversation</label></div>
-                              <div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatHome.startConversation" id="chatHome.startConversation" aria-label="Start a conversation" type="text" placeholder="Start a conversation" value={chatHomeStartConversation} onChange={(e) => setChatHomeStartConversation(e.target.value)} /></div>
-                            </div>
-                            <div className="sm:col-span-2">
-                              <div className="flex justify-between"><label htmlFor="chatHome.starting" className="block text-sm font-medium leading-6 text-gray-900">Starting...</label></div>
-                              <div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatHome.starting" id="chatHome.starting" aria-label="Starting..." type="text" placeholder="Starting..." value={chatHomeStarting} onChange={(e) => setChatHomeStarting(e.target.value)} /></div>
-                            </div>
-                          </div>
-                        </fieldset>
-                      </div>
-
-                      <hr className="border-gray-200" />
-
-                      {/* Messages Section */}
-                      <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
-                        <div className="lg:sticky lg:top-8">
-                          <h2 className="text-xl font-bold text-gray-900">Messages</h2>
-                          <p className="text-sm font-normal text-gray-500 mt-2">Your messages screen settings</p>
-                        </div>
-                        <fieldset className="mt-6 lg:col-span-2 lg:mt-0">
-                          <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.messages" className="block text-sm font-medium leading-6 text-gray-900">Messages</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessages.messages" id="chatMessages.messages" aria-label="Messages" type="text" placeholder="Messages" value={chatMessagesMessages} onChange={(e) => setChatMessagesMessages(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.noMessages" className="block text-sm font-medium leading-6 text-gray-900">No Messages</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessages.noMessages" id="chatMessages.noMessages" aria-label="No Messages" type="text" placeholder="No Messages" value={chatMessagesNoMessages} onChange={(e) => setChatMessagesNoMessages(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.loginToSeeHistory" className="block text-sm font-medium leading-6 text-gray-900">Verify your email to save your conversation history.</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessages.loginToSeeHistory" id="chatMessages.loginToSeeHistory" aria-label="Verify your email to save your conversation history." type="text" placeholder="Verify your email to save your conversation history." value={chatMessagesLoginToSeeHistory} onChange={(e) => setChatMessagesLoginToSeeHistory(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.historyShowsUpHere" className="block text-sm font-medium leading-6 text-gray-900">Your conversation history shows up here.</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessages.historyShowsUpHere" id="chatMessages.historyShowsUpHere" aria-label="Your conversation history shows up here." type="text" placeholder="Your conversation history shows up here." value={chatMessagesHistoryShowsUpHere} onChange={(e) => setChatMessagesHistoryShowsUpHere(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.verifyEmail" className="block text-sm font-medium leading-6 text-gray-900">Verify your email</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessages.verifyEmail" id="chatMessages.verifyEmail" aria-label="Verify your email" type="text" placeholder="Verify your email" value={chatMessagesVerifyEmail} onChange={(e) => setChatMessagesVerifyEmail(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.startConversation" className="block text-sm font-medium leading-6 text-gray-900">Start a conversation</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessages.startConversation" id="chatMessages.startConversation" aria-label="Start a conversation" type="text" placeholder="Start a conversation" value={chatMessagesStartConversation} onChange={(e) => setChatMessagesStartConversation(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessages.starting" className="block text-sm font-medium leading-6 text-gray-900">Starting...</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessages.starting" id="chatMessages.starting" aria-label="Starting..." type="text" placeholder="Starting..." value={chatMessagesStarting} onChange={(e) => setChatMessagesStarting(e.target.value)} /></div></div>
-                          </div>
-                        </fieldset>
-                      </div>
-
-                      <hr className="border-gray-200" />
-
-                      {/* Message Section */}
-                      <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
-                        <div className="lg:sticky lg:top-8">
-                          <h2 className="text-xl font-bold text-gray-900">Message</h2>
-                          <p className="text-sm font-normal text-gray-500 mt-2">Your individual conversation settings</p>
-                        </div>
-                        <fieldset className="mt-6 lg:col-span-2 lg:mt-0">
-                          <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.botName" className="block text-sm font-medium leading-6 text-gray-900">Bot</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.botName" id="chatMessage.botName" aria-label="Bot" type="text" placeholder="Bot" value={chatMessageBotName} onChange={(e) => setChatMessageBotName(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.yourName" className="block text-sm font-medium leading-6 text-gray-900">You</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.yourName" id="chatMessage.yourName" aria-label="You" type="text" placeholder="You" value={chatMessageYourName} onChange={(e) => setChatMessageYourName(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.agentName" className="block text-sm font-medium leading-6 text-gray-900">Agent</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.agentName" id="chatMessage.agentName" aria-label="Agent" type="text" placeholder="Agent" value={chatMessageAgentName} onChange={(e) => setChatMessageAgentName(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.escalationHeading" className="block text-sm font-medium leading-6 text-gray-900">Are you sure you want to escalate the chat to human support?</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.escalationHeading" id="chatMessage.escalationHeading" aria-label="Are you sure you want to escalate the chat to human support?" type="text" placeholder="Are you sure you want to escalate the chat to human support?" value={chatMessageEscalationHeading} onChange={(e) => setChatMessageEscalationHeading(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.escalationSubHeading" className="block text-sm font-medium leading-6 text-gray-900">This conversation will be shared with the human support and they will get back to you as soon as they can.</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.escalationSubHeading" id="chatMessage.escalationSubHeading" aria-label="This conversation will be shared with the human support and they will get back to you as soon as they can." type="text" placeholder="This conversation will be shared with the human support and they will get back to you as soon as they can." value={chatMessageEscalationSubHeading} onChange={(e) => setChatMessageEscalationSubHeading(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.yesContinue" className="block text-sm font-medium leading-6 text-gray-900">Yes, continue</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.yesContinue" id="chatMessage.yesContinue" aria-label="Yes, continue" type="text" placeholder="Yes, continue" value={chatMessageYesContinue} onChange={(e) => setChatMessageYesContinue(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.cancel" className="block text-sm font-medium leading-6 text-gray-900">Cancel</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.cancel" id="chatMessage.cancel" aria-label="Cancel" type="text" placeholder="Cancel" value={chatMessageCancel} onChange={(e) => setChatMessageCancel(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.conversationEscalated" className="block text-sm font-medium leading-6 text-gray-900">👨‍💼 Conversation changed to human mode</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.conversationEscalated" id="chatMessage.conversationEscalated" aria-label="👨‍💼 Conversation changed to human mode" type="text" placeholder="👨‍💼 Conversation changed to human mode" value={chatMessageConversationEscalated} onChange={(e) => setChatMessageConversationEscalated(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.startNewConversation" className="block text-sm font-medium leading-6 text-gray-900">Start a new conversation</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.startNewConversation" id="chatMessage.startNewConversation" aria-label="Start a new conversation" type="text" placeholder="Start a new conversation" value={chatMessageStartNewConversation} onChange={(e) => setChatMessageStartNewConversation(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Shown when users reach the message limit per conversation</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.maxMessagesReached" className="block text-sm font-medium leading-6 text-gray-900">Maximum messages reached</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.maxMessagesReached" id="chatMessage.maxMessagesReached" aria-label="Maximum messages reached" type="text" placeholder="You've reached the maximum number of messages for this conversation." value={chatMessageMaxMessagesReached} onChange={(e) => setChatMessageMaxMessagesReached(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Message shown when users reach the conversation limit</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.continueWithAI" className="block text-sm font-medium leading-6 text-gray-900">Continue with AI</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.continueWithAI" id="chatMessage.continueWithAI" aria-label="Continue with AI" type="text" placeholder="🤖 Continue with AI" value={chatMessageContinueWithAI} onChange={(e) => setChatMessageContinueWithAI(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Button text to switch back to AI mode after human escalation</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.switchedToAI" className="block text-sm font-medium leading-6 text-gray-900">Switched to AI</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.switchedToAI" id="chatMessage.switchedToAI" aria-label="Switched to AI" type="text" placeholder="🤖 Conversation has been switched back to AI mode" value={chatMessageSwitchedToAI} onChange={(e) => setChatMessageSwitchedToAI(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">System message when conversation switches back to AI</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.chatDisabled" className="block text-sm font-medium leading-6 text-gray-900">Chat disabled</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.chatDisabled" id="chatMessage.chatDisabled" aria-label="Chat disabled" type="text" placeholder="The chat is temporarily disabled. We will get back up as soon as possible." value={chatMessageChatDisabled} onChange={(e) => setChatMessageChatDisabled(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Message shown when the chat is temporarily unavailable</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.leadCollected" className="block text-sm font-medium leading-6 text-gray-900">Lead collected</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.leadCollected" id="chatMessage.leadCollected" aria-label="Lead collected" type="text" placeholder="📋 Lead information collected successfully" value={chatMessageLeadCollected} onChange={(e) => setChatMessageLeadCollected(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">System message after lead information is collected</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.scheduleAppointment" className="block text-sm font-medium leading-6 text-gray-900">Schedule appointment</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.scheduleAppointment" id="chatMessage.scheduleAppointment" aria-label="Schedule appointment" type="text" placeholder="Schedule Your Appointment" value={chatMessageScheduleAppointment} onChange={(e) => setChatMessageScheduleAppointment(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Heading for the booking embed after lead form submission</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.bookInNewTab" className="block text-sm font-medium leading-6 text-gray-900">Book in new tab</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.bookInNewTab" id="chatMessage.bookInNewTab" aria-label="Book in new tab" type="text" placeholder="You can also visit {link} to book in a new tab" value={chatMessageBookInNewTab} onChange={(e) => setChatMessageBookInNewTab(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Text below booking embed. Use &#123;link&#125; as placeholder for the booking link</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.refreshingChat" className="block text-sm font-medium leading-6 text-gray-900">Refreshing the chat</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.refreshingChat" id="chatMessage.refreshingChat" aria-label="Refreshing the chat" type="text" placeholder="Refreshing the chat!" value={chatMessageRefreshingChat} onChange={(e) => setChatMessageRefreshingChat(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Toast notification when chat is refreshed</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.completeFormAbove" className="block text-sm font-medium leading-6 text-gray-900">Complete form above</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.completeFormAbove" id="chatMessage.completeFormAbove" aria-label="Complete form above" type="text" placeholder="Please complete the form above" value={chatMessageCompleteFormAbove} onChange={(e) => setChatMessageCompleteFormAbove(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Toast notification when trying to send a message while lead form is active</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.acceptTerms" className="block text-sm font-medium leading-6 text-gray-900">Accept terms</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.acceptTerms" id="chatMessage.acceptTerms" aria-label="Accept terms" type="text" placeholder="Please accept the terms to continue" value={chatMessageAcceptTerms} onChange={(e) => setChatMessageAcceptTerms(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Toast notification when terms are not accepted</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.agreeToTerms" className="block text-sm font-medium leading-6 text-gray-900">Agree to terms</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.agreeToTerms" id="chatMessage.agreeToTerms" aria-label="Agree to terms" type="text" placeholder="I agree to the Terms and Conditions" value={chatMessageAgreeToTerms} onChange={(e) => setChatMessageAgreeToTerms(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Beside the terms checkbox when the Appearance page has no Terms Text</p></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatMessage.scrollToLatest" className="block text-sm font-medium leading-6 text-gray-900">Scroll to latest messages</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatMessage.scrollToLatest" id="chatMessage.scrollToLatest" aria-label="Scroll to latest messages" type="text" placeholder="Scroll to latest messages" value={chatMessageScrollToLatest} onChange={(e) => setChatMessageScrollToLatest(e.target.value)} /></div><p className="text-sm leading-6 text-gray-600 mt-2">Screen-reader label of the arrow button that appears when new messages are below the visible area</p></div>
-                          </div>
-                        </fieldset>
-                      </div>
-
-                      <hr className="border-gray-200" />
-
-                      {/* Top Menu Section */}
-                      <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
-                        <div className="lg:sticky lg:top-8">
-                          <h2 className="text-xl font-bold text-gray-900">Top Menu</h2>
-                          <p className="text-sm font-normal text-gray-500 mt-2">Your top menu settings</p>
-                        </div>
-                        <fieldset className="mt-6 lg:col-span-2 lg:mt-0">
-                          <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.connected" className="block text-sm font-medium leading-6 text-gray-900">Connected</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatTopMenu.connected" id="chatTopMenu.connected" aria-label="Connected" type="text" placeholder="Connected" value={chatTopMenuConnected} onChange={(e) => setChatTopMenuConnected(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.disconnected" className="block text-sm font-medium leading-6 text-gray-900">Disconnected</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatTopMenu.disconnected" id="chatTopMenu.disconnected" aria-label="Disconnected" type="text" placeholder="Disconnected" value={chatTopMenuDisconnected} onChange={(e) => setChatTopMenuDisconnected(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.connecting" className="block text-sm font-medium leading-6 text-gray-900">Connecting...</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatTopMenu.connecting" id="chatTopMenu.connecting" aria-label="Connecting..." type="text" placeholder="Connecting..." value={chatTopMenuConnecting} onChange={(e) => setChatTopMenuConnecting(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.disconnecting" className="block text-sm font-medium leading-6 text-gray-900">Disconnecting...</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatTopMenu.disconnecting" id="chatTopMenu.disconnecting" aria-label="Disconnecting..." type="text" placeholder="Disconnecting..." value={chatTopMenuDisconnecting} onChange={(e) => setChatTopMenuDisconnecting(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.reconnect" className="block text-sm font-medium leading-6 text-gray-900">Reconnect</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatTopMenu.reconnect" id="chatTopMenu.reconnect" aria-label="Reconnect" type="text" placeholder="Reconnect" value={chatTopMenuReconnect} onChange={(e) => setChatTopMenuReconnect(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.refreshChat" className="block text-sm font-medium leading-6 text-gray-900">Refresh chat</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatTopMenu.refreshChat" id="chatTopMenu.refreshChat" aria-label="Refresh chat" type="text" placeholder="Refresh chat" value={chatTopMenuRefreshChat} onChange={(e) => setChatTopMenuRefreshChat(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.download" className="block text-sm font-medium leading-6 text-gray-900">Download</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatTopMenu.download" id="chatTopMenu.download" aria-label="Download" type="text" placeholder="Download" value={chatTopMenuDownload} onChange={(e) => setChatTopMenuDownload(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.messages" className="block text-sm font-medium leading-6 text-gray-900">Messages</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatTopMenu.messages" id="chatTopMenu.messages" aria-label="Messages" type="text" placeholder="Messages" value={chatTopMenuMessages} onChange={(e) => setChatTopMenuMessages(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.account" className="block text-sm font-medium leading-6 text-gray-900">Account</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatTopMenu.account" id="chatTopMenu.account" aria-label="Account" type="text" placeholder="Account" value={chatTopMenuAccount} onChange={(e) => setChatTopMenuAccount(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatTopMenu.markAllAsRead" className="block text-sm font-medium leading-6 text-gray-900">Mark all as read</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatTopMenu.markAllAsRead" id="chatTopMenu.markAllAsRead" aria-label="Mark all as read" type="text" placeholder="Mark all as read" value={chatTopMenuMarkAllAsRead} onChange={(e) => setChatTopMenuMarkAllAsRead(e.target.value)} /></div></div>
-                            <input type="hidden" name="chatTopMenu.language" value="" />
-                          </div>
-                        </fieldset>
-                      </div>
-
-                      <hr className="border-gray-200" />
-
-                      {/* Account Section */}
-                      <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
-                        <div className="lg:sticky lg:top-8">
-                          <h2 className="text-xl font-bold text-gray-900">Account</h2>
-                          <p className="text-sm font-normal text-gray-500 mt-2">Your account screen settings</p>
-                        </div>
-                        <fieldset className="mt-6 lg:col-span-2 lg:mt-0">
-                          <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.account" className="block text-sm font-medium leading-6 text-gray-900">Account</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.account" id="chatAccount.account" aria-label="Account" type="text" placeholder="Account" value={chatAccountAccount} onChange={(e) => setChatAccountAccount(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.verifyEmail" className="block text-sm font-medium leading-6 text-gray-900">Verify your email</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.verifyEmail" id="chatAccount.verifyEmail" aria-label="Verify your email" type="text" placeholder="Verify your email" value={chatAccountVerifyEmail} onChange={(e) => setChatAccountVerifyEmail(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.loginToSeeHistory" className="block text-sm font-medium leading-6 text-gray-900">Verify your email to save your chat history</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.loginToSeeHistory" id="chatAccount.loginToSeeHistory" aria-label="Verify your email to save your chat history" type="text" placeholder="Verify your email to save your chat history" value={chatAccountLoginToSeeHistory} onChange={(e) => setChatAccountLoginToSeeHistory(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.emailLabel" className="block text-sm font-medium leading-6 text-gray-900">Email</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.emailLabel" id="chatAccount.emailLabel" aria-label="Email" type="text" placeholder="Email" value={chatAccountEmailLabel} onChange={(e) => setChatAccountEmailLabel(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.nameLabel" className="block text-sm font-medium leading-6 text-gray-900">Name</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.nameLabel" id="chatAccount.nameLabel" aria-label="Name" type="text" placeholder="Name" value={chatAccountNameLabel} onChange={(e) => setChatAccountNameLabel(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.phoneLabel" className="block text-sm font-medium leading-6 text-gray-900">Phone Number</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.phoneLabel" id="chatAccount.phoneLabel" aria-label="Phone Number" type="text" placeholder="Phone Number" value={chatAccountPhoneLabel} onChange={(e) => setChatAccountPhoneLabel(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.submit" className="block text-sm font-medium leading-6 text-gray-900">Submit</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.submit" id="chatAccount.submit" aria-label="Submit" type="text" placeholder="Submit" value={chatAccountSubmit} onChange={(e) => setChatAccountSubmit(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.sendingOtp" className="block text-sm font-medium leading-6 text-gray-900">Sending OTP...</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.sendingOtp" id="chatAccount.sendingOtp" aria-label="Sending OTP..." type="text" placeholder="Sending OTP..." value={chatAccountSendingOtp} onChange={(e) => setChatAccountSendingOtp(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.verifyOtp" className="block text-sm font-medium leading-6 text-gray-900">Verify OTP</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.verifyOtp" id="chatAccount.verifyOtp" aria-label="Verify OTP" type="text" placeholder="Verify OTP" value={chatAccountVerifyOtp} onChange={(e) => setChatAccountVerifyOtp(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.sentOtpToEmail" className="block text-sm font-medium leading-6 text-gray-900">We sent the OTP to your email address</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.sentOtpToEmail" id="chatAccount.sentOtpToEmail" aria-label="We sent the OTP to your email address" type="text" placeholder="We sent the OTP to your email address" value={chatAccountSentOtpToEmail} onChange={(e) => setChatAccountSentOtpToEmail(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.otp" className="block text-sm font-medium leading-6 text-gray-900">OTP</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.otp" id="chatAccount.otp" aria-label="OTP" type="text" placeholder="OTP" value={chatAccountOtp} onChange={(e) => setChatAccountOtp(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.verifyAndContinue" className="block text-sm font-medium leading-6 text-gray-900">Verify &amp; Continue</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.verifyAndContinue" id="chatAccount.verifyAndContinue" aria-label="Verify &amp; Continue" type="text" placeholder="Verify &amp; Continue" value={chatAccountVerifyAndContinue} onChange={(e) => setChatAccountVerifyAndContinue(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.notReceivedOtpYet" className="block text-sm font-medium leading-6 text-gray-900">Didn&apos;t receive OTP yet?</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.notReceivedOtpYet" id="chatAccount.notReceivedOtpYet" aria-label="Didn't receive OTP yet?" type="text" placeholder="Didn't receive OTP yet?" value={chatAccountNotReceivedOtpYet} onChange={(e) => setChatAccountNotReceivedOtpYet(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.resend" className="block text-sm font-medium leading-6 text-gray-900">Resend</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.resend" id="chatAccount.resend" aria-label="Resend" type="text" placeholder="Resend" value={chatAccountResend} onChange={(e) => setChatAccountResend(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.editDetails" className="block text-sm font-medium leading-6 text-gray-900">Edit Details</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.editDetails" id="chatAccount.editDetails" aria-label="Edit Details" type="text" placeholder="Edit Details" value={chatAccountEditDetails} onChange={(e) => setChatAccountEditDetails(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.resetting" className="block text-sm font-medium leading-6 text-gray-900">Resetting...</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.resetting" id="chatAccount.resetting" aria-label="Resetting..." type="text" placeholder="Resetting..." value={chatAccountResetting} onChange={(e) => setChatAccountResetting(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.verifying" className="block text-sm font-medium leading-6 text-gray-900">Verifying...</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.verifying" id="chatAccount.verifying" aria-label="Verifying..." type="text" placeholder="Verifying..." value={chatAccountVerifying} onChange={(e) => setChatAccountVerifying(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.logout" className="block text-sm font-medium leading-6 text-gray-900">Logout</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.logout" id="chatAccount.logout" aria-label="Logout" type="text" placeholder="Logout" value={chatAccountLogout} onChange={(e) => setChatAccountLogout(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.loggingOut" className="block text-sm font-medium leading-6 text-gray-900">Logging out...</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.loggingOut" id="chatAccount.loggingOut" aria-label="Logging out..." type="text" placeholder="Logging out..." value={chatAccountLoggingOut} onChange={(e) => setChatAccountLoggingOut(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.verified" className="block text-sm font-medium leading-6 text-gray-900">Verified</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.verified" id="chatAccount.verified" aria-label="Verified" type="text" placeholder="Verified" value={chatAccountVerified} onChange={(e) => setChatAccountVerified(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.edit" className="block text-sm font-medium leading-6 text-gray-900">Edit</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.edit" id="chatAccount.edit" aria-label="Edit" type="text" placeholder="Edit" value={chatAccountEdit} onChange={(e) => setChatAccountEdit(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.update" className="block text-sm font-medium leading-6 text-gray-900">Update</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.update" id="chatAccount.update" aria-label="Update" type="text" placeholder="Update" value={chatAccountUpdate} onChange={(e) => setChatAccountUpdate(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="chatAccount.updating" className="block text-sm font-medium leading-6 text-gray-900">Updating...</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="chatAccount.updating" id="chatAccount.updating" aria-label="Updating..." type="text" placeholder="Updating..." value={chatAccountUpdating} onChange={(e) => setChatAccountUpdating(e.target.value)} /></div></div>
-                          </div>
-                        </fieldset>
-                      </div>
-
-                      <hr className="border-gray-200" />
-
-                      {/* Lead Form Section */}
-                      <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
-                        <div className="lg:sticky lg:top-8">
-                          <h2 className="text-xl font-bold text-gray-900">Lead Form</h2>
-                          <p className="text-sm font-normal text-gray-500 mt-2">Your lead collection form settings</p>
-                        </div>
-                        <fieldset className="mt-6 lg:col-span-2 lg:mt-0">
-                          <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2">
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.heading" className="block text-sm font-medium leading-6 text-gray-900">Form Heading</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="leadForm.heading" id="leadForm.heading" aria-label="Form Heading" type="text" placeholder="Please provide your contact information:" value={leadFormHeading} onChange={(e) => setLeadFormHeading(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.submittedMessage" className="block text-sm font-medium leading-6 text-gray-900">Form Submitted Message</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="leadForm.submittedMessage" id="leadForm.submittedMessage" aria-label="Form Submitted Message" type="text" placeholder="✓ Thank you! Your information has been saved." value={leadFormSubmittedMessage} onChange={(e) => setLeadFormSubmittedMessage(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.continueButton" className="block text-sm font-medium leading-6 text-gray-900">Continue Button Text</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="leadForm.continueButton" id="leadForm.continueButton" aria-label="Continue Button Text" type="text" placeholder="Continue Chat" value={leadFormContinueButton} onChange={(e) => setLeadFormContinueButton(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.submittingText" className="block text-sm font-medium leading-6 text-gray-900">Submitting Text</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="leadForm.submittingText" id="leadForm.submittingText" aria-label="Submitting Text" type="text" placeholder="Submitting..." value={leadFormSubmittingText} onChange={(e) => setLeadFormSubmittingText(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.disabledPlaceholder" className="block text-sm font-medium leading-6 text-gray-900">Input Disabled Placeholder</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="leadForm.disabledPlaceholder" id="leadForm.disabledPlaceholder" aria-label="Input Disabled Placeholder" type="text" placeholder="Please complete the form above to continue..." value={leadFormDisabledPlaceholder} onChange={(e) => setLeadFormDisabledPlaceholder(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.leadFormSubmittedMessage" className="block text-sm font-medium leading-6 text-gray-900">Lead Form Submitted Message (sent to AI)</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="leadForm.leadFormSubmittedMessage" id="leadForm.leadFormSubmittedMessage" aria-label="Lead Form Submitted Message (sent to AI)" type="text" placeholder="[LEAD FORM SUBMITTED - User provided their contact information]" value={leadFormLeadFormSubmittedMessage} onChange={(e) => setLeadFormLeadFormSubmittedMessage(e.target.value)} /></div></div>
-                            <div className="sm:col-span-2"><div className="flex justify-between"><label htmlFor="leadForm.cardTitle" className="block text-sm font-medium leading-6 text-gray-900">Submitted Details Card Title</label></div><div className="mt-2"><input className="block w-full text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 transition-all duration-150 rounded-xl border-0 px-3 py-2 placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 caret-blue-600 focus:ring-blue-600 bg-white" name="leadForm.cardTitle" id="leadForm.cardTitle" aria-label="Submitted Details Card Title" type="text" placeholder="Contact information shared" value={leadFormCardTitle} onChange={(e) => setLeadFormCardTitle(e.target.value)} /></div></div>
-                          </div>
-                        </fieldset>
-                      </div>
-                    </div>
                   )}
 
                   {activeSubTab === 'personas' && (
@@ -4035,53 +4578,65 @@ export function ChatbotSettingsView({
                     </div>
                   )}
 
-                <div className="mt-8">
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-xl px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-                  >
-                    <span>{saving ? 'Saving...' : 'Save Changes'}</span>
-                  </button>
-                </div>
-              </fieldset>
-            </div>
-          </form>
-
-          {!forcedSubTab && (
-            <>
-              <hr className="border-gray-200" />
-
-              {/* Danger Zone */}
-              <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
-                <div className="lg:sticky lg:top-8">
-                  <h2 className="text-xl font-bold text-gray-900">Danger Zone</h2>
-                  <p className="mt-2 text-sm text-gray-600">
-                    Irreversible and destructive actions.
-                  </p>
-                </div>
-                <div className="mt-8 lg:col-span-2 lg:mt-0">
-                  <div className="flex items-center space-x-3">
-                    <button
-                      type="button"
-                      onClick={onRequestDelete}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-100 px-3.5 py-2.5 text-sm font-semibold text-red-600 ring-1 ring-inset ring-red-600/20 transition-all duration-150 hover:bg-red-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      Delete Chatbot
-                    </button>
+                    </fieldset>
                   </div>
-                </div>
+                </form>
+
+                {!forcedSubTab && (
+                  <>
+                    <hr className="border-gray-200" />
+
+                    {/* Danger Zone */}
+                    <div className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-12 xl:gap-16">
+                      <div className="lg:sticky lg:top-8">
+                        <h2 className="text-xl font-bold text-gray-900">Danger Zone</h2>
+                        <p className="mt-2 text-sm text-gray-600">
+                          Irreversible and destructive actions.
+                        </p>
+                      </div>
+                      <div className="mt-8 lg:col-span-2 lg:mt-0">
+                        <div className="flex items-center space-x-3">
+                          <button
+                            type="button"
+                            onClick={onRequestDelete}
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-100 px-3.5 py-2.5 text-sm font-semibold text-red-600 ring-1 ring-inset ring-red-600/20 transition-all duration-150 hover:bg-red-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            Delete Chatbot
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
-            </>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      </main>
+
+      {activeSubTab !== 'blocked-visitors' && (
+        <footer className="z-[9999999] bg-white border-t border-gray-200 py-4 shrink-0">
+          <div className="px-4 sm:px-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="hidden sm:block"></div>
+              <button
+                type="submit"
+                form="settings-form"
+                disabled={saving}
+                className="inline-flex w-full items-center justify-center gap-2 bg-blue-600 text-sm font-semibold text-white shadow-sm transition-all duration-150 rounded-lg px-3 py-2.5 hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              >
+                <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+              </button>
+            </div>
+          </div>
+        </footer>
+      )}
 
       {/* Video Tutorial Modal */}
       {tutorialOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 p-4"
+          className="fixed inset-0 z-[10000000] flex items-center justify-center bg-gray-950/45 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="tutorial-modal-title"

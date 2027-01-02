@@ -470,6 +470,96 @@ function serializeWidgetConfig(config?: ChatbotWidgetConfig): string {
     /^\d{6,20}$/.test(config.googleChatProjectNumber.trim())
       ? { googleChatProjectNumber: config.googleChatProjectNumber.trim() }
       : {}),
+    ...(config.locale && config.locale.trim() && config.locale.trim() !== 'en-US'
+      ? { locale: sanitizeText(config.locale, 20) }
+      : {}),
+    ...(() => {
+      const m = config.multilingual;
+      if (!m) return {};
+      const defaultLang = m.default ? sanitizeText(m.default, 12) : 'en';
+      const supported = Array.isArray(m.supported)
+        ? Array.from(
+            new Set([
+              defaultLang,
+              ...m.supported.map((l) => sanitizeText(String(l), 12)).filter(Boolean),
+            ])
+          ).slice(0, 19)
+        : [defaultLang];
+      const cleanOverrides: Record<string, {
+        tooltip?: string;
+        welcomeMessage?: string;
+        placeholderText?: string;
+        fallbackMessage?: string;
+      }> = {};
+      if (m.overrides && typeof m.overrides === 'object') {
+        for (const [code, val] of Object.entries(m.overrides)) {
+          const safeCode = sanitizeText(code, 12);
+          if (!safeCode || safeCode === defaultLang || !val || typeof val !== 'object') continue;
+          const entry: {
+            tooltip?: string;
+            welcomeMessage?: string;
+            placeholderText?: string;
+            fallbackMessage?: string;
+          } = {};
+          if (typeof val.tooltip === 'string' && val.tooltip.trim()) {
+            entry.tooltip = sanitizeText(val.tooltip, 240);
+          }
+          if (typeof val.welcomeMessage === 'string' && val.welcomeMessage.trim()) {
+            entry.welcomeMessage = sanitizeText(val.welcomeMessage, 400);
+          }
+          if (typeof val.placeholderText === 'string' && val.placeholderText.trim()) {
+            entry.placeholderText = sanitizeText(val.placeholderText, 120);
+          }
+          if (typeof val.fallbackMessage === 'string' && val.fallbackMessage.trim()) {
+            entry.fallbackMessage = sanitizeText(val.fallbackMessage, 400);
+          }
+          if (Object.keys(entry).length > 0) {
+            cleanOverrides[safeCode] = entry;
+          }
+        }
+      }
+      const hasNonDefault =
+        defaultLang !== 'en' ||
+        supported.length > 1 ||
+        Object.keys(cleanOverrides).length > 0;
+      if (!hasNonDefault) return {};
+      return {
+        multilingual: {
+          default: defaultLang,
+          supported,
+          ...(Object.keys(cleanOverrides).length > 0 ? { overrides: cleanOverrides } : {}),
+        },
+      };
+    })(),
+    ...(() => {
+      const compact = <T extends Record<string, unknown>>(
+        obj: T | undefined,
+        maxLen = 300
+      ): Partial<Record<keyof T, string>> | undefined => {
+        if (!obj || typeof obj !== 'object') return undefined;
+        const out: Partial<Record<keyof T, string>> = {};
+        for (const [k, v] of Object.entries(obj)) {
+          if (typeof v === 'string' && v.trim()) {
+            out[k as keyof T] = sanitizeText(v, maxLen);
+          }
+        }
+        return Object.keys(out).length > 0 ? out : undefined;
+      };
+      const chatHome = compact(config.chatHome, 120);
+      const chatMessages = compact(config.chatMessages, 200);
+      const chatMessage = compact(config.chatMessage, 280);
+      const chatTopMenu = compact(config.chatTopMenu, 120);
+      const chatAccount = compact(config.chatAccount, 200);
+      const leadForm = compact(config.leadForm, 280);
+      return {
+        ...(chatHome ? { chatHome } : {}),
+        ...(chatMessages ? { chatMessages } : {}),
+        ...(chatMessage ? { chatMessage } : {}),
+        ...(chatTopMenu ? { chatTopMenu } : {}),
+        ...(chatAccount ? { chatAccount } : {}),
+        ...(leadForm ? { leadForm } : {}),
+      };
+    })(),
     blockedIps: Array.isArray(config.blockedIps)
       ? Array.from(
           new Set(

@@ -2498,6 +2498,13 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
     </div>
   );
 
+  const isSettingsShellTab =
+    activeTab === 'settings' ||
+    activeTab === 'localization' ||
+    activeTab === 'personas' ||
+    activeTab === 'prompts';
+  const WorkspaceContentTag = isSettingsShellTab ? 'div' : 'main';
+
   return (
     <div className="min-h-screen bg-neutral-50/70 text-neutral-900">
       {/* Desktop-Responsive Hub Navbar (matches /dashboard) */}
@@ -2575,12 +2582,14 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
             </div>
           </main>
         ) : (
-        <main
+        <WorkspaceContentTag
           className={
             activeTab === 'logs'
               ? 'min-w-0 flex-1 h-[calc(100dvh-4rem)] overflow-y-hidden overflow-x-hidden bg-white border-gray-200 flex flex-col lg:border-l lg:flex-row lg:h-[calc(100vh-4rem)]'
               : activeTab === 'custom-responses'
               ? 'min-w-0 flex-1 overflow-y-hidden overflow-x-hidden bg-white border-l border-gray-200 flex flex-col h-[calc(100vh-4rem)]'
+              : isSettingsShellTab
+              ? 'min-w-0 flex-1 overflow-hidden bg-white flex flex-col h-[calc(100dvh-4rem)] lg:h-[calc(100vh-4rem)]'
               : activeTab === 'leads'
                 ? 'min-h-0 flex-1 overflow-y-auto bg-white'
                 : activeTab === 'text-snippets' ||
@@ -2597,11 +2606,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     : activeTab === 'dashboard' ||
                         activeTab === 'integrations' ||
                         activeTab === 'links' ||
-                        activeTab === 'settings' ||
-                        activeTab === 'files' ||
-                        activeTab === 'localization' ||
-                        activeTab === 'personas' ||
-                        activeTab === 'prompts'
+                        activeTab === 'files'
                       ? 'min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-white'
                       : 'min-w-0 flex-1 px-4 py-6 sm:px-8'
           }
@@ -2610,12 +2615,11 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
             className={
               activeTab === 'logs'
                 ? 'flex min-h-0 flex-1 flex-col lg:flex-row w-full'
-                : activeTab === 'custom-responses'
+                : activeTab === 'custom-responses' || isSettingsShellTab
                 ? 'flex min-h-0 flex-1 flex-col'
                 : activeTab === 'dashboard' ||
                     activeTab === 'integrations' ||
                     activeTab === 'links' ||
-                    activeTab === 'settings' ||
                     activeTab === 'files' ||
                     activeTab === 'text-snippets' ||
                     activeTab === 'analytics' ||
@@ -2626,10 +2630,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     activeTab === 'quick-prompts' ||
                     activeTab === 'members' ||
                     activeTab === 'auto-sync' ||
-                    activeTab === 'appearance' ||
-                    activeTab === 'localization' ||
-                    activeTab === 'personas' ||
-                    activeTab === 'prompts'
+                    activeTab === 'appearance'
                   ? activeTab === 'dashboard' ||
                     activeTab === 'text-snippets' ||
                     activeTab === 'analytics' ||
@@ -10099,13 +10100,17 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
               </>
             )}
           </div>
-        </main>
+        </WorkspaceContentTag>
         )}
       </div>
 
       {/* Floating Bottom-Right Interactive Chatbot Launcher */}
       {launcherAgent && activeTab !== 'logs' && (
-        <FloatingChatbotLauncher key={launcherAgent.id} agent={launcherAgent} />
+        <FloatingChatbotLauncher
+          key={launcherAgent.id}
+          agent={launcherAgent}
+          bottomClearance={isSettingsShellTab ? 76 : 0}
+        />
       )}
 
       <ConfirmDialog
