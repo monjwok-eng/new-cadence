@@ -42,6 +42,50 @@ export function CadenceLogo({ className = 'h-8 w-auto' }: { className?: string }
   );
 }
 
+export function RadialSpinner({
+  className = 'h-6 w-6 text-gray-900',
+  label = 'Loading page',
+}: {
+  className?: string;
+  label?: string;
+}) {
+  const spokes = Array.from({ length: 12 }, (_, i) => i);
+  return (
+    <svg
+      role="status"
+      aria-label={label}
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={`block shrink-0 ${className}`}
+    >
+      {spokes.map((i) => {
+        const angle = i * 30;
+        const staticOpacity =
+          i === 0 ? 1 : Math.max(0.12, Number((1 - (12 - i) * 0.08).toFixed(2)));
+        const delay = `${(-0.84 + i * 0.07).toFixed(2)}s`;
+        return (
+          <rect
+            key={i}
+            x="10.75"
+            y="1.5"
+            width="2.5"
+            height="6.2"
+            rx="1.25"
+            fill="currentColor"
+            transform={`rotate(${angle} 12 12)`}
+            className="radial-spinner-spoke"
+            style={{
+              opacity: staticOpacity,
+              animationDelay: delay,
+            }}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
 export function BrandLoader({
   themeAware = false,
   sizeClassName = 'h-11 w-11 sm:h-12 sm:w-12',

@@ -401,8 +401,22 @@
   animation: skeleton-shimmer 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+@keyframes radial-spinner-fade {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.12;
+  }
+}
+
+.radial-spinner-spoke {
+  animation: radial-spinner-fade 0.84s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer::after {
     animation: none;
   }
 }
+

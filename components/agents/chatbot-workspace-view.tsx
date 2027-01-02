@@ -63,7 +63,7 @@ import {
   upsertConversationMeta,
 } from '@/lib/services/workspace-service';
 import { HubHeaderBar } from '@/components/layout/hub-top-nav';
-import { BrandMark } from '@/components/ui/brand-loader';
+import { RadialSpinner } from '@/components/ui/brand-loader';
 import { FloatingChatbotLauncher } from '@/components/embed/floating-chatbot-launcher';
 import { ChatbotIntegrationsView } from '@/components/agents/chatbot-integrations-view';
 import { ChatbotLinksView } from '@/components/agents/chatbot-links-view';
@@ -310,6 +310,116 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [chatbotSwitcherOpen, setChatbotSwitcherOpen] = useState(false);
+  const [isPageChanging, setIsPageChanging] = useState(false);
+  const pageChangeStartedAtRef = useRef<number | null>(null);
+  const pageChangeFinishTimerRef = useRef<number | null>(null);
+  const pageChangeSafetyTimerRef = useRef<number | null>(null);
+  const prevRouteKeyRef = useRef(`${agentId}:${activeTab}`);
+
+  const startPageChange = React.useCallback(() => {
+    if (pageChangeFinishTimerRef.current !== null) {
+      window.clearTimeout(pageChangeFinishTimerRef.current);
+      pageChangeFinishTimerRef.current = null;
+    }
+    if (pageChangeSafetyTimerRef.current !== null) {
+      window.clearTimeout(pageChangeSafetyTimerRef.current);
+      pageChangeSafetyTimerRef.current = null;
+    }
+    pageChangeStartedAtRef.current = Date.now();
+    setIsPageChanging(true);
+    pageChangeSafetyTimerRef.current = window.setTimeout(() => {
+      setIsPageChanging(false);
+      pageChangeStartedAtRef.current = null;
+      pageChangeSafetyTimerRef.current = null;
+    }, 6000);
+  }, []);
+
+  const stopPageChange = React.useCallback(() => {
+    if (pageChangeStartedAtRef.current === null) return;
+    if (pageChangeSafetyTimerRef.current !== null) {
+      window.clearTimeout(pageChangeSafetyTimerRef.current);
+      pageChangeSafetyTimerRef.current = null;
+    }
+    const elapsed = Date.now() - pageChangeStartedAtRef.current;
+    const remaining = Math.max(0, 420 - elapsed);
+    if (pageChangeFinishTimerRef.current !== null) {
+      window.clearTimeout(pageChangeFinishTimerRef.current);
+    }
+    pageChangeFinishTimerRef.current = window.setTimeout(() => {
+      setIsPageChanging(false);
+      pageChangeStartedAtRef.current = null;
+      pageChangeFinishTimerRef.current = null;
+    }, remaining);
+  }, []);
+
+  useEffect(() => {
+    const nextKey = `${agentId}:${activeTab}`;
+    if (prevRouteKeyRef.current !== nextKey) {
+      prevRouteKeyRef.current = nextKey;
+      stopPageChange();
+    }
+  }, [agentId, activeTab, stopPageChange]);
+
+  useEffect(() => {
+    const handleClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest('a[href]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+      if (anchor.target && anchor.target !== '_self') return;
+      if (anchor.hasAttribute('download')) return;
+
+      const rawHref = anchor.getAttribute('href');
+      if (
+        !rawHref ||
+        rawHref.startsWith('#') ||
+        rawHref.startsWith('mailto:') ||
+        rawHref.startsWith('tel:')
+      ) {
+        return;
+      }
+
+      let url: URL;
+      try {
+        url = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (url.origin !== window.location.origin) return;
+
+      const nextKey = `${url.pathname}${url.search}`;
+      const currentKey = `${window.location.pathname}${window.location.search}`;
+      if (nextKey === currentKey) return;
+
+      startPageChange();
+    };
+
+    const handlePopState = () => {
+      startPageChange();
+    };
+
+    document.addEventListener('click', handleClick, true);
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      document.removeEventListener('click', handleClick, true);
+      window.removeEventListener('popstate', handlePopState);
+      if (pageChangeFinishTimerRef.current !== null) {
+        window.clearTimeout(pageChangeFinishTimerRef.current);
+      }
+      if (pageChangeSafetyTimerRef.current !== null) {
+        window.clearTimeout(pageChangeSafetyTimerRef.current);
+      }
+    };
+  }, [startPageChange]);
   const [cyclingStatus, setCyclingStatus] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -1023,6 +1133,8 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
   const handleSelectTab = (nextTab: WorkspaceTab) => {
     setMobileSidebarOpen(false);
     setChatbotSwitcherOpen(false);
+    if (nextTab === activeTab) return;
+    startPageChange();
     router.replace(`/agents/${agentId}?tab=${nextTab}`, { scroll: false });
   };
 
@@ -1707,9 +1819,20 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                   {accountEmail}
                 </p>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white ring-1 ring-gray-200">
-                    <BrandMark className="h-3.5 w-4 text-white" />
-                  </span>
+                  {isPageChanging ? (
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center">
+                      <RadialSpinner className="h-6 w-6 text-gray-900" />
+                    </span>
+                  ) : (
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-600 ring-1 ring-gray-200">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/images/logos/jwokta-j-mark-white.png"
+                        alt="JWOKTA"
+                        className="h-3.5 w-3.5 object-contain"
+                      />
+                    </span>
+                  )}
                   <p className="min-w-0 flex-1 truncate text-base font-semibold text-gray-900">
                     {agent?.name || 'Select Chatbot'}
                   </p>
@@ -1752,6 +1875,7 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                         setChatbotSwitcherOpen(false);
                         setMobileSidebarOpen(false);
                         if (!isCurrent) {
+                          startPageChange();
                           router.push(`/agents/${item.id}?tab=${activeTab}`);
                         }
                       }}
@@ -1763,8 +1887,13 @@ export function ChatbotWorkspaceView({ agentId }: { agentId: string }) {
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white ring-1 ring-gray-200">
-                            <BrandMark className="h-3.5 w-4 text-white" />
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-600 ring-1 ring-gray-200">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src="/images/logos/jwokta-j-mark-white.png"
+                              alt="JWOKTA"
+                              className="h-3.5 w-3.5 object-contain"
+                            />
                           </span>
                           <p
                             className={`min-w-0 flex-1 truncate text-base font-semibold ${
